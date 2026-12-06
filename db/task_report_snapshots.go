@@ -2,7 +2,9 @@ package db
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"time"
 
@@ -10,6 +12,12 @@ import (
 )
 
 var ErrReportSnapshotNotFound=errors.New("report snapshot not found")
+var ErrReportSnapshotIntegrity=errors.New("report snapshot content digest mismatch")
+
+func reportContentSHA256(payload []byte) string {
+	sum := sha256.Sum256(payload)
+	return hex.EncodeToString(sum[:])
+}
 
 type TaskReportSnapshot struct {
 	ID string `json:"id"`
@@ -19,12 +27,13 @@ type TaskReportSnapshot struct {
 	Locale string `json:"locale"`
 	TemplateName string `json:"template_name"`
 	Size int64 `json:"size"`
+	ContentSHA256 string `json:"content_sha256,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 }
-const reportSnapshotCols=`id,name,format,scope,locale,template_name,octet_length(payload),created_at`
+const reportSnapshotCols=`id,name,format,scope,locale,template_name,octet_length(payload),COALESCE(content_sha256,''),created_at`
 func scanReportSnapshot(row interface{Scan(...any)error})(TaskReportSnapshot,error){
 	var item TaskReportSnapshot
-	err:=row.Scan(&item.ID,&item.Name,&item.Format,&item.Scope,&item.Locale,&item.TemplateName,&item.Size,&item.CreatedAt)
+	err:=row.Scan(&item.ID,&item.Name,&item.Format,&item.Scope,&item.Locale,&item.TemplateName,&item.Size,&item.ContentSHA256,&item.CreatedAt)
 	if errors.Is(err,sql.ErrNoRows){err=ErrReportSnapshotNotFound}
 	return item,err
 }
@@ -33,8 +42,8 @@ func(d *DB) SaveTaskReportSnapshot(ctx context.Context,taskID int64,item TaskRep
 	err:=d.WithEvidenceTx(ctx,func(tx *sql.Tx)error{
 		if err:=LockTaskEvidenceTx(tx,taskID);err!=nil{return err}
 		var err error
-		out,err=scanReportSnapshot(tx.QueryRowContext(ctx,`INSERT INTO task_report_snapshots(id,task_id,name,format,scope,locale,template_name,payload)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING `+reportSnapshotCols,uuid.NewString(),taskID,item.Name,item.Format,item.Scope,item.Locale,item.TemplateName,payload))
+		out,err=scanReportSnapshot(tx.QueryRowContext(ctx,`INSERT INTO task_report_snapshots(id,task_id,name,format,scope,locale,template_name,payload,content_sha256)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING `+reportSnapshotCols,uuid.NewString(),taskID,item.Name,item.Format,item.Scope,item.Locale,item.TemplateName,payload,reportContentSHA256(payload)))
 		return err
 	})
 	return out,err
@@ -50,9 +59,13 @@ func(d *DB) ListTaskReportSnapshots(ctx context.Context,taskID int64,offset int)
 func(d *DB) ReadTaskReportSnapshot(ctx context.Context,taskID int64,id string)(string,[]byte,error){
 	var format string
 	var payload []byte
-	err:=d.QueryRowContext(ctx,"SELECT format,payload FROM task_report_snapshots WHERE task_id=$1 AND id=$2",taskID,id).Scan(&format,&payload)
+	var digest sql.NullString
+	err:=d.QueryRowContext(ctx,"SELECT format,payload,content_sha256 FROM task_report_snapshots WHERE task_id=$1 AND id=$2",taskID,id).Scan(&format,&payload,&digest)
 	if errors.Is(err,sql.ErrNoRows){err=ErrReportSnapshotNotFound}
-	return format,payload,err
+	if err != nil { return "",nil,err }
+	// Older archives and snapshots have no trusted original digest.
+	if digest.Valid && digest.String != reportContentSHA256(payload) { return "",nil,ErrReportSnapshotIntegrity }
+	return format,payload,nil
 }
 func(d *DB) DeleteTaskReportSnapshot(ctx context.Context,taskID int64,id string)error{
 	return d.WithEvidenceTx(ctx,func(tx *sql.Tx)error{
@@ -84,7 +97,7 @@ type TaskReportLibraryItem struct {
 	TaskName string `json:"task_name"`
 }
 func(d *DB) ListTaskReportLibrary(ctx context.Context,q,format string,offset int)([]TaskReportLibraryItem,error){
-	rows,err:=d.QueryContext(ctx,`SELECT r.id,r.name,r.format,r.scope,r.locale,r.template_name,octet_length(r.payload),r.created_at,
+	rows,err:=d.QueryContext(ctx,`SELECT r.id,r.name,r.format,r.scope,r.locale,r.template_name,octet_length(r.payload),COALESCE(r.content_sha256,''),r.created_at,
 r.task_id::text,COALESCE(NULLIF(t.name,''),t.description)
 FROM task_report_snapshots r JOIN tasks t ON t.id=r.task_id
 WHERE ($1='' OR strpos(lower(r.name),lower($1))>0 OR strpos(lower(r.template_name),lower($1))>0
@@ -95,7 +108,7 @@ AND ($2='' OR r.format=$2) ORDER BY r.created_at DESC,r.id LIMIT 50 OFFSET $3`,q
 	out:=[]TaskReportLibraryItem{}
 	for rows.Next(){
 		var item TaskReportLibraryItem
-		err:=rows.Scan(&item.ID,&item.Name,&item.Format,&item.Scope,&item.Locale,&item.TemplateName,&item.Size,&item.CreatedAt,&item.TaskID,&item.TaskName)
+		err:=rows.Scan(&item.ID,&item.Name,&item.Format,&item.Scope,&item.Locale,&item.TemplateName,&item.Size,&item.ContentSHA256,&item.CreatedAt,&item.TaskID,&item.TaskName)
 		if err!=nil{return nil,err}
 		out=append(out,item)
 	}

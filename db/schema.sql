@@ -1319,6 +1319,8 @@ CREATE TABLE IF NOT EXISTS task_report_snapshots (
     payload BYTEA NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- NULL denotes a legacy report whose original content digest is unavailable.
+ALTER TABLE task_report_snapshots ADD COLUMN IF NOT EXISTS content_sha256 TEXT;
 CREATE INDEX IF NOT EXISTS idx_task_report_snapshots_task ON task_report_snapshots(task_id, created_at DESC,id);
 
 CREATE TABLE IF NOT EXISTS report_templates (

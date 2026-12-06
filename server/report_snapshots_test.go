@@ -3,7 +3,10 @@ package server
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 	"testing"
@@ -34,6 +37,13 @@ func TestTaskReportSnapshotArchiveRoundTrip(t *testing.T){
 	w=req("GET",path,"")
 	if w.Code!=200||int64(w.Body.Len())!=snap.Size{t.Fatal(w.Code,w.Body.Len(),snap.Size)}
 	original:=append([]byte(nil),w.Body.Bytes()...)
+	sum := sha256.Sum256(original)
+	wantDigest := hex.EncodeToString(sum[:])
+	if snap.ContentSHA256 != wantDigest { t.Fatal("saved digest mismatch") }
+	if _, err := s.m.pg.Exec("UPDATE task_report_snapshots SET payload=$1 WHERE id=$2", []byte("corrupt fixture"), snap.ID); err != nil { t.Fatal(err) }
+	if _, payload, err := s.m.pg.ReadTaskReportSnapshot(s.ctx,tid,snap.ID); !errors.Is(err,db.ErrReportSnapshotIntegrity) || payload != nil { t.Fatal("corrupted payload returned",err) }
+	if w=req("GET",path,"");w.Code!=500{t.Fatal("corrupted report download",w.Code)}
+	if _, err := s.m.pg.Exec("UPDATE task_report_snapshots SET payload=$1 WHERE id=$2", original, snap.ID); err != nil { t.Fatal(err) }
 	if w=req("PUT","/api/report/templates/"+tmpl.ID,`{"name":"Changed","brand":"New brand"}`);w.Code!=200{t.Fatal(w.Code,w.Body)}
 	if w=req("GET",path,"");w.Code!=200||!bytes.Equal(w.Body.Bytes(),original){t.Fatal("snapshot changed",w.Code)}
 	other,err:=s.m.CreateTask("snapshot other","fixture",nil,0,0)
@@ -55,6 +65,11 @@ func TestTaskReportSnapshotArchiveRoundTrip(t *testing.T){
 	if err=s.runOneTaskArchiveJob();err!=nil{t.Fatal(err)}
 	format,restored,err:=s.m.pg.ReadTaskReportSnapshot(s.ctx,tid,snap.ID)
 	if err!=nil||format!="docx"||!bytes.Equal(restored,original){t.Fatal("snapshot restore",format,len(restored),err)}
+	var restoredDigest string
+	if err := s.m.pg.QueryRow("SELECT content_sha256 FROM task_report_snapshots WHERE id=$1",snap.ID).Scan(&restoredDigest); err != nil || restoredDigest != wantDigest { t.Fatal("archive lost original digest",err) }
+	// A legacy snapshot remains readable without claiming a verified digest.
+	if _, err := s.m.pg.Exec("UPDATE task_report_snapshots SET content_sha256=NULL WHERE id=$1",snap.ID); err != nil { t.Fatal(err) }
+	if _, data, err := s.m.pg.ReadTaskReportSnapshot(s.ctx,tid,snap.ID); err != nil || !bytes.Equal(data,original) { t.Fatal("legacy snapshot read",err) }
 	if err=s.m.pg.DeleteTaskReportSnapshot(s.ctx,tid,snap.ID);err!=nil{t.Fatal(err)}
 	w=req("POST",base+"?task="+task+"&format=md&scope=confirmed&lang=zh-TW&name=Markdown","{}")
 	if w.Code!=201{t.Fatal(w.Code,w.Body)}
