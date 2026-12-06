@@ -1,0 +1,22 @@
+name: Installation help
+description: Report an installation or application startup problem
+title: "[install] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: ARTEX version or commit
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and architecture
+  - type: textarea
+    id: symptoms
+    attributes:
+      label: Symptoms and expected behavior
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant diagnostic output
+      description: Remove passwords, tokens, API keys and private data before posting.
+      render: text
