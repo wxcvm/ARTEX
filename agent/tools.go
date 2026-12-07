@@ -613,6 +613,11 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		var fp map[string]any
 		if json.Unmarshal(n.Payload, &fp) == nil {
 			if c, ok := fp["confidence"].(string); ok && c != "" {
+				// An inferred fact is flagged inline so the planner never reads a
+				// single-probe negative conclusion as settled.
+				if c == FactConfidenceInferred {
+					c += "（待复核）"
+				}
 				m["confidence"] = c
 			}
 		}
@@ -1534,8 +1539,17 @@ type factItem struct {
 // defaultIntent is the default intent for batch mode (used when this item gives no
 // intent_id).
 func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error) {
+	id, _, err := t.recordOneFactWithNote(it, defaultIntent)
+	return id, err
+}
+
+// recordOneFactWithNote is recordOneFact plus the downgrade note ("" when the
+// caller's confidence survived as given). A negative conclusion self-reported as
+// observed is written as inferred, and the caller tells the model so it does not
+// build on a single negative probe as if it were settled.
+func (t *ToolSet) recordOneFactWithNote(it factItem, defaultIntent int64) (int64, string, error) {
 	if strings.TrimSpace(it.Summary) == "" {
-		return 0, fmt.Errorf("summary must not be empty")
+		return 0, "", fmt.Errorf("summary must not be empty")
 	}
 	payload := map[string]any{"summary": it.Summary}
 	if it.Source != "" {
@@ -1551,8 +1565,10 @@ func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error)
 	// claiming "observed" is downgraded to inferred: a single probe that saw
 	// nothing must not become a settled fact the planner builds on.
 	conf := normalizeFactConfidence(it.Confidence)
+	downgraded := false
 	if conf == FactConfidenceObserved && isNegativeConclusion(it.Summary+" "+it.Detail) {
 		conf = FactConfidenceInferred
+		downgraded = true
 	}
 	payload["confidence"] = conf
 	intent := pid(it.IntentID)
@@ -1562,19 +1578,23 @@ func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error)
 	if intent > 0 {
 		node, err := t.ts.GetNode(intent)
 		if err != nil || node == nil || node.Kind != db.KindIntent {
-			return 0, fmt.Errorf("intent_id must be an intent of this task (related-task intents are read-only)")
+			return 0, "", fmt.Errorf("intent_id must be an intent of this task (related-task intents are read-only)")
 		}
 	}
 	// a fact is its OWN node kind (distinct from a vuln finding).
 	id, err := t.ts.AddNode(db.KindFact, payload, 5, "confirmed", t.worker, pidList(it.AssetIDs))
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	if intent > 0 {
 		_ = t.ts.Link(intent, db.RelYields, id) // chain: intent -> fact
 	}
 	t.writes.Facts++
-	return id, nil
+	note := ""
+	if downgraded {
+		note = " ⚠️ 阴性结论证据不足，已按 inferred 落库（不是 observed）；真正验证后可用 confirm_fact 升级为 confirmed。"
+	}
+	return id, note, nil
 }
 
 func (t *ToolSet) recordFact() actool.CoreTool {
@@ -1609,24 +1629,31 @@ func (t *ToolSet) recordFact() actool.CoreTool {
 
 			ids := make([]int64, len(items))
 			errs := map[string]string{}
+			notes := map[string]string{}
 			for i, it := range items {
-				id, err := t.recordOneFact(it, defaultIntent)
+				id, note, err := t.recordOneFactWithNote(it, defaultIntent)
 				if err != nil {
 					errs[strconv.Itoa(i)] = err.Error()
 					continue
 				}
 				ids[i] = id
+				if note != "" {
+					notes[strconv.Itoa(i)] = strings.TrimSpace(note)
+				}
 			}
 
 			if !batch { // single: keep the original return
 				if e, bad := errs["0"]; bad {
 					return actool.Errorf(e), nil
 				}
-				return actool.Text(fmt.Sprintf("fact recorded: %d", ids[0])), nil
+				return actool.Text(fmt.Sprintf("fact recorded: %d", ids[0]) + notes["0"]), nil
 			}
 			out := map[string]any{"ids": ids}
 			if len(errs) > 0 {
 				out["errors"] = errs
+			}
+			if len(notes) > 0 {
+				out["notes"] = notes
 			}
 			return jsonResult(out)
 		})

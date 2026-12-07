@@ -28,16 +28,16 @@ func (t *ToolSet) confirmFact() actool.CoreTool {
 			_ = json.Unmarshal(in, &a)
 			id := pid(a.FactID)
 			if id <= 0 {
-				return actool.Errorf("fact_id is required"), nil
+				return actool.Errorf("fact_id 必填"), nil
 			}
 			node, err := t.ts.GetNode(id)
 			if err != nil || node == nil || node.Kind != db.KindFact {
-				return actool.Errorf("fact_id must be a fact node of this task (related-task nodes are read-only)"), nil
+				return actool.Errorf("fact_id 必须是本任务的事实节点（关联任务的节点只读）"), nil
 			}
 			var p map[string]any
 			_ = json.Unmarshal(node.Payload, &p)
 			if prev, _ := p["confidence"].(string); prev == FactConfidenceConfirmed {
-				return actool.Text(fmt.Sprintf("fact %d is already confirmed; nothing to do", id)), nil
+				return actool.Text(fmt.Sprintf("事实 %d 已是 confirmed，无需重复确认", id)), nil
 			}
 			if err := t.ts.ConfirmFact(id, t.worker); err != nil {
 				return actool.Errorf(err.Error()), nil
@@ -45,6 +45,6 @@ func (t *ToolSet) confirmFact() actool.CoreTool {
 			if t.notify != nil {
 				t.notify() // an inferred fact just became solid; the planner may re-plan
 			}
-			return actool.Text(fmt.Sprintf("fact %d upgraded to confirmed", id)), nil
+			return actool.Text(fmt.Sprintf("事实 %d 已升级为 confirmed（确认人 %s）", id, t.worker)), nil
 		})
 }
