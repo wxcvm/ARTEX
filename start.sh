@@ -9,6 +9,7 @@
 # It does exactly one thing: run artex and, once the process exits, decide by exit code whether to relaunch it.
 #
 #   0      user stopped normally  -> exit the loop
+#   75     self-update installed a new binary (EX_TEMPFAIL) -> relaunch at once
 #   other  crash               -> rerun after backoff (1→2→4... up to 60 seconds)
 set -u
 
@@ -59,6 +60,13 @@ while :; do
 		0)
 			echo "[artex] exited normally"
 			exit 0
+			;;
+		75)
+			# ExitRestart: the self-update already swapped the binary. Relaunch
+			# immediately and reset the backoff — this is an expected restart, not a
+			# crash, and waiting out a 60s backoff would look like a hung update.
+			echo "[artex] update installed, relaunching"
+			delay=1
 			;;
 		*)
 			echo "[artex] abnormal exit (code=$code), restarting in ${delay}s" >&2
