@@ -81,6 +81,8 @@ func (s *Server) seedAVEvasionAgent() {
 	}
 
 	// 工具绑定：见 avevasionAgentTools 的分类注释。
+	// vps_exec is server-owned: seed its row first, or the binding silently skips it.
+	s.ensureVPSExecRow()
 	if err := s.m.pg.AddAgentToToolBinding("avevasion", avevasionAgentTools); err != nil {
 		log.Printf("[avevasion] 绑定工具失败: %v", err)
 	}

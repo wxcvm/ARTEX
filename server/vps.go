@@ -685,6 +685,9 @@ func (s *Server) seedVPSToolBinding() {
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
+	// The tool row itself is code-owned; seed it first so the bindings below land
+	// on an existing row (AddAgentToToolBinding is a silent no-op otherwise).
+	s.ensureVPSExecRow()
 	for _, agentKey := range []string{"worker", "worker.intranet", "pentest"} {
 		if err := s.m.pg.AddAgentToToolBinding(agentKey, []string{"vps_exec"}); err != nil {
 			log.Printf("[vps] vps_exec 绑定 %s 失败: %v", agentKey, err)
@@ -693,6 +696,22 @@ func (s *Server) seedVPSToolBinding() {
 	}
 	_ = s.m.pg.SetSetting(flag, "true")
 	log.Printf("[vps] vps_exec 已绑定：worker / worker.intranet / pentest")
+}
+
+// ensureVPSExecRow inserts the vps_exec tool row (first insert only, user edits
+// preserved) with no default binding. Specialist agents that bind vps_exec call
+// this too: their seeds can run before the startup binding pass, and
+// AddAgentToToolBinding silently ignores a key that has no row yet.
+func (s *Server) ensureVPSExecRow() {
+	t := s.toolVPSExec()
+	schema, err := json.Marshal(t.InputSchema())
+	if err != nil {
+		log.Printf("[vps] vps_exec schema: %v", err)
+		return
+	}
+	if err := s.m.pg.SeedTool(t.Name(), t.Description(), schema, json.RawMessage(`[]`)); err != nil {
+		log.Printf("[vps] vps_exec 入库失败: %v", err)
+	}
 }
 
 // vpsLabel 显示名兜底（空名称时用 host）。放在 server 包里（不能给别的包的类型加方法）。

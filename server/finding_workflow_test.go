@@ -185,8 +185,16 @@ func TestFindingWorkflowAutoHintToPlannerAndSetting(t *testing.T) {
 	workflowCall(t, ctx, s.toolGetFindingTraffic(), map[string]any{"finding_id": recorded.FindingID}, false)
 	tools, def, closeTools := agent.AugmentTools(ctx, "planner", ts.PlannerTools())
 	defer closeTools()
-	if def.FindingGuidance != "" {
-		t.Fatal("disabled feature still injects guidance")
+	// The traffic contract must be gone, but the reproduction guidance stays: it is
+	// an independent capability of report_finding and gating it on the traffic
+	// switch is the bug that left reproduction NULL on every finding (task 604).
+	for _, leaked := range []string{"Traffic evidence handoff", "evidence_hint_id", "bind_finding_traffic"} {
+		if strings.Contains(def.FindingGuidance, leaked) {
+			t.Fatalf("disabled feature still injects traffic guidance %q: %s", leaked, def.FindingGuidance)
+		}
+	}
+	if !strings.Contains(def.FindingGuidance, "reproduction") {
+		t.Fatal("reproduction guidance must survive the traffic switch")
 	}
 	for _, tool := range tools {
 		if tool.Name() == "bind_finding_traffic" {

@@ -84,6 +84,8 @@ func (s *Server) seedCloudAgent() {
 	}
 
 	// 工具绑定：见 cloudAgentTools 的分类注释。
+	// vps_exec is server-owned; make sure its row exists before the binding runs.
+	s.ensureVPSExecRow()
 	if err := s.m.pg.AddAgentToToolBinding("cloud", cloudAgentTools); err != nil {
 		log.Printf("[cloud] 绑定工具失败: %v", err)
 	}

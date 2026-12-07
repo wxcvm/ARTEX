@@ -210,14 +210,16 @@ func TestRunnerServiceHonorsSDKDisableFlags(t *testing.T) {
 	}
 	bash := call(Request{
 		Session: "disable-test", Name: "Bash", WorkingDir: root, DisableBackground: true,
-		Input: json.RawMessage(`{"command":"printf sync-only","run_in_background":true}`),
+		// `echo` rather than `printf`: the Bash tool runs through the platform shell,
+		// and printf is not a builtin in PowerShell/cmd.
+		Input: json.RawMessage(`{"command":"echo sync-only","run_in_background":true}`),
 	})
 	if bash.Result.IsError || !strings.Contains(bash.Result.Flatten(), "sync-only") {
 		t.Fatalf("background opt-out must run synchronously: %+v", bash)
 	}
 	shell := call(Request{
 		Session: "disable-test", Name: "shell_open", WorkingDir: root, DisableInteractive: true,
-		Input: json.RawMessage(`{"command":"printf should-not-start"}`),
+		Input: json.RawMessage(`{"command":"echo should-not-start"}`),
 	})
 	if !shell.Result.IsError {
 		t.Fatalf("interactive Shell opt-out was bypassed: %+v", shell)

@@ -83,6 +83,38 @@ WHERE key=$1 AND system AND NOT(COALESCE(schema->'properties','{}'::jsonb) ? $2)
 		}
 	}
 	_ = s.m.pg.SetSetting(flag, "true")
+	s.seedReporterEvidenceBindings()
+}
+
+// seedReporterEvidenceBindings gives the reporter the evidence chain it needs:
+// without traffic_search it cannot locate a packet, and without traffic_get it
+// cannot read the body it is about to cite, so the "auto-link traffic before
+// writing the report" workflow breaks on the reporter side.
+//
+// Runs on every start rather than behind a one-time flag: AddAgentToToolBinding
+// is `NOT (agents ? key)`, i.e. purely additive, and a flag set before the
+// reporter existed (or before a later tool row was created) would leave the chain
+// permanently broken. Other migrations legitimately rewrite the *default* agent
+// lists, so this pass has to run after them.
+func (s *Server) seedReporterEvidenceBindings() {
+	if reporter, _ := s.m.pg.GetAgentByKey("reporter"); reporter == nil {
+		return // reporter retired on this install: nothing to bind
+	}
+	for _, k := range []string{
+		"traffic_search", "traffic_get",
+		"get_task_worker_trace", "get_task_node_detail",
+		"bind_finding_traffic", "get_finding_traffic", "update_finding_report",
+	} {
+		// A disabled tool is the operator's decision: extending its binding would
+		// silently re-enable a capability someone switched off.
+		if row, err := s.m.pg.GetTool(k); err != nil || row == nil || !row.Enabled {
+			continue
+		}
+		if err := s.m.pg.AddAgentToToolBinding("reporter", []string{k}); err != nil {
+			log.Printf("[evidence] bind %s to reporter: %v", k, err)
+			return
+		}
+	}
 }
 
 func (s *Server) registerFindingTraffic(mux *http.ServeMux) {

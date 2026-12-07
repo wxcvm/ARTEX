@@ -146,6 +146,10 @@ const TrafficSearchDescription = "Query the target traffic the recording proxy h
 // Traffic runs the recording proxy and owns the file tree + index.
 type Traffic struct {
 	dir   string
+	// caDir is where the MITM CA lives. Empty means the per-instance default
+	// (<dir>/_ca); a per-task proxy points it at the shared CA root instead, so
+	// every task instance chains to one certificate.
+	caDir string
 	addr  string
 	db    *sql.DB
 	wmu   sync.Mutex // serializes record() vs DeleteHost (incl. blob GC)
@@ -217,7 +221,7 @@ func open(dir, addr, caRoot string) (*Traffic, error) {
 	if err != nil {
 		return nil, err
 	}
-	t := &Traffic{dir: dir, addr: addr, db: db, closed: make(chan struct{})}
+	t := &Traffic{dir: dir, caDir: caDir, addr: addr, db: db, closed: make(chan struct{})}
 	if err := t.initIndex(); err != nil {
 		db.Close()
 		return nil, err

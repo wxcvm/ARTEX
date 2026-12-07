@@ -146,7 +146,9 @@ func probeExternalTool(ctx context.Context, spec externalToolSpec, roots []exter
 		return status
 	}
 	status.Path, status.Origin = path, origin
-	timeout, cancel := context.WithTimeout(ctx, 3*time.Second)
+	// 8s rather than 3s: a cold process start on Windows (and on a loaded CI box)
+	// routinely exceeds 3s, which reported a working tool as "unverified".
+	timeout, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(timeout, path, spec.VersionArgs...)
 	var output cappedToolOutput

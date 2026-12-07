@@ -186,7 +186,15 @@ const settingPythonInterp = "python_interpreter"
 func detectPython() string {
 	for _, c := range []string{"python3", "python"} {
 		if p, err := exec.LookPath(c); err == nil {
-			return p
+			// LookPath alone is not enough on Windows: the App Execution Alias
+			// python3.exe resolves but exits 9009 (it only opens the Store). Accept a
+			// candidate only if it actually answers --version.
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			err := exec.CommandContext(ctx, p, "--version").Run()
+			cancel()
+			if err == nil {
+				return p
+			}
 		}
 	}
 	return ""
