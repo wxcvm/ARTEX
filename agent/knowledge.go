@@ -30,8 +30,13 @@ func kbTools() []actool.CoreTool {
 
 // withKB appends the knowledge tools to a role's base list. A composite literal
 // cannot spread a slice, so roles that want them go through this wrapper.
-func withKB(tools []actool.CoreTool) []actool.CoreTool {
-	return append(tools, kbTools()...)
+func (t *ToolSet) withKB(tools []actool.CoreTool) []actool.CoreTool {
+	// kb_search / kb_get read the deployment knowledge base (kb.KB); kb_add and
+	// cve_search are the cross-target write/lookup tools (kbclient + NVD). They are
+	// registered unconditionally so they always appear in the tools table and can be
+	// bound per agent; each degrades with an explanatory error when its store is off.
+	out := append(tools, kbTools()...)
+	return append(out, t.kbAdd(), t.cveSearch())
 }
 
 func kbSearchTool() actool.CoreTool {
