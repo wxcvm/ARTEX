@@ -13,6 +13,9 @@ import {
   Trash2Icon,
   UploadIcon,
   AlertTriangleIcon,
+  SearchIcon,
+  RotateCwIcon,
+  CheckIcon,
 } from "lucide-react";
 
 import {
@@ -41,9 +44,18 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
-import type { Agent, SkillItem, MCPServer, SkillCall, MissingSkill } from "@/lib/types";
+import type {
+  Agent,
+  SkillItem,
+  SkillCategoryOption,
+  SkillSearchHit,
+  MCPServer,
+  SkillCall,
+  MissingSkill,
+} from "@/lib/types";
 
 function fmtTime(ts?: string) {
   if (!ts) return "从未调用";
@@ -140,8 +152,42 @@ type PendingDelete =
   | { kind: "dir"; skill: string; path: string }
   | null;
 
-// ── Overview (empty-state) ──────────────────────────────────────────────────
-// Shown when nothing is selected: a library-wide snapshot from data already loaded
+// ── 分类徽标 ────────────────────────────────────────────────────────────────
+// 三层优先级（页面 > SKILL.md > 关键词推断）由服务端解析，这里只负责呈现：
+// 推断=黄（待确认）、SKILL.md 非法值=红、无=灰未分类、其余=常规。
+function skillCategoryBadge(s: SkillItem, labelOf: (code?: string) => string) {
+  if (s.category_invalid) {
+    return {
+      text: s.category_invalid,
+      cls: "border-red-500/60 text-red-600 dark:text-red-400",
+      title: `SKILL.md 的 category「${s.category_invalid}」不在枚举内${
+        s.category ? `（当前按「${labelOf(s.category)}」归类）` : ""
+      }，可在详情里覆盖或修正文件`,
+    };
+  }
+  if (!s.category) {
+    return {
+      text: "未分类",
+      cls: "border-muted-foreground/40 text-muted-foreground",
+      title: "尚无分类：可在详情里选择，或由关键词推断自动补",
+    };
+  }
+  const text = labelOf(s.category);
+  if (s.category_source === "inferred") {
+    return {
+      text,
+      cls: "border-amber-500/60 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400",
+      title: `关键词推断（待确认）：${text} —— 点开详情可一键确认 / 修改`,
+    };
+  }
+  return {
+    text,
+    cls: "border-input text-muted-foreground",
+    title: `${s.category_source === "skillmd" ? "来自 SKILL.md category 字段" : "页面确认"}：${text}`,
+  };
+}
+
+// ── Overview (empty-state) ──────────────────────────────────────────────────// Shown when nothing is selected: a library-wide snapshot from data already loaded
 // (the skill list carries per-skill usage; missing is fetched alongside). No extra
 // requests — this is pure aggregation over props.
 function SkillsOverview({
@@ -295,10 +341,25 @@ function SkillsOverview({
 // ── Page ──────────────────────────────────────────────────────────────────
 export default function SkillsPage() {
   const [skills, setSkills] = React.useState<SkillItem[]>([]);
+  const [categories, setCategories] = React.useState<SkillCategoryOption[]>([]);
   const [agents, setAgents] = React.useState<Agent[]>([]);
   const [selected, setSelected] = React.useState<Selected | null>(null);
   const [visibility, setVisibility] = React.useState<Record<string, string[]>>({});
   const [expanded, setExpanded] = React.useState<Set<string>>(new Set());
+
+  // 分类筛选：即时前端过滤（名称/描述/分类），不走后端。
+  const [skillQuery, setSkillQuery] = React.useState("");
+  const [catFilter, setCatFilter] = React.useState(""); // ""=全部、__none__=未分类、其余=分类 code
+
+  // 内容搜索：走后端全文索引（只读 PG，不触发磁盘扫描）。
+  const [contentQuery, setContentQuery] = React.useState("");
+  const [searchActive, setSearchActive] = React.useState(false);
+  const [searching, setSearching] = React.useState(false);
+  const [searchHits, setSearchHits] = React.useState<SkillSearchHit[]>([]);
+  const [reindexing, setReindexing] = React.useState(false);
+  // 从搜索结果点进文件时要跳到的行（跳完即清空）。
+  const [jumpLine, setJumpLine] = React.useState<number | null>(null);
+  const fileRef = React.useRef<HTMLTextAreaElement>(null);
 
   // file editor
   const [fileContent, setFileContent] = React.useState("");
@@ -345,8 +406,9 @@ export default function SkillsPage() {
     api.agents().then(setAgents).catch(() => {});
     api.mcpServers().then(setMcpOptions).catch(() => {});
     api.missingSkills().then(setMissing).catch(() => {});
-    api.skills().then((ss) => {
+    api.skillList().then(({ skills: ss, categories: cats }) => {
       setSkills(ss);
+      setCategories(cats);
       ss.forEach((s) =>
         api.skillVisibility(s.name)
           .then((ids) => setVisibility((v) => ({ ...v, [s.name]: ids })))
@@ -356,6 +418,38 @@ export default function SkillsPage() {
   }, []);
 
   React.useEffect(() => { load(); }, [load]);
+
+  // 分类 code → 中文标签（枚举随列表接口下发，未知 code 原样显示）。
+  const categoryLabel = React.useCallback(
+    (code?: string) => (code ? categories.find((c) => c.code === code)?.label ?? code : ""),
+    [categories],
+  );
+
+  // 每个分类下的技能数（供下拉计数；未分类单独一档，不进枚举）。
+  const catCounts = React.useMemo(() => {
+    const m = new Map<string, number>();
+    let none = 0;
+    for (const s of skills) {
+      if (!s.category) { none++; continue; }
+      m.set(s.category, (m.get(s.category) ?? 0) + 1);
+    }
+    return { byCode: m, none };
+  }, [skills]);
+
+  // 即时前端过滤：名称 / 描述 / 分类标签，叠加分类下拉。
+  const filteredSkills = React.useMemo(() => {
+    const q = skillQuery.trim().toLowerCase();
+    return skills.filter((s) => {
+      if (catFilter === "__none__") {
+        if (s.category) return false;
+      } else if (catFilter && s.category !== catFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const hay = `${s.name} ${s.description ?? ""} ${categoryLabel(s.category)} ${s.category_invalid ?? ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [skills, skillQuery, catFilter, categoryLabel]);
 
   // ── Upload a .zip skill ───────────────────────────────────────────────────
   async function uploadZip(file: File, overwrite = false) {
@@ -383,6 +477,61 @@ export default function SkillsPage() {
     const f = e.target.files?.[0];
     e.target.value = ""; // reset so picking the same file again re-fires
     if (f) uploadZip(f);
+  }
+
+  // ── 内容搜索 / 分类写入 ───────────────────────────────────────────────────
+  async function runContentSearch() {
+    const q = contentQuery.trim();
+    if (!q) {
+      setSearchActive(false);
+      setSearchHits([]);
+      return;
+    }
+    setSearching(true);
+    setSearchActive(true);
+    try {
+      setSearchHits(await api.searchSkillDocs(q));
+    } catch (e) {
+      toast.error("搜索失败：" + (e as Error).message);
+      setSearchHits([]);
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function closeSearch() {
+    setSearchActive(false);
+    setSearchHits([]);
+  }
+
+  // 点命中 → 展开到该文件并跳到行（跳转在内容加载完成后由 effect 执行）。
+  function openSearchHit(h: SkillSearchHit) {
+    const dir = h.path.includes("/") ? h.path.slice(0, h.path.lastIndexOf("/")) : "";
+    ensureExpanded(h.skill, dir);
+    setJumpLine(h.line);
+    setSelected({ skill: h.skill, path: h.path });
+  }
+
+  async function changeCategory(name: string, category: string) {
+    try {
+      await api.setSkillCategory(name, category);
+      toast.success(category ? `已设为「${categoryLabel(category)}」` : "已清除页面分类覆盖");
+      load(); // 重拉列表，同步徽标与来源
+    } catch (e) {
+      toast.error("保存分类失败：" + (e as Error).message);
+    }
+  }
+
+  async function reindex() {
+    setReindexing(true);
+    try {
+      const r = await api.reindexSkillDocs();
+      toast.success(`索引已重建：${r.docs} 个文件 / ${r.skills} 个 Skill（${r.took_ms}ms）`);
+    } catch (e) {
+      toast.error("重建失败：" + (e as Error).message);
+    } finally {
+      setReindexing(false);
+    }
   }
 
   React.useEffect(() => {
@@ -418,6 +567,21 @@ export default function SkillsPage() {
       .catch(() => toast.error("读取文件失败"))
       .finally(() => setFileLoading(false));
   }, [selected]);
+
+  // 从搜索结果跳行：内容就绪后选中该行并滚动到位（textarea 聚焦 + setSelectionRange
+  // 会自动把它滚进视野），跳完即清空，避免影响后续编辑。
+  React.useEffect(() => {
+    if (jumpLine == null || !selected || selected.path === null || fileLoading) return;
+    const ta = fileRef.current;
+    if (!ta) return;
+    const lines = fileContent.split("\n");
+    const idx = Math.max(0, Math.min(jumpLine - 1, lines.length - 1));
+    let off = 0;
+    for (let i = 0; i < idx; i++) off += lines[i].length + 1;
+    ta.focus();
+    ta.setSelectionRange(off, off + lines[idx].length);
+    setJumpLine(null);
+  }, [jumpLine, fileContent, fileLoading, selected]);
 
   // ── Expand helpers ────────────────────────────────────────────────────────
   function toggleExpanded(key: string) {
@@ -677,7 +841,7 @@ export default function SkillsPage() {
             isSelected ? "bg-accent text-accent-foreground" : "hover:bg-muted",
           )}
           style={{ paddingLeft: baseIndent + 16 }}
-          onClick={() => setSelected({ skill, path: node.path })}
+          onClick={() => { closeSearch(); setSelected({ skill, path: node.path }); }}
         >
           <FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1 truncate font-mono text-xs" title={node.path}>{node.name}</span>
@@ -759,15 +923,69 @@ export default function SkillsPage() {
               {uploading ? "上传中…" : "上传压缩包"}
             </Button>
           </div>
+          {/* 筛选 + 分类 + 内容搜索。筛选/分类是即时前端过滤；内容搜索回车走后端索引。 */}
+          <div className="flex flex-col gap-2 border-b p-2">
+            <Input
+              className="h-8 text-xs"
+              placeholder="筛选：名称 / 描述 / 分类"
+              value={skillQuery}
+              onChange={(e) => setSkillQuery(e.target.value)}
+            />
+            <div className="flex items-center gap-1.5">
+              <NativeSelect
+                size="sm"
+                className="min-w-0 flex-1 [&>select]:text-xs"
+                value={catFilter}
+                onChange={(e) => setCatFilter(e.target.value)}
+                title="按分类过滤"
+              >
+                <NativeSelectOption value="">全部分类（{skills.length}）</NativeSelectOption>
+                {catCounts.none > 0 && (
+                  <NativeSelectOption value="__none__">未分类（{catCounts.none}）</NativeSelectOption>
+                )}
+                {categories
+                  .filter((c) => (catCounts.byCode.get(c.code) ?? 0) > 0)
+                  .map((c) => (
+                    <NativeSelectOption key={c.code} value={c.code}>
+                      {c.label}（{catCounts.byCode.get(c.code)}）
+                    </NativeSelectOption>
+                  ))}
+              </NativeSelect>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="size-7 shrink-0"
+                title="重建全文索引（技能增删改已自动刷新，这是兜底）"
+                disabled={reindexing}
+                onClick={reindex}
+              >
+                <RotateCwIcon className={cn("size-3.5", reindexing && "animate-spin")} />
+              </Button>
+            </div>
+            <div className="relative">
+              <SearchIcon className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                className="h-8 pl-7 text-xs"
+                placeholder="搜索文件内容，回车"
+                value={contentQuery}
+                onChange={(e) => setContentQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") runContentSearch();
+                  if (e.key === "Escape") { setContentQuery(""); closeSearch(); }
+                }}
+              />
+            </div>
+          </div>
           {/* Radix viewport wraps children in a display:table div that grows with
               content — force it to block so long names truncate instead of
               widening the rows past the sidebar. */}
           <ScrollArea className="flex-1 [&>[data-slot=scroll-area-viewport]>div]:!block">
             <div className="p-1">
-              {skills.map((s) => {
+              {filteredSkills.map((s) => {
                 const isOpen = expanded.has(s.name);
                 const tree = buildTree(s.files);
                 const isSkillSelected = selected?.skill === s.name && selected.path === null;
+                const catBadge = skillCategoryBadge(s, categoryLabel);
                 return (
                   <div key={s.name}>
                     {/* skill 根节点 */}
@@ -778,6 +996,7 @@ export default function SkillsPage() {
                       )}
                       onClick={() => {
                         toggleExpanded(s.name);
+                        closeSearch(); // 手动选择技能时退出内容搜索态
                         setSelected({ skill: s.name, path: null });
                       }}
                     >
@@ -787,6 +1006,16 @@ export default function SkillsPage() {
                         : <FolderIcon className="size-3.5 shrink-0 text-blue-500" />
                       }
                       <span className="min-w-0 flex-1 truncate font-semibold" title={s.name}>{s.name}</span>
+                      {/* 分类徽标：黄=推断待确认 / 红=SKILL.md 非法值 / 灰=未分类 */}
+                      <span
+                        className={cn(
+                          "max-w-[4.5rem] shrink-0 truncate rounded border px-1 text-[10px] leading-4",
+                          catBadge.cls,
+                        )}
+                        title={catBadge.title}
+                      >
+                        {catBadge.text}
+                      </span>
                       {s.calls > 0 && (
                         <span
                           className="shrink-0 rounded bg-muted px-1 text-[10px] tabular-nums text-muted-foreground"
@@ -829,13 +1058,61 @@ export default function SkillsPage() {
               {skills.length === 0 && (
                 <p className="p-3 text-xs text-muted-foreground">暂无 Skill，点击「新建」开始</p>
               )}
+              {skills.length > 0 && filteredSkills.length === 0 && (
+                <p className="p-3 text-xs text-muted-foreground">没有符合筛选条件的 Skill</p>
+              )}
             </div>
           </ScrollArea>
         </div>
 
         {/* ── 右侧面板 ── */}
         <div className="flex flex-1 flex-col overflow-auto p-4">
-          {!selected && (
+          {/* 内容搜索结果：命中按技能/文件聚合，片段已由服务端转义并包 <mark>。 */}
+          {searchActive && !(selected && selected.path !== null) && (
+            <div className="mx-auto w-full max-w-3xl space-y-3">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold">
+                  内容搜索「{contentQuery.trim()}」
+                </h2>
+                <span className="text-xs text-muted-foreground">
+                  {searching ? "搜索中…" : `${searchHits.length} 条命中`}
+                </span>
+                <Button size="sm" variant="ghost" className="ml-auto h-7" onClick={closeSearch}>
+                  退出搜索
+                </Button>
+              </div>
+              {!searching && searchHits.length === 0 && (
+                <p className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
+                  没有匹配的技能内容。索引在技能增删改后自动刷新，刚导入的文件可用左侧 ⟳ 手动重建。
+                </p>
+              )}
+              {searchHits.map((h, i) => (
+                <button
+                  key={`${h.skill}/${h.path}:${h.line}:${i}`}
+                  type="button"
+                  onClick={() => openSearchHit(h)}
+                  className="block w-full rounded-lg border p-2.5 text-left transition-colors hover:bg-muted"
+                >
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                    <span className="font-mono font-medium text-foreground">{h.skill}</span>
+                    <span>/</span>
+                    <span className="min-w-0 break-all font-mono">{h.path}</span>
+                    <Badge variant="outline" className="font-normal">
+                      {h.kind === "skill" ? "SKILL.md" : h.kind === "script" ? "脚本" : "参考"}
+                    </Badge>
+                    <span className="ml-auto shrink-0 tabular-nums">第 {h.line} 行</span>
+                  </div>
+                  <p
+                    className="mt-1.5 break-all font-mono text-xs leading-5 [&_mark]:rounded [&_mark]:bg-amber-200/70 [&_mark]:px-0.5 dark:[&_mark]:bg-amber-500/30"
+                    // 服务端契约：snippet 先 HTML 转义、再把命中包 <mark>，无未转义内容
+                    dangerouslySetInnerHTML={{ __html: h.snippet }}
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+
+          {!selected && !searchActive && (
             <SkillsOverview
               skills={skills}
               missing={missing}
@@ -843,7 +1120,7 @@ export default function SkillsPage() {
             />
           )}
 
-          {selected && selected.path === null && selectedSkill && (
+          {selected && selected.path === null && selectedSkill && !searchActive && (
             <div className="max-w-5xl space-y-5">
               <div>
                 <h2 className="font-mono text-base font-semibold">{selectedSkill.name}</h2>
@@ -856,6 +1133,55 @@ export default function SkillsPage() {
                   )}
                   {selectedSkill.compatibility && (
                     <Badge variant="secondary" className="text-xs font-normal">{selectedSkill.compatibility}</Badge>
+                  )}
+                </div>
+
+                {/* 分类编辑：页面覆盖 > SKILL.md category > 关键词推断。推断值可一键确认。 */}
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-muted-foreground">分类</span>
+                  <NativeSelect
+                    size="sm"
+                    className="w-44 [&>select]:text-xs"
+                    value={selectedSkill.category ?? ""}
+                    onChange={(e) => changeCategory(selectedSkill.name, e.target.value)}
+                  >
+                    <NativeSelectOption value="">未分类</NativeSelectOption>
+                    {categories.map((c) => (
+                      <NativeSelectOption key={c.code} value={c.code}>{c.label}</NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                  {selectedSkill.category_source === "inferred" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 border-amber-500/60 text-xs text-amber-700 dark:text-amber-400"
+                      title="把关键词推断值固化为页面确认（之后不再被推断覆盖）"
+                      onClick={() => changeCategory(selectedSkill.name, selectedSkill.category ?? "")}
+                    >
+                      <CheckIcon className="size-3.5" />确认此分类
+                    </Button>
+                  )}
+                  {selectedSkill.category_source === "page" && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 text-xs text-muted-foreground"
+                      title="清除页面覆盖，回落到 SKILL.md / 推断值"
+                      onClick={() => changeCategory(selectedSkill.name, "")}
+                    >
+                      清除覆盖
+                    </Button>
+                  )}
+                  <span className="text-[11px] text-muted-foreground">
+                    {selectedSkill.category_source === "page" && "来源：页面确认"}
+                    {selectedSkill.category_source === "skillmd" && "来源：SKILL.md category 字段"}
+                    {selectedSkill.category_source === "inferred" && "来源：关键词推断（标黄待确认）"}
+                    {!selectedSkill.category_source && !selectedSkill.category_invalid && "来源：无（未分类）"}
+                  </span>
+                  {selectedSkill.category_invalid && (
+                    <span className="text-[11px] text-red-600 dark:text-red-400">
+                      SKILL.md 的 category「{selectedSkill.category_invalid}」不在枚举内，请修正文件或在此覆盖
+                    </span>
                   )}
                 </div>
               </div>
@@ -965,7 +1291,23 @@ export default function SkillsPage() {
                 <span className="font-medium text-foreground">{selected.skill}</span>
                 <span>/</span>
                 <span className="font-mono">{selected.path}</span>
-                <Button size="sm" className="ml-auto" onClick={saveFile} disabled={!dirty || saving}>
+                {searchActive && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="ml-auto h-7"
+                    title="返回内容搜索结果列表"
+                    onClick={() => setSelected(null)}
+                  >
+                    ← 搜索结果
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  className={cn("h-7", !searchActive && "ml-auto")}
+                  onClick={saveFile}
+                  disabled={!dirty || saving}
+                >
                   {saving ? "保存中…" : "保存"}
                 </Button>
               </div>
@@ -973,6 +1315,7 @@ export default function SkillsPage() {
                 <p className="text-xs text-muted-foreground">加载中…</p>
               ) : (
                 <Textarea
+                  ref={fileRef}
                   className="flex-1 resize-none font-mono text-xs"
                   value={fileContent}
                   onChange={(e) => { setFileContent(e.target.value); setDirty(true); }}

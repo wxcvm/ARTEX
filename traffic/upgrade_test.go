@@ -78,11 +78,20 @@ VALUES(?,'GET /x','','HTTP 200','老数据正文')`, row[0]); err != nil {
 	if st2, err := os.Stat(path); err != nil || st2.Size() == 0 {
 		t.Fatalf("原索引文件异常: size=%v err=%v", st2, err)
 	}
-	if entries, _ := os.ReadDir(filepath.Join(dir, "_index")); len(entries) > 3 {
+	// _index 下只允许旧索引本体（+WAL/SHM）与权限迁移的一次性标记（perms-v1.done，
+	// F11c 引入的哨兵文件，避免每次启动重扫全树）—— 出现别的文件说明 DSN 指向了
+	// 另一个库，或升级路径偷偷建了新库。
+	allowed := map[string]bool{
+		"index.sqlite": true, "index.sqlite-shm": true, "index.sqlite-wal": true,
+		filepath.Base(permsMigrationMarker): true,
+	}
+	if entries, _ := os.ReadDir(filepath.Join(dir, "_index")); len(entries) > 0 {
 		for _, e := range entries {
-			t.Logf("_index 下: %s", e.Name())
+			if !allowed[e.Name()] {
+				t.Logf("_index 下: %s", e.Name())
+				t.Fatal("_index 下出现了预期外的文件，DSN 可能指向了别的库")
+			}
 		}
-		t.Fatal("_index 下出现了预期外的文件，DSN 可能指向了别的库")
 	}
 	t.Logf("旧库 %d 字节，新版本接管后仍是同一文件", stat.Size())
 

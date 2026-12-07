@@ -17,6 +17,7 @@ import {
 import { Bar, BarChart, CartesianGrid, Tooltip as RechartsTooltip, XAxis, YAxis } from "recharts";
 
 import { StatusBadge } from "@/components/status-badge";
+import { SystemResourcesCard } from "./_components/system-resources-card";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
@@ -44,9 +45,9 @@ import { cn } from "@/lib/utils";
 // ── chart constants ───────────────────────────────────────────────────────────
 
 const dailyTrendConfig = {
-  input: { label: "输入", color: "hsl(217 91% 60%)" },
-  output: { label: "输出", color: "hsl(263 70% 60%)" },
-  cacheRead: { label: "缓存读", color: "hsl(160 60% 45%)" },
+  input: { label: "输入", color: "#5db8a6" },
+  output: { label: "输出", color: "#cc785c" },
+  cacheRead: { label: "缓存读", color: "#5db872" },
 } satisfies ChartConfig;
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -501,6 +502,9 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* ── 系统资源：CPU / 内存 / 磁盘 + 近 1 分钟走势 ── */}
+      <SystemResourcesCard />
+
       {/* ── Row 1: 5 stat cards ── */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {/* 活跃任务 */}
@@ -834,9 +838,9 @@ export default function DashboardPage() {
                       />
                     }
                   />
-                  <Bar dataKey="input" stackId="1" fill="var(--color-input)" radius={[0, 0, 0, 0]} />
-                  <Bar dataKey="output" stackId="1" fill="var(--color-output)" radius={[0, 0, 0, 0]} />
-                  <Bar dataKey="cacheRead" stackId="1" fill="var(--color-cacheRead)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="input" stackId="1" fill="#5db8a6" radius={[0, 0, 0, 0]} />
+                  <Bar dataKey="output" stackId="1" fill="#cc785c" radius={[0, 0, 0, 0]} />
+                  <Bar dataKey="cacheRead" stackId="1" fill="#5db872" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ChartContainer>
             )}

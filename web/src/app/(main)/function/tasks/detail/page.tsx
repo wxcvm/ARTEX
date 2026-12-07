@@ -10,6 +10,7 @@ import { toast } from "sonner";
 
 import { StatusBadge } from "@/components/status-badge";
 import { TaskLLMProfileChain } from "@/components/task-llm-profile-chain";
+import { TaskRemarkEditor, TaskWorkerCountControl } from "@/components/task-meta-fields";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -35,8 +36,12 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+import { TaskResourceBar } from "../_components/task-resource-bar";
+import { EgressIpNavbar } from "../../../_components/egress-ip-banner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
+import { armorlessGoal } from "@/lib/goal";
 import type { LLMProfile, Task } from "@/lib/types";
 
 import { AssetsTab } from "./_tabs/assets-tab";
@@ -351,21 +356,31 @@ function TaskDetailInner() {
     <Tabs value={tab} onValueChange={setTab} className="flex flex-1 flex-col gap-0">
       {/* Top fixed area */}
       <header className="sticky top-0 z-10 flex flex-col gap-2 border-b bg-background/95 px-4 py-2.5 backdrop-blur lg:px-6">
-        <div className="flex items-center gap-2">
+        <div className="relative flex items-center gap-2">
           <SidebarTrigger className="-ml-1" />
           <Button asChild variant="ghost" size="icon" className="size-7">
             <Link href="/function/tasks">
               <ArrowLeftIcon />
             </Link>
           </Button>
-          <h1 className="min-w-0 flex-1 truncate text-sm font-semibold" title={task.name || task.description}>
+          <h1 className="min-w-0 max-w-[26%] shrink-0 truncate text-sm font-semibold" title={task.name || task.description}>
             {task.name || task.description}
           </h1>
+          {/* 出口 IP：相对整行绝对居中。用绝对定位而不是 flex-1，
+              是为了和下面第二行的资源条共用同一条垂直中心线——
+              flex-1 居中会受左右两侧内容宽度影响，两行必然错开。 */}
+          <div className="pointer-events-none absolute left-1/2 hidden -translate-x-1/2 sm:block">
+            <div className="pointer-events-auto">
+              <EgressIpNavbar />
+            </div>
+          </div>
+          <div className="flex-1" />
           <code className="hidden rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground sm:inline">
             {task.id}
           </code>
           <Separator orientation="vertical" className="mx-1 hidden h-4 sm:block" />
           <TaskLLMControl task={task} profiles={profiles} onUpdated={load} />
+          <TaskWorkerCountControl task={task} onSaved={load} />
           <StatusBadge domain={terminal ? "task" : "engine"} value={terminal ? task.status : engineMode} dot />
           {canArchive ? (
             <AlertDialog>
@@ -397,7 +412,21 @@ function TaskDetailInner() {
             {controlLabel}
           </Button>
         </div>
-        <p className="truncate text-xs text-muted-foreground">{task.goal}</p>
+        {/* goal 限宽贴左，资源条在剩余空间里居中 */}
+        <div className="relative flex items-center gap-3">
+          <p className="min-w-0 max-w-[34%] shrink-0 truncate text-xs text-muted-foreground">
+            {armorlessGoal(task.goal)}
+          </p>
+          {/* 资源条：与上方的出口 IP 同一条垂直中心线 */}
+          <div className="pointer-events-none absolute left-1/2 hidden -translate-x-1/2 md:block">
+            <div className="pointer-events-auto">
+              <TaskResourceBar />
+            </div>
+          </div>
+          <div className="flex-1" />
+        </div>
+        {/* 备注：常驻头部，切 tab 也不会丢；空备注时是「+ 添加备注」占位按钮。 */}
+        <TaskRemarkEditor task={task} onSaved={load} />
         {/* Tabs */}
         <div className="no-scrollbar min-w-0 overflow-x-auto">
           <TabsList variant="default" className="min-w-max">

@@ -7,6 +7,8 @@ export type EngineMode = "exploring" | "paused" | "stalled" | "idle";
 export interface Task {
   id: string;
   name?: string; // 可选任务名称;空/缺省=未命名,展示时回退到描述
+  remark?: string; // 操作员备注（最多 2000 字），不参与 Agent 逻辑
+  worker_count?: number; // 0=跟随全局 workers；>0=本任务单独并发数
   category_id?: number;
   category_name?: string;
   pinned?: boolean;
@@ -56,6 +58,8 @@ export interface TaskTemplate {
   goal: string;
   category_id?: number | null; // 预设分类；null/缺省=无
   intercept_rules?: AssetInterceptRuleInput[]; // 预设的任务级拦截/允许规则
+  remark?: string; // 模板备注：应用模板建任务时带过去
+  worker_count?: number; // 预设任务并发数；0/缺省=跟随全局
   created_at: string;
   updated_at: string;
 }
@@ -255,6 +259,9 @@ export interface Asset {
   task_source?: string;
   task_source_summary?: string;
   task_source_node_id?: number;
+  honeypot_score?: number;
+  honeypot_evidence?: string;
+
 }
 
 export interface IntentAsset {
@@ -502,6 +509,9 @@ export interface Finding {
   summary: string;
   evidence: string;
   report?: string; // 详细报告(Markdown);仅详情接口返回,列表为空
+  reproduction?: Reproduction; // 结构化复现步骤；空=老数据，前端回落 evidence
+  repro_step_count?: number; // 复现步骤数；列表页显示「N 步」徽章
+  traffic_bindings?: FindingTrafficBinding[]; // 已绑定的流量（含快照全文），详情接口返回
   intent_id?: string;
   param_id?: string;
   task_id?: string;
@@ -549,6 +559,21 @@ export interface FindingDeepenResponse {
 }
 
 // FindingStats 是发现全表聚合(统计卡 + 漏洞类型下拉),服务端计算,不受分页影响。
+export interface ArmorPreset {
+  id: number;
+  name: string;
+  /** 正文仅在单条详情/保存响应里返回；列表不带。 */
+  text?: string;
+  size: number;
+  updated_at?: string;
+}
+
+export interface FindingSurface {
+  key: string;
+  label: string;
+  count: number;
+}
+
 export interface FindingStats {
   total: number;
   pending: number;
@@ -557,6 +582,7 @@ export interface FindingStats {
   medium: number;
   low: number;
   vulnclasses: string[];
+  surfaces: FindingSurface[];
   tasks: FindingTaskOption[];
 }
 
@@ -576,6 +602,8 @@ export interface FindingQuery {
   severity?: "all" | Severity;
   status?: "all" | FindingStatus;
   vulnclass?: string;
+  /** 攻击面 key（auth/authz/injection/.../other）；空/all = 不筛 */
+  surface?: string;
   task?: string; // 任务 id;"all"/空 = 不按任务筛选
   query?: string;
   sort?: "severity" | "time";
@@ -757,8 +785,22 @@ export interface LogLine {
   text: string;
 }
 
-export type SessionRole = "mainagent" | "planner" | "worker" | "system";
+export type SessionRole = "mainagent" | "planner" | "worker" | "system" | "expert";
 export type SessionStatus = "running" | "paused" | "done" | "blocked" | "exhausted" | "pending" | "stopped" | "deleted";
+
+// 触发式专家的一次运行（GET /api/tasks/{id}/experts）。专家由 finding/工具/目标/
+// 超时/任务创建触发唤醒，跑在会话链路上而不是 worker 池里——任务页会话面板的
+// 「专家」分组据此渲染。status 由后端合成（busy→running，未产出→pending，
+// 出错→blocked，其余→done）。
+export interface TaskExpertRun {
+  id: number; // conversation id，可用于跳转到 /chat?c=<id>
+  agent_key: string;
+  agent_name: string;
+  title: string; // 触发时的标题，如 "工具触发 · add_credential · task#581"
+  status: SessionStatus;
+  created_at: string;
+  last_at?: string | null;
+}
 
 // Daily token aggregate bucket (GET /api/tokens/daily).
 export interface DailyTokenBucket {
@@ -908,6 +950,49 @@ export interface TrafficHost {
 }
 
 // ---- App settings (runtime toggles) ----
+// 红队 VPS（跳板 / 监听宿主）。私钥只在服务端，接口只回掩码（ssh_key_masked）。
+export interface VPSHost {
+  id: string;
+  kind?: "ssh" | "socks5"; // ssh=跳板/监听宿主（vps_exec）；socks5=出口代理
+  socks_user?: string;
+  socks_password_masked?: string;
+  has_socks_password?: boolean;
+  prefer_egress?: boolean;
+  egress_url?: string; // socks5://账号:口令@主机:端口（UI 展示/复制用）
+  label: string;
+  host: string;
+  port: number;
+  user: string;
+  ssh_key_masked?: string;
+  has_key?: boolean;
+  password_masked?: string;
+  has_password?: boolean;
+  key_path?: string;
+  note?: string;
+  prefer_callback?: boolean;
+  enabled?: boolean;
+  last_check_at?: string;
+  last_check_ok?: boolean;
+  last_check_msg?: string;
+}
+
+export interface VPSPatch {
+  kind?: "ssh" | "socks5";
+  socks_user?: string;
+  socks_password?: string;
+  prefer_egress?: boolean;
+  label?: string;
+  host?: string;
+  port?: number;
+  user?: string;
+  ssh_key?: string; // 留空/掩码 = 保留已托管的那把
+  ssh_password?: string; // 同上；口令登录用（与私钥二选一，都填则优先私钥）
+  key_path?: string;
+  note?: string;
+  prefer_callback?: boolean;
+  enabled?: boolean;
+}
+
 export interface Settings {
   traffic_capture: boolean;
   agent_traffic_binding: boolean; // Agent 自动绑定流量证据，默认关闭；不影响人工绑定
@@ -926,6 +1011,7 @@ export interface Settings {
   // 全局出口代理(http/https/socks5，可带 user:pass)，所有目标流量走它。开启流量捕获时作为
   // MITM 上游；关闭捕获时直接注入 agent 的 bash/WebFetch。空=直连。
   global_proxy?: string;
+  show_egress_ip?: boolean;
   python_interpreter?: string; // 自定义脚本工具的 python 解释器路径(空=运行时检测)
   workers?: number; // 并发工作 agent 数(默认3)；对之后启动的任务生效
   // 任务并发上限:同时「运行中」的任务数上限。关闭=不限;开启后新建任务超限则排队,有空位自动启动。
@@ -943,6 +1029,15 @@ export interface Settings {
   // worker/主 agent/对话)由 noa 接管上下文压缩,取代内置 compaction;每 run 读一次,对
   // 之后启动的 run 生效。
   noa_compaction?: boolean;
+  // 破甲模式：总开关 + 全局文本（空 = 不注入）。每个 Agent 的开关在「系统 → Agent」里。
+  armor_enabled?: boolean;
+  armor_prompt?: string;
+  /** 当前生效的破甲预设 id（空 = 自定义文本/未应用预设） */
+  armor_preset_active?: string;
+  // RoE 授权范围强制三态：off 关闭(不检查) / warn 仅告警放行(默认) / strict 越界走人工审批。
+  // 范围来自任务里 add_task_scope 登记的 target_scope；guard 每次工具调用都读本设置，
+  // 改完即时生效，不需要重启或重建 Agent。
+  roe_enforcement?: "off" | "warn" | "strict";
   // ---- 漏洞 IM 推送（渠道本身是独立资源，见 /api/notify/*，这里只有三项全局配置）----
   notify_enabled?: boolean; // 推送总开关，默认开；用于维护期一键止血
   notify_public_base_url?: string; // 漏洞详情回链的外部访问地址；空=消息不带回链
@@ -1123,6 +1218,9 @@ export interface Agent {
   run_seconds?: number; // worker 单次运行墙钟上限(秒)；0 = 无限制
   web_search?: boolean; // 是否启用网络搜索(受系统全局开关门控)
   interactive_shell?: boolean; // 是否启用交互式 shell(持久 PTY 会话工具族)
+  // 破甲模式开关(逐 Agent):总开关在「系统配置 → 破甲模式」。两者都开且文本非空才会把
+  // 破甲文本注入该 Agent 的系统提示;只对执行类角色有效(规划/主控永不注入)。
+  armor?: boolean;
   // P3 触发后处理策略(仅自定义 agent 有意义)
   trigger_run_mode?: "serial" | "parallel"; // 串行排队 / 每次触发各自并发一个会话
   trigger_merge_mode?: "by_task" | "all" | "none"; // 仅 serial：同任务合并 / 全部合并 / 不合并
@@ -1196,11 +1294,35 @@ export interface SkillItem {
   compatibility?: string; // optional: environment requirements
   mcps?: string[]; // MCP server names this skill unlocks on load
   files: string[]; // files in the skill directory
+  // 分类（三层优先级：页面覆盖 > SKILL.md category 字段 > 关键词推断）。
+  // category 为空 = 未分类；category_invalid 是 SKILL.md 里的非法枚举值。
+  category?: string;
+  category_source?: SkillCategorySource;
+  category_invalid?: string;
   // 调用统计（skill_usage 账本）。从未被调用过的 skill：calls=0、last_used 缺省。
   calls: number;
   tasks: number; // 加载过它的任务数（chat 会话不计入）
   usage_agents: string[]; // 加载过它的 agent key
   last_used?: string;
+}
+
+// SkillCategoryOption 是分类枚举的一项（服务端为唯一真源，随列表接口下发）。
+export interface SkillCategoryOption {
+  code: string;
+  label: string;
+}
+
+// category_source：page=页面确认、skillmd=SKILL.md 字段、inferred=关键词推断（待确认）。
+export type SkillCategorySource = "page" | "skillmd" | "inferred" | "";
+
+// SkillSearchHit 是技能正文检索的一条命中。snippet 已由服务端先 HTML 转义、
+// 再把命中片段包进 <mark>，可直接 innerHTML 渲染。
+export interface SkillSearchHit {
+  skill: string;
+  path: string;
+  kind: string; // skill | script | reference
+  line: number;
+  snippet: string;
 }
 
 // SkillCall 是一次 Skill() 调用（单个 skill 的最近调用列表）。
@@ -1218,6 +1340,94 @@ export interface MissingSkill {
   calls: number;
   agents: string[];
   last_used?: string;
+}
+
+// ---- 知识库（跨靶标武器库，/system/kb 只读浏览）----
+// 浏览不记复用：hit_count 只由 agent 的 kb_get 递增，人翻看不算取用。
+export interface KbStats {
+  total: number;
+  verified: number;
+  reused: number;
+  negative: number;
+}
+
+export interface KbStatus extends Partial<KbStats> {
+  enabled: boolean;
+  hint?: string; // 未配置时的启用指引
+  dir?: string;
+  categories?: string[];
+  kinds?: string[];
+  polarities?: string[];
+}
+
+// 知识库导入的结果回执（POST /api/kb/import）
+export interface KbImportResult {
+  ok: boolean;
+  dry_run: boolean;
+  overwrite: boolean;
+  total: number;
+  created: number;
+  updated: number;
+  skipped: number;
+  failed: number;
+  errors?: string[] | null;
+  schema?: string;
+  version?: number;
+  exported_at?: string;
+}
+
+export interface KbEntry {
+  id: number;
+  code: string;
+  title: string;
+  kind?: string;
+  category?: string;
+  polarity?: string; // positive | context | negative（有效极性：sidecar > 存储 > 推断）
+  cve?: string;
+  component?: string;
+  versions?: string;
+  severity?: string;
+  language?: string;
+  source?: string;
+  description?: string;
+  usage?: string;
+  path?: string;
+  verified: boolean;
+  verified_note?: string;
+  hit_count: number;
+  used_on?: string;
+  engagement_id?: string;
+  engagement_name?: string;
+  asset_target?: string;
+  found_by_agent?: string;
+  tags?: string;
+  created_by?: string;
+  created_at?: string;
+  updated_at?: string;
+  has_content?: boolean;
+  content?: string; // 仅条目详情接口返回
+}
+
+export interface KbSearchResult {
+  q: string;
+  ammo: KbEntry[];
+  playbook: KbEntry[];
+  negative: KbEntry[];
+  stats: KbStats;
+  hint: string;
+}
+
+export interface KbSearchParams {
+  q?: string;
+  category?: string; // 逗号分隔多值
+  kind?: string;
+  verified?: boolean;
+  tag?: string;
+  component?: string;
+  cve?: string;
+  polarity?: string; // 逗号分隔多值
+  content?: boolean; // 默认 true：检索正文/脚本
+  limit?: number;
 }
 
 // ---- Tools (内置工具目录) ----
@@ -1538,6 +1748,7 @@ export interface FindingTrafficBinding {
   role: TrafficEvidenceRole;
   note: string;
   position: number;
+  step_index?: number | null; // 指向复现第几步（0-based）；null/缺省=未指定
   created_at: string;
   snapshot: TrafficEvidenceSnapshot;
 }
@@ -1609,4 +1820,388 @@ export interface InterceptExecution {
   session: string;
   seq: number;
   items: Activity[];
+}
+
+export interface Credential {
+  id: string;
+  cred_type: string;
+  username: string;
+  domain: string;
+  secret_masked: string;
+  // 解密失败(主密钥变过/数据损坏)时非空；此时 secret_masked 为空、该条不可用。
+  secret_error?: string;
+  source: string;
+  verified: boolean;
+  created_at: string;
+  /** 归属任务 id（后端 JSON number；0 = 未关联）。 */
+  task_id?: number;
+}
+
+export interface IntranetTopology {
+  nodes: IntranetNode[];
+  edges: IntranetEdge[];
+  segments: IntranetSegment[];
+}
+
+export interface IntranetSegment {
+  name: string;
+  color_key: string;
+}
+
+export interface ShellSession {
+  id: string;
+  /** 马型，如 beholder / godzilla / antsword。 */
+  kind: string;
+  url: string;
+  lang: string;
+  platform: string;
+  /** 宿主标识（拓扑节点 id 或 ip）。 */
+  host_asset_id: string;
+  status: string;
+  last_beat: string;
+  /** 创建该会话的任务 id（后端 JSON number，omitempty；0/缺省 = 未关联）。 */
+  created_by_task?: number;
+  /** WebShell 管理页专用（人工登记的马）：展示名/备注/连接模型。 */
+  name?: string;
+  remark?: string;
+  /** POST（默认）| GET */
+  method?: string;
+  /** 非空 = 传统双字段马（pass=<口令值> + 该字段 = 命令） */
+  cmd_param?: string;
+  /** auto | utf-8 | gbk | gb18030（响应体解码） */
+  encoding?: string;
+  /** 人工指定的目标系统：linux | windows */
+  target_os?: string;
+  /** 探测结论：目标禁止 shell 执行（safe_mode_exec_dir 等），用 PHP eval 代替 */
+  exec_blocked?: boolean;
+}
+
+export interface TunnelInfo {
+  id: string;
+  /** 归属任务 id（后端 JSON number；0 = 未关联）。 */
+  task_id: number;
+  kind: string;
+  state: string;
+  /** 平台侧入口（chisel server 绑定地址/端口）。 */
+  listen_host: string;
+  listen_port: number;
+  /** portfwd：经隧道访问的内网目标。 */
+  target_host?: string;
+  target_port?: number;
+  via_session_id: string;
+  last_check: string;
+  /** 探活/建链失败原因（state=error 时一般由后端填充）。 */
+  error?: string;
+}
+
+export interface SessionFsEntry {
+  name: string;
+  is_dir: boolean;
+  size: number;
+}
+
+export interface SessionExecResult {
+  stdout: string;
+  stderr: string;
+  ms: number;
+  timed_out: boolean;
+  /** 通道侧错误（如会话已断），HTTP 层成功但执行失败时由后端填充。 */
+  error?: string;
+}
+
+export interface SessionReadResult {
+  content?: string;
+  content_base64?: string;
+  truncated: boolean;
+}
+
+export interface IntranetNode {
+  id: string;
+  ip: string;
+  segment: string;
+  /** 是否有存活会话（图上高亮/加边框）。 */
+  has_session: boolean;
+  alive_sessions: number;
+  /** 平台自身（回连端）节点，图上特殊标记。 */
+  is_callback: boolean;
+}
+
+export interface IntranetEdge {
+  id: string;
+  kind: string;
+  from: string;
+  to: string;
+  state: string;
+}
+
+export interface AutoAllowState {
+  enabled: boolean;
+  expires_at: number; // unix 秒
+  remaining_seconds: number;
+}
+
+export interface PendingScopeRow {
+  id: number;
+  task_id: number;
+  kind: string; // cidr | ip 等
+  value: string;
+  status: "pending" | "approved" | "dismissed";
+  hits: number;
+  first_seen: string;
+  last_seen: string;
+  decided_at?: string;
+}
+
+// ---- WebShell 管理（/webshell 页） ----
+export interface WebShellRow extends ShellSession {
+  /** created_by_task 关联任务的目标（取 Goal，空则 Name）；人工登记的马没有。 */
+  task_goal?: string;
+  /** 关联任务名称（台账分组显示这个；空则回落到 "任务 #id"）。 */
+  task_name?: string;
+}
+
+export interface WebshellCommand {
+  id: number;
+  session_id: number;
+  command: string;
+  stdout: string;
+  stderr: string;
+  ms: number;
+  ok: boolean;
+  created_at: string;
+}
+
+export interface WebShellCreateResult {
+  id: number;
+  kind: string;
+  lang: string;
+  platform?: string;
+  variant?: string;
+  funcs?: string[];
+  shell_type?: string;
+  roe_warning?: string;
+}
+
+export interface WebShellChatResult {
+  conversation_id: number;
+  agent_key: string;
+  title: string;
+}
+
+// ---- 内置 C2（/c2 页）----
+export interface C2Listener {
+  id: number;
+  name: string;
+  kind: "http_beacon" | "tcp_reverse";
+  bind_host: string;
+  bind_port: number;
+  path: string;
+  envelope: "auto" | "gcm" | "cbc-hmac";
+  status: "stopped" | "running" | "error";
+  running: boolean;
+  remark: string;
+  last_error: string;
+  created_at: string;
+  started_at?: string;
+  updated_at: string;
+}
+
+export interface C2Session {
+  id: number;
+  listener_id: number;
+  implant_uuid: string;
+  hostname: string;
+  username: string;
+  os: string;
+  arch: string;
+  pid: number;
+  process_name: string;
+  is_admin: boolean;
+  internal_ip: string;
+  external_ip: string;
+  user_agent: string;
+  sleep_seconds: number;
+  status: "active" | "dead" | "killed";
+  note: string;
+  first_seen_at: string;
+  last_check_in: string;
+}
+
+export interface C2Task {
+  id: number;
+  session_id: number;
+  task_type: string;
+  payload: Record<string, unknown>;
+  status: "queued" | "sent" | "running" | "success" | "failed" | "cancelled" | "blocked" | "awaiting_approval";
+  result_text: string;
+  error: string;
+  source: "manual" | "ai";
+  approval_status: "" | "pending" | "approved" | "rejected";
+  created_at: string;
+  sent_at?: string;
+  completed_at?: string;
+  duration_ms: number;
+}
+
+export interface C2Event {
+  id: number;
+  level: "info" | "warn" | "critical";
+  category: "listener" | "session" | "task" | "payload" | "opsec";
+  listener_id?: number;
+  session_id?: number;
+  task_id?: number;
+  message: string;
+  data?: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface C2File {
+  id: number;
+  session_id: number;
+  task_id?: number;
+  direction: "upload" | "download";
+  remote_path: string;
+  local_path: string;
+  size_bytes: number;
+  sha256: string;
+  created_at: string;
+}
+
+export interface C2PayloadResult {
+  id: number;
+  kind: string;
+  os: string;
+  script: string;
+  oneliner: string;
+  host: string;
+  port: number;
+  path: string;
+}
+
+export interface C2ChatResult {
+  conversation_id: number;
+  agent_key: string;
+  title: string;
+}
+
+// ── 出口 IP 探测（POST /api/settings/proxy/test）──────────────────────────
+// 对应后端 server/egress_probe.go 的 egressReport / egressCheck / egressProbeResult。
+
+export interface EgressProbeResult {
+  ok: boolean;
+  exit_ip?: string;
+  via?: "direct" | "http" | "https" | "socks5";
+  via_label?: string;
+  latency_ms: number;
+  error?: string;
+  probes?: { url: string; ok: boolean; ip?: string; latency_ms: number; error?: string }[] | null;
+}
+
+export interface EgressCheck {
+  key: "direct" | "global";
+  label: string;
+  path?: string;
+  skipped?: boolean;
+  skip_reason?: string;
+  result: EgressProbeResult;
+}
+
+export interface EgressReport {
+  ok: boolean;
+  capture: boolean;
+  configured: string;
+  agent_proxy: string;
+  checks: EgressCheck[];
+  warnings?: string[];
+}
+
+// ── 结构化复现步骤（report_finding 的 reproduction 参数）───────────────────
+// 对应后端 db.Reproduction / db.ReproStep。
+
+export interface ReproStep {
+  request: string;
+  response?: string;
+  expected?: string;
+  proves?: string;
+  traffic_ids?: string[]; // 该步绑定的流量快照 ID（对应 finding 的 traffic_bindings.snapshot_id）
+}
+
+export interface Reproduction {
+  entry_point?: string;
+  prerequisites?: string[];
+  steps?: ReproStep[];
+  provenance?: string;
+}
+
+
+/** 破甲三层防线的实时状态，见 server/armor.go armorStatus */
+export interface ArmorStatus {
+  builtin_rules: number;
+  extra_rules: number;
+  total_rules: number;
+  detected: number; // 嗅到拒答的次数
+  rescued: number;  // 重试后救回来的次数
+  gave_up: number;  // 重试用尽仍拒答的次数
+  fallback_hit: number;   // 兜底模型被启用的次数
+  fallback_saved: number; // 兜底模型救回来的次数
+}
+
+/** 一条落库的拒答样本 */
+export interface ArmorRefusalSample {
+  id: number;
+  text_head: string;
+  hits: string[];
+  rounds: number;
+  model: string;
+  agent_key: string;
+  created_at: string;
+}
+
+
+/** AI 改写结果：原文 / 词表改写后 / AI 改写后，三份对照 */
+export interface ArmorAIRewriteResult {
+  input: string;
+  lexed: string;
+  output: string;
+}
+
+/** AI 从拒答样本里提炼出的规则建议 */
+export interface ArmorProposedRule {
+  from: string;
+  to: string;
+  note: string;
+}
+
+export interface ArmorProposeResult {
+  rules: ArmorProposedRule[];
+  applied: number;
+  sample_n: number;
+  raw_reply?: string;
+}
+
+/** 扩展规则（DB 里那些，非内置） */
+export interface ArmorExtraRule {
+  id: number;
+  from: string;
+  to: string;
+  enabled: boolean;
+  note: string;
+  source: string;
+  created_at: string;
+}
+
+
+/** 内置规则（编译在 goaltext 包里的，只读） */
+export interface ArmorBuiltinRule {
+  from: string;
+  to: string;
+  note?: string;
+}
+
+/** 规则全貌：内置只读 + 扩展可增删 */
+export interface ArmorRulesPayload {
+  builtin: ArmorBuiltinRule[];
+  builtin_n: number;
+  extra: ArmorExtraRule[];
+  extra_n: number;
 }

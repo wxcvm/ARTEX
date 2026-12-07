@@ -57,6 +57,9 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   const [llmProfiles, setLlmProfiles] = React.useState<NonNullable<AgentDetail["llm_profiles"]>>([]);
   const [webSearch, setWebSearch] = React.useState(false);
   const [interactiveShell, setInteractiveShell] = React.useState(false);
+  // 破甲模式（逐 Agent）与角色：只有执行类角色才渲染这个开关（与后端角色闸一致）。
+  const [armor, setArmor] = React.useState(false);
+  const [agentRole, setAgentRole] = React.useState("");
   const [wrapup, setWrapup] = React.useState("");
   const [wrapupDefault, setWrapupDefault] = React.useState("");
   const [wrapupTurns, setWrapupTurns] = React.useState("0");
@@ -95,6 +98,8 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
         setLlmProfiles(d.llm_profiles ?? []);
         setWebSearch(!!d.agent?.web_search);
         setInteractiveShell(!!d.agent?.interactive_shell);
+        setArmor(!!d.agent?.armor);
+        setAgentRole(d.agent?.role ?? "");
         setWrapup(d.wrapup_prompt ?? "");
         setWrapupDefault(d.wrapup_default ?? "");
         setWrapupTurns(String(d.wrapup_max_turns ?? 0));
@@ -189,6 +194,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
       }
       if (showWebSearch) patch.web_search = webSearch;
       if (showInteractiveShell) patch.interactive_shell = interactiveShell;
+      if (showArmor) patch.armor = armor;
       await api.saveAgentConfig(agentKey, patch);
       toast.success("已保存运行配置（立即生效）");
       reload();
@@ -262,25 +268,38 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   const showWebSearch = agentKey !== "goals";
   // interactive shell (持久 PTY 会话工具族) 同样对除 goals 外的 agent 开放;无全局门控。
   const showInteractiveShell = agentKey !== "goals";
+  // 破甲对执行面与人机接口显示：worker(执行/执行·内网)、assistant(渗透测试/自定义执行
+  // agent) 与 main(主 agent)。规划者 / 目标拆解不显示 —— 它们在后端也会被角色闸拒绝注入。
+  const showArmor = agentRole === "worker" || agentRole === "assistant" || agentRole === "main";
   // 每个 agent(含 goals/mainagent)都跑在某个 LLM 上,故「默认模型」绑定对所有 agent 开放。
   const showLLM = true;
   // triggers (P3) only attach to custom agents.
   const isCustom = !!detail && !detail.agent?.builtin;
+  // worker.intranet 只是 worker 的内网期提示词变体：运行时工具/技能/MCP 解析
+  // 固定用 key "worker"，所以这里不展示可编辑的 MCP/Skill/Tools（否则会看到
+  // 一排 0，且改了也不生效）。正文和破甲开关仍然按这个 key 生效。
+  const isPromptVariant = agentKey === "worker.intranet";
 
   return (
     <Tabs defaultValue="prompt" className="flex min-h-0 flex-1 flex-col">
       <TabsList className="mx-4 mt-2 w-fit">
         <TabsTrigger value="prompt">配置与提示词</TabsTrigger>
         <TabsTrigger value="wrapup">收尾提示词</TabsTrigger>
-        <TabsTrigger value="mcp">MCP</TabsTrigger>
-        <TabsTrigger value="skill">Skill</TabsTrigger>
-        <TabsTrigger value="tools">Tools</TabsTrigger>
+        {!isPromptVariant && <TabsTrigger value="mcp">MCP</TabsTrigger>}
+        {!isPromptVariant && <TabsTrigger value="skill">Skill</TabsTrigger>}
+        {!isPromptVariant && <TabsTrigger value="tools">Tools</TabsTrigger>}
         {isCustom && <TabsTrigger value="triggers">触发</TabsTrigger>}
       </TabsList>
 
       {/* 配置 + 提示词 */}
       <TabsContent value="prompt" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         <div className="grid gap-4">
+          {isPromptVariant && (
+            <div className="rounded-md border bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
+              这是 worker 的「内网期提示词变体」，不是独立 agent：工具、Skill、MCP
+              与运行参数都跟随 worker（请到 worker 上配置）；这里只需要编辑内网期正文和破甲开关。
+            </div>
+          )}
           {(showLLM || showConfig || showWebSearch || showInteractiveShell) && (
             <div className="grid gap-3 rounded-md border p-3">
               {showLLM && (
@@ -321,7 +340,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                     </div>
                   </>
                 )}
-                <Button size="sm" variant="outline" onClick={saveConfig}>
+                <Button size="sm" onClick={saveConfig} className="border-0 bg-gradient-to-r from-[#cc785c] to-[#a9583e] text-white shadow-sm hover:from-[#cc785c] hover:to-[#a9583e] hover:shadow-md">
                   <SaveIcon /> 保存配置
                 </Button>
               </div>
@@ -354,6 +373,23 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                     <Label htmlFor="interactive-shell" className="text-sm">交互式 Shell</Label>
                     <span className="text-muted-foreground text-xs">
                       为该 Agent 开启后（点上方保存生效），可用持久 PTY 会话工具（shell_open/send/read/close/list）驱动 msfconsole/ssh/REPL 等交互程序
+                    </span>
+                  </div>
+                </div>
+              )}
+              {showArmor && (
+                <div className="flex items-center gap-3 border-t pt-3">
+                  <Switch
+                    id="armor"
+                    checked={armor}
+                    onCheckedChange={setArmor}
+                    className="data-[state=checked]:bg-[#cc785c] data-[state=checked]:border-[#cc785c]"
+                  />
+                  <div className="grid gap-0.5">
+                    <Label htmlFor="armor" className="text-sm">破甲模式</Label>
+                    <span className="text-muted-foreground text-xs">
+                      打开后把「系统配置 → 破甲模式」里的文本追加到本 Agent 系统提示末尾（点上方保存生效）。
+                      全局总开关关着时本开关无效；规划/目标类 Agent 永不注入。
                     </span>
                   </div>
                 </div>
@@ -403,7 +439,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                 </div>
               </DialogContent>
             </Dialog>
-            <Button size="sm" onClick={savePrompt}>
+            <Button size="sm" onClick={savePrompt} className="border-0 bg-gradient-to-r from-[#cc785c] to-[#a9583e] text-white shadow-sm hover:from-[#cc785c] hover:to-[#a9583e] hover:shadow-md">
               <SaveIcon /> 保存为新版本
             </Button>
             <Button variant="outline" size="sm" onClick={resetPrompt}>

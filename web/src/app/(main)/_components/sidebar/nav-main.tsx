@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { ChevronRight, MailIcon, PlusCircleIcon } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, type SidebarStatus } from "@/lib/api";
 
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -46,17 +46,20 @@ interface NavItemProps {
   readonly isItemActive: (item: NavMainItem) => boolean;
   readonly isSubItemActive: (url: string) => boolean;
   readonly isSubmenuOpen: (item: NavMainParentItem) => boolean;
+  readonly status?: SidebarStatus | null;
 }
 
 interface NavLinkItemProps {
   readonly item: NavMainLinkItem;
   readonly isActive: boolean;
   readonly showIconFallback: boolean;
+  readonly status?: SidebarStatus | null;
 }
 
 interface NavLinkIconProps {
   readonly item: NavMainLinkItem;
   readonly showFallback: boolean;
+  readonly active?: boolean;
 }
 
 interface NavDropdownItemProps {
@@ -85,38 +88,51 @@ function hasSubItems(item: NavMainItem): item is NavMainParentItem {
 }
 
 export function NavMain({ items }: NavMainProps) {
+  const status = useSidebarStatus();
   const rawPath = usePathname();
   // 路由段含中文，pathname 可能是百分号编码，解码后再与导航 url 比较，保证高亮命中。
+  // Next 静态导出的 pathname 带尾斜杠（/dashboard/），sidebar-items 里的 url 不带，
+  // 严格相等永远不命中——这就是选中态色条/图标发光一直出不来的原因。统一剥除再比。
   const path = (() => {
+    let p: string;
     try {
-      return decodeURIComponent(rawPath);
+      p = decodeURIComponent(rawPath);
     } catch {
-      return rawPath;
+      p = rawPath;
     }
+    return p !== "/" ? p.replace(/\/+$/, "") : p;
   })();
+  const stripTrail = (u: string) => u.replace(/\/+$/, "");
 
   const isItemActive = (item: NavMainItem) => {
     if (hasSubItems(item)) {
-      return item.subItems.some((sub) => path.startsWith(sub.url));
+      return item.subItems.some((sub) => path.startsWith(stripTrail(sub.url)));
     }
 
-    return path === item.url;
+    // 详情页（/function/tasks/detail、/intranet/xxx 这类）也要让父项保持
+    // 高亮，所以用前缀匹配而不是严格相等。加 "/" 是为了避免
+    // /function/tasks-archive 这种同前缀不同路径被误判成 tasks。
+    const base = stripTrail(item.url);
+    if (base === "/") return path === "/";
+    return path === base || path.startsWith(base + "/");
   };
 
   const isSubItemActive = (url: string) => {
-    return path === url;
+    return path === stripTrail(url);
   };
 
   const isSubmenuOpen = (item: NavMainParentItem) => {
-    return item.subItems.some((sub) => path.startsWith(sub.url));
+    return item.subItems.some((sub) => path.startsWith(stripTrail(sub.url)));
   };
 
   return (
     <>
       {items.map((group) => (
-        <SidebarGroup key={group.id}>
+        <SidebarGroup key={group.id} className="py-0 first:pt-1">
           {group.label && (
-            <SidebarGroupLabel className="group-data-[collapsible=icon]:pointer-events-none">
+            <SidebarGroupLabel
+              className="group-data-[collapsible=icon]:pointer-events-none h-6 shrink-0 text-[10px] font-semibold tracking-wider uppercase opacity-60"
+            >
               {group.label}
             </SidebarGroupLabel>
           )}
@@ -129,6 +145,7 @@ export function NavMain({ items }: NavMainProps) {
                   isItemActive={isItemActive}
                   isSubItemActive={isSubItemActive}
                   isSubmenuOpen={isSubmenuOpen}
+                  status={status}
                 />
               ))}
             </SidebarMenu>
@@ -139,12 +156,12 @@ export function NavMain({ items }: NavMainProps) {
   );
 }
 
-function NavItem({ item, isItemActive, isSubItemActive, isSubmenuOpen }: NavItemProps) {
+function NavItem({ item, isItemActive, isSubItemActive, isSubmenuOpen, status }: NavItemProps) {
   const { state, isMobile } = useSidebar();
   const isCollapsedDesktop = state === "collapsed" && !isMobile;
 
   if (!hasSubItems(item)) {
-    return <NavLinkItem item={item} isActive={isItemActive(item)} showIconFallback={isCollapsedDesktop} />;
+    return <NavLinkItem item={item} isActive={isItemActive(item)} showIconFallback={isCollapsedDesktop} status={status} />;
   }
 
   if (isCollapsedDesktop) {
@@ -185,7 +202,72 @@ function InterceptPendingBadge() {
   );
 }
 
-function NavLinkItem({ item, isActive, showIconFallback }: NavLinkItemProps) {
+// useSidebarStatus 轮询聚合状态，8 秒一次。
+//
+// 为什么单独一个接口而不是分别拉 tasks/c2/proxy-pool：
+//   · 侧栏每页都渲染，开销要小
+//   · /api/tasks 返回全量任务（含 goal 等大字段），只为算"几个在跑"太浪费
+//   · 一次往返 vs 三次并发
+function useSidebarStatus(): SidebarStatus | null {
+  const [st, setSt] = React.useState<SidebarStatus | null>(null);
+  React.useEffect(() => {
+    let live = true;
+    async function poll() {
+      try {
+        const r = await api.sidebarStatus();
+        if (live) setSt(r);
+      } catch {
+        /* 侧栏徽章失败不该影响页面 */
+      }
+    }
+    void poll();
+    const t = setInterval(poll, 8000);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, []);
+  return st;
+}
+
+// SidebarStatusBadge 按 item.id 显示对应的状态提示。
+// 只对"有实时含义"的项显示，其余返回 null —— 满屏数字反而没信息量。
+function SidebarStatusBadge({ id, st }: { id: string; st: SidebarStatus | null }) {
+  if (!st) return null;
+
+  if (id === "tasks" && st.tasks_running > 0) {
+    return (
+      <SidebarMenuBadge className="flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-blue-500/90 px-1 text-[10px] font-semibold leading-none text-white">
+        {st.tasks_running > 99 ? "99+" : st.tasks_running}
+      </SidebarMenuBadge>
+    );
+  }
+
+  if (id === "c2" && st.c2_sessions > 0) {
+    return (
+      <SidebarMenuBadge className="flex h-4.5 min-w-[18px] items-center justify-center gap-1 rounded-full bg-emerald-500/90 px-1.5 text-[10px] font-semibold leading-none text-white">
+        {st.c2_sessions}
+      </SidebarMenuBadge>
+    );
+  }
+
+  // 代理池：启用显示绿点，启用了但不健康（mihomo 挂了）显示琥珀点
+  if (id === "proxy-pool" && st.pool_enabled) {
+    return (
+      <span
+        title={st.pool_healthy ? "代理池运行中" : "代理池已启用但 mihomo 未运行"}
+        className={cn(
+          "ml-auto size-2 shrink-0 rounded-full",
+          st.pool_healthy ? "bg-emerald-500" : "bg-amber-500 animate-pulse",
+        )}
+      />
+    );
+  }
+
+  return null;
+}
+
+function NavLinkItem({ item, isActive, showIconFallback, status }: NavLinkItemProps) {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton asChild aria-disabled={item.disabled} tooltip={item.title} isActive={isActive}>
@@ -194,20 +276,56 @@ function NavLinkItem({ item, isActive, showIconFallback }: NavLinkItemProps) {
           href={item.url}
           target={item.newTab ? "_blank" : undefined}
           rel={item.newTab ? "noreferrer" : undefined}
+          // 选中态：整块圆角底 —— 对齐参考仓库的 .sidebar-link.active = rgba(204,120,92,.22)。
+          // 原来还叠了一条 inset 3px 左竖线，参考里没有，去掉。
+          style={
+            isActive && item.color
+              ? ({
+                  backgroundColor: "color-mix(in oklab, var(--primary) 34%, transparent)",
+                  "--navc": "var(--primary)",
+                } as React.CSSProperties)
+              : item.color
+                ? ({ "--navc": item.color } as React.CSSProperties)
+                : undefined
+          }
         >
-          <NavLinkIcon item={item} showFallback={showIconFallback} />
-          <span>{item.title}</span>
+          <NavLinkIcon item={item} showFallback={showIconFallback} active={isActive} />
+          <span className={item.color ? (isActive ? "nav-active-txt" : "nav-idle-txt") : undefined}>
+            {item.title}
+          </span>
         </Link>
       </SidebarMenuButton>
-      {item.id === "approvals" ? <InterceptPendingBadge /> : <NavItemBadge badge={item.badge} />}
+      {item.id === "approvals" ? (
+        <InterceptPendingBadge />
+      ) : (
+        <>
+          <SidebarStatusBadge id={item.id} st={status ?? null} />
+          <NavItemBadge badge={item.badge} />
+        </>
+      )}
     </SidebarMenuItem>
   );
 }
 
-function NavLinkIcon({ item, showFallback }: NavLinkIconProps) {
+function NavLinkIcon({ item, showFallback, active }: NavLinkIconProps) {
   const Icon = item.icon;
 
   if (Icon) {
+    // 有 color 的项：默认继承前景灰，hover 微显色，选中全彩。
+    // 选中态的颜色不直接写死 item.color：亮色主题下霓虹色（如 #5db8a6）
+    // 在白底上对比度只有 ~2:1 完全看不清，所以引用 --navc 变量，
+    // 由 globals.css 按主题模式分别压深（亮）或提亮（暗）。
+    if (item.color) {
+      return (
+        <Icon
+          className={
+            "transition-colors nav-idle-ico group-hover/menu-button:text-[var(--navc)]" +
+            (active ? " nav-active-ico" : "")
+          }
+          style={{ "--navc": item.color } as React.CSSProperties}
+        />
+      );
+    }
     return <Icon />;
   }
 

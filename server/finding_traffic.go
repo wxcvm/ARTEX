@@ -20,7 +20,10 @@ import (
 )
 
 func (s *Server) evidenceStore() *evidence.Store {
-	return evidence.New(s.m.pg, s.m.traffic, filepath.Join(s.m.dir, "evidence"))
+	store := evidence.New(s.m.pg, s.m.traffic, filepath.Join(s.m.dir, "evidence"))
+	// C2:档 A 合并(新证据并入已 confirmed 的 finding)后触发增量重验。
+	store.OnMerged = s.onFindingMerged
+	return store
 }
 
 // Add only new optional properties; preserve edited descriptions, existing
@@ -62,13 +65,16 @@ func (s *Server) seedFindingTrafficTools() {
 			name = "evidence_version"
 		}
 		if len(properties[name]) == 0 {
-			return
+			// 这个工具的 schema 里没有要补的属性（可能是用户改过的自定义 schema）。
+			// 用 continue 而不是 return：一个工具不匹配不该连累后面的 reporter 绑定 ——
+			// 原来 return 会让"自定义了 report_finding schema"的用户永远拿不到证据读取工具。
+			continue
 		}
 		_, err = s.m.pg.Exec(`UPDATE tools SET schema=jsonb_set(schema,ARRAY['properties',$2::text],$3::jsonb,true),updated_at=now()
 WHERE key=$1 AND system AND NOT(COALESCE(schema->'properties','{}'::jsonb) ? $2)`, key, name, string(properties[name]))
 		if err != nil {
 			log.Printf("[evidence] upgrade tool %s: %v", key, err)
-			return
+			continue // 同上：记日志继续，不阻塞 reporter 绑定
 		}
 	}
 	if reporter, _ := s.m.pg.GetAgentByKey("reporter"); reporter != nil {

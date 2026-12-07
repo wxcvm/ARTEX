@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"runtime/debug"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -12,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/agent"
+	"github.com/Autumn-27/artex/agent/chainskel"
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/intercept"
 	"github.com/Autumn-27/norma/harness"
@@ -132,9 +135,19 @@ type Engine struct {
 	// id). The worker's PreToolUse hook drains it before its next tool call and hands
 	// the message to the model (blocking that call) so it re-plans — no kill needed.
 	steerMu  sync.Mutex
-	steerBox map[int64][]string
+	steerBox map[int64][]steerMsg
+
+	// dupClaimLog/dupClaimHits 给「跳过重复领取」限频：暂停→恢复后的收尾窗口里，池子
+	// 每秒都会重领一次（老运行还在退场），逐条打印会把日志刷爆、淹掉真正有用的行。
+	dupClaimMu   sync.Mutex
+	dupClaimLog  map[int64]time.Time
+	dupClaimHits map[int64]int
 
 	plannerRound sync.Map // taskID -> int, planner round counter (for UI round separators)
+
+	// P0 意图领取超时上报(红日 3 R2:决胜意图 #207 从未被领取)的冷却台账:
+	// taskID -> *sync.Map(intentID -> bool),同一意图只上报一次。见 intent_watchdog.go。
+	p0Reported sync.Map
 
 	// 任务级超时(见 docs/任务级超时与收尾设计.md):
 	settling     sync.Map // taskID -> bool, 任务已进入收尾时序(停止派/领新意图)
@@ -163,6 +176,27 @@ type workExecution struct {
 	cancel context.CancelCauseFunc
 	done   chan error
 	action string // user action: pause | cancel
+	// taskID 让「人工对任务说一句」能广播到该任务当前所有在跑的意图
+	// （见 RunningIntentsForTask）：操作员在界面上看到的是任务，不是意图 id。
+	taskID string
+	// intentID 是本句柄在 work map 里的键；detachWork 用它做身份核对。同一意图上
+	// 可能有更新的运行顶替登记（重复领取），此时【绝不能】拿当前登记的那把 cancel
+	// 去取消——那会把别人正常在跑的 context 切断，表现为假的「运行被中断
+	// / aborted_streaming」。cancel 永远是本句柄自己的，见 detachWork。
+	intentID int64
+}
+
+// 实时纠偏的来源，只影响注入给模型的文案措辞。
+const (
+	steerFromPlanner  = "planner"
+	steerFromOperator = "operator"
+)
+
+// steerMsg 是排队中的一条实时纠偏：worker 在下一次工具调用前取走它，那次调用
+// 被拦下、消息交给模型，模型据此重新规划（不 kill 任务）。
+type steerMsg struct {
+	text string
+	from string // steerFromPlanner | steerFromOperator
 }
 
 // nextPlannerRound returns the next planner round number for a task (1-based).
@@ -234,9 +268,31 @@ func (e *Engine) registerTaskRoutines(parent context.Context, taskID string, cou
 	return rt
 }
 
-func runTaskRoutine(rt *taskRuntime, fn func(context.Context)) {
+// runTaskRoutine 起一个任务级常驻 goroutine，并兜住 panic。
+//
+// plannerLoop / workerLoop 里跑的是 LLM 工具调用与图写入，工具 handler 在
+// harness 自己的 goroutine 上执行 —— 那里 panic 是 recover 不到的
+// （agent/tools.go 的注释写明「会带走整个进程」）。后果不是一个任务挂，
+// 而是 15 个 worker × N 个任务一起死：在跑的 LLM 调用全丢（token 白烧），
+// 未落库的意图状态只能靠重启时的 ResetRunningIntents 恢复。
+//
+// 这里兜一层：记 panic + 堆栈，把该任务停在 running 的意图复位，
+// 让 goroutine 干净退出，其它任务不受影响。
+func (e *Engine) runTaskRoutine(rt *taskRuntime, t *Task, fn func(context.Context)) {
 	go func() {
 		defer rt.wg.Done()
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[engine] task %s 常驻 goroutine panic，已隔离: %v\n%s", t.ID, r, debug.Stack())
+				if t.Store != nil {
+					if n, err := t.Store.ResetRunningIntents(); err != nil {
+						log.Printf("[engine] task %s panic 后复位 running 意图失败: %v", t.ID, err)
+					} else if n > 0 {
+						log.Printf("[engine] task %s panic 后复位 %d 条 running 意图", t.ID, n)
+					}
+				}
+			}
+		}()
 		fn(rt.ctx)
 	}()
 }
@@ -280,6 +336,7 @@ func (e *Engine) StopTask(taskID string) {
 	e.paused.Delete(taskID)
 	e.dropCnt.Delete(taskID)
 	e.plannerRound.Delete(taskID)
+	e.p0Reported.Delete(taskID)
 	e.settling.Delete(taskID)
 	e.deadline.Delete(taskID)
 	e.stamped.Delete(taskID)
@@ -288,6 +345,13 @@ func (e *Engine) StopTask(taskID string) {
 	e.deleteMu.Lock()
 	e.deleting.Delete(taskID)
 	e.deleteMu.Unlock()
+
+	// 期 3b:任务删除/归档连带销毁其 MITM 实例(端口注销;CA/录制树保留)。
+	if e.m != nil {
+		if id, err := strconv.ParseInt(taskID, 10, 64); err == nil {
+			e.m.CloseTaskProxy(id)
+		}
+	}
 }
 
 // cancelExec cancels a task's current per-task exec context (any in-flight
@@ -389,35 +453,77 @@ func (e *Engine) touch(taskID string) { e.lastAct.Store(taskID, time.Now().Unix(
 func NewEngine(m *Manager) *Engine {
 	return &Engine{m: m, debounce: 800 * time.Millisecond, bc: NewBroadcaster(),
 		execCancel: map[string]context.CancelCauseFunc{}, execCtx: map[string]context.Context{},
-		work: map[int64]*workExecution{}, steerBox: map[int64][]string{},
+		work: map[int64]*workExecution{}, steerBox: map[int64][]steerMsg{},
+		dupClaimLog: map[int64]time.Time{}, dupClaimHits: map[int64]int{},
 		runtimes: map[string]*taskRuntime{}}
 }
 
-// registerWork records the cancel for the work currently running intentID.
-func (e *Engine) registerWork(intentID int64, cancel context.CancelCauseFunc) {
+// logDuplicateClaim 限频打印「跳过重复领取」：同一意图 30s 内只出一条，并带上这段窗口
+// 里的累计次数。暂停→恢复之后，被退回 open 的意图会被池子反复重领，而它上一轮的运行
+// 还在退场（收尾里）——守卫这时挡住的是「重复运行」，属于**正常的自愈行为**，不是错误；
+// 但每秒一条会把日志刷爆，所以这里收敛成一条带计数的摘要。
+func (e *Engine) logDuplicateClaim(worker, taskID string, intentID int64) {
+	const quiet = 30 * time.Second
+	now := time.Now()
+	e.dupClaimMu.Lock()
+	hits := e.dupClaimHits[intentID] + 1
+	e.dupClaimHits[intentID] = hits
+	last := e.dupClaimLog[intentID]
+	if !last.IsZero() && now.Sub(last) < quiet {
+		e.dupClaimMu.Unlock()
+		return
+	}
+	e.dupClaimLog[intentID] = now
+	e.dupClaimHits[intentID] = 0
+	e.dupClaimMu.Unlock()
+	log.Printf("[worker %s] task %s 意图 #%d 上一轮运行还在收尾，跳过重复领取（近 %s 共 %d 次；自愈，非错误）",
+		worker, taskID, intentID, quiet, hits)
+}
+
+// registerWork records the cancel for the work currently running intentID, and
+// remembers which task it belongs to so the operator can steer the whole task
+// without knowing intent ids.
+//
+// Returns nil when this process already holds a live work for the same intent. The
+// work map is keyed by intent id, so a second registration would overwrite the first
+// handle — and the first run's teardown would then cancel the SECOND run's context
+// mid-stream (a bogus「运行被中断: aborted_streaming」that also kills a healthy run).
+// Callers must treat nil as "already running elsewhere, skip this claim".
+func (e *Engine) registerWork(intentID int64, taskID string, cancel context.CancelCauseFunc) *workExecution {
 	e.workMu.Lock()
-	e.work[intentID] = &workExecution{cancel: cancel, done: make(chan error, 1)}
-	e.workMu.Unlock()
+	defer e.workMu.Unlock()
+	if _, live := e.work[intentID]; live {
+		return nil
+	}
+	run := &workExecution{cancel: cancel, done: make(chan error, 1), taskID: taskID, intentID: intentID}
+	e.work[intentID] = run
+	return run
 }
 
 // detachWork removes the live control handle once Execute has returned. complete
 // must be called after the final intent state write so a waiting cancel handler can
 // safely delete the worker's blackboard output without racing a late write.
-func (e *Engine) detachWork(intentID int64) (action string, complete func(error)) {
-	e.workMu.Lock()
-	run := e.work[intentID]
-	if run != nil {
-		delete(e.work, intentID)
-		action = run.action
-		run.cancel(agent.AbortWorkFinished) // release resources (no-op if already cancelled)
+//
+// Identity-checked: the map entry is dropped only when it is still THIS handle, and
+// the cancel that runs is this handle's own (captured at registration) — never the
+// cancel currently sitting in the map. That was the cross-cancel bug: a finished run
+// used to cancel whoever had since registered under the same intent id, cutting a
+// peer run's live context (surface: 「运行被中断：Worker 已正常结束并释放 context」).
+// A nil handle means registration was refused → nothing to detach.
+func (e *Engine) detachWork(run *workExecution) (action string, complete func(error)) {
+	if run == nil {
+		return "", func(error) {}
 	}
+	e.workMu.Lock()
+	if cur := e.work[run.intentID]; cur == run {
+		delete(e.work, run.intentID)
+	}
+	action = run.action
+	run.cancel(agent.AbortWorkFinished) // release THIS run's resources (no-op if already cancelled)
 	e.workMu.Unlock()
 	e.steerMu.Lock()
-	delete(e.steerBox, intentID) // drop any undelivered steering for a finished work
+	delete(e.steerBox, run.intentID) // drop any undelivered steering for a finished work
 	e.steerMu.Unlock()
-	if run == nil {
-		return action, func(error) {}
-	}
 	return action, func(err error) { run.done <- err }
 }
 
@@ -491,6 +597,13 @@ func transitionIntentState(store *db.ExplorationStore, intentID int64, expected,
 // planner's steer_work tool). The worker delivers it before its next tool call and
 // re-plans — no kill. Errors if no work is currently running that intent.
 func (e *Engine) SteerWork(intentID int64, msg string) error {
+	return e.SteerWorkFrom(intentID, msg, steerFromPlanner)
+}
+
+// SteerWorkFrom 与 SteerWork 语义相同，额外记录指令来源：规划者的 steer_work 工具
+// （steerFromPlanner）或操作员在任务页直接插话（steerFromOperator，见 taskSteer）。
+// 不中断任务：worker 的下一次工具调用会被拦下，消息交给模型，由它重新规划。
+func (e *Engine) SteerWorkFrom(intentID int64, msg, from string) error {
 	if strings.TrimSpace(msg) == "" {
 		return fmt.Errorf("纠偏消息不能为空")
 	}
@@ -500,19 +613,44 @@ func (e *Engine) SteerWork(intentID int64, msg string) error {
 	if !running {
 		return fmt.Errorf("意图 %d 当前没有运行中的 work（可能已结束或未被领取）", intentID)
 	}
+	if from != steerFromOperator {
+		from = steerFromPlanner
+	}
 	e.steerMu.Lock()
-	e.steerBox[intentID] = append(e.steerBox[intentID], msg)
+	e.steerBox[intentID] = append(e.steerBox[intentID], steerMsg{text: msg, from: from})
 	e.steerMu.Unlock()
 	return nil
 }
 
+// RunningIntentsForTask 返回该任务当前真正在跑的意图 id（升序）。人工插话用它决定
+// 广播目标：操作员看到的是任务，不是意图。
+func (e *Engine) RunningIntentsForTask(taskID string) []int64 {
+	e.workMu.Lock()
+	defer e.workMu.Unlock()
+	out := make([]int64, 0, len(e.work))
+	for id, w := range e.work {
+		if w != nil && w.taskID == taskID {
+			out = append(out, id)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
+}
+
+// PendingSteers 返回某意图上还没被 worker 取走的纠偏条数（界面用于显示"已排队"）。
+func (e *Engine) PendingSteers(intentID int64) int {
+	e.steerMu.Lock()
+	defer e.steerMu.Unlock()
+	return len(e.steerBox[intentID])
+}
+
 // drainSteer pops the oldest queued steering message for intentID (FIFO), if any.
-func (e *Engine) drainSteer(intentID int64) (string, bool) {
+func (e *Engine) drainSteer(intentID int64) (steerMsg, bool) {
 	e.steerMu.Lock()
 	defer e.steerMu.Unlock()
 	q := e.steerBox[intentID]
 	if len(q) == 0 {
-		return "", false
+		return steerMsg{}, false
 	}
 	msg := q[0]
 	if len(q) == 1 {
@@ -527,10 +665,11 @@ func (e *Engine) drainSteer(intentID int64) (string, bool) {
 // before each tool call it drains a queued course-correction (if any) and blocks the
 // call, handing the message back to the model — which re-plans its next step instead
 // of running the tool. No queued message → the guard behaves exactly as before.
-// 它同时负责「空转回合」的续跑，见 Stop。
+// 它同时负责「空转回合」的续跑(见 Stop)与「同质响应停滞检测」(见 PostToolUse,
+// chains L1,CHAINS-INTEGRATION-DESIGN.md §3)。
 type steerHooks struct {
 	inner harness.HookRunner
-	drain func() (string, bool)
+	drain func() (steerMsg, bool)
 	// nudges 是本条意图已注入的空转续跑次数，上限 limit。指针:harness 持有的是
 	// steerHooks 的值拷贝，计数必须共享同一份。
 	nudges *atomic.Int64
@@ -539,6 +678,14 @@ type steerHooks struct {
 	limit int
 	// label 形如 "worker-1 · #42"，只用于日志。
 	label string
+	// det 是同响应停滞检测器(chains L1,POSTMORTEM-RED-SUN-3.md R4):PostToolUse
+	// 喂入每步 tool_result,判定"信息梯度为零"后经 PreToolUse drain 注入转向指令。
+	// 指针,与 nudges 同理——且有意建在 model_error 重跑循环外(见 runIntent),一条
+	// 意图的触发额度(冷却/上限)跨重跑共享,重跑一轮不清零。nil = 关闭。
+	det *agent.StuckDetector
+	// onStuck 在检测器触发时回调(engine 接线:写 system activity + hint 挂探索图,
+	// 让 planner 感知)。nil = 只注入、不留痕。
+	onStuck func(ev *agent.StuckEvent)
 }
 
 // 空转回合(只有思考、既无正文也无工具调用)续跑次数的默认值，与 SDK 空响应重试的
@@ -577,8 +724,19 @@ func isThinkingOnlyTurn(messages []llm.Message) bool {
 
 func (h steerHooks) PreToolUse(ctx context.Context, name string, input []byte) (bool, string, []byte) {
 	if msg, ok := h.drain(); ok {
-		return true, "【规划者实时纠偏】" + msg +
-			"\n（这是规划者对本意图的即时指令；本次工具调用未执行，请据此调整下一步。若与你当前打算冲突，以此为准。）", nil
+		who := "规划者"
+		if msg.from == steerFromOperator {
+			who = "操作员"
+		}
+		return true, "【" + who + "实时纠偏】" + msg.text +
+			"\n（这是" + who + "对本意图的即时指令；本次工具调用未执行，请据此调整下一步。若与你当前打算冲突，以此为准。）", nil
+	}
+	// 停滞检测的干预消息排在规划者纠偏之后:都是"先别动手、听完再说",规划者的
+	// 指令优先级更高。消息自带完整上下文(签名/次数/未执行说明),无需再加前缀。
+	if h.det != nil {
+		if msg, ok := h.det.Drain(); ok {
+			return true, msg, nil
+		}
 	}
 	if h.inner != nil {
 		return h.inner.PreToolUse(ctx, name, input)
@@ -587,6 +745,16 @@ func (h steerHooks) PreToolUse(ctx context.Context, name string, input []byte) (
 }
 
 func (h steerHooks) PostToolUse(ctx context.Context, name string, input, result []byte, isErr bool) {
+	// chains L1:每步 tool_result 先喂停滞检测器(纯函数,~0 成本);触发时注入消息
+	// 已由检测器排入 pending(下一次 PreToolUse drain),这里只负责留痕回调。
+	if h.det != nil {
+		if ev := h.det.Observe(name, string(result), isErr); ev != nil {
+			log.Printf("[work %s] 停滞检测触发(%s,连续 %d 次,签名 %s,第 %d 次)", h.label, ev.Kind, ev.Count, ev.Signature, ev.N)
+			if h.onStuck != nil {
+				h.onStuck(ev)
+			}
+		}
+	}
 	if h.inner != nil {
 		h.inner.PostToolUse(ctx, name, input, result, isErr)
 	}
@@ -622,13 +790,20 @@ func (h steerHooks) Stop(ctx context.Context, messages []llm.Message) (bool, []s
 // KillWork cancels the in-flight work running intentID (planner's kill_work tool).
 // The work's agent-core session honors ctx cancellation and aborts promptly.
 func (e *Engine) KillWork(intentID int64) error {
+	return e.KillWorkAs(intentID, agent.AbortKilledByPlanner)
+}
+
+// KillWorkAs is KillWork with an explicit named cause, so the activity trace can
+// tell WHO terminated the work (planner vs main agent — cancelcause.go 的具名取消
+// 规范要求每个取消点都登记原因).
+func (e *Engine) KillWorkAs(intentID int64, cause *agent.AbortCause) error {
 	e.workMu.Lock()
 	run := e.work[intentID]
 	e.workMu.Unlock()
 	if run == nil {
 		return fmt.Errorf("意图 %d 当前没有运行中的 work（可能已结束或未被领取）", intentID)
 	}
-	run.cancel(agent.AbortKilledByPlanner)
+	run.cancel(cause)
 	return nil
 }
 
@@ -746,7 +921,12 @@ func (e *Engine) ReadyFor(t *Task) bool {
 // but no-op until an LLM is configured (so a task created while idle picks up
 // automatically once LLM is set from the UI).
 func (e *Engine) Run(ctx context.Context, t *Task) {
-	workers := e.m.Workers()
+	// 每任务并发数：任务级 worker_count >0 时用它，否则跟随全局 Workers()。
+	globalWorkers := e.m.Workers()
+	workers := globalWorkers
+	if wc := t.lifecycleSnapshot().WorkerCount; wc > 0 {
+		workers = wc
+	}
 	e.deleteMu.RLock()
 	if e.IsDeleting(t.ID) {
 		e.deleteMu.RUnlock()
@@ -757,13 +937,15 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 		t.Notify() // already running — just nudge a planning round
 		return
 	}
+	// 记录实际并发数：任务级覆盖时和全局值不同，便于排查「改了并发没生效」。
+	log.Printf("[engine] task %s: %d worker(s) (worker_count=%d, global=%d)", t.ID, workers, t.lifecycleSnapshot().WorkerCount, globalWorkers)
 	rt := e.registerTaskRoutines(ctx, t.ID, 1+workers)
 	e.deleteMu.RUnlock()
 	e.touch(t.ID)
-	runTaskRoutine(rt, func(loopCtx context.Context) { e.plannerLoop(loopCtx, t) })
+	e.runTaskRoutine(rt, t, func(loopCtx context.Context) { e.plannerLoop(loopCtx, t) })
 	for i := 0; i < workers; i++ {
 		name := fmt.Sprintf("work#%d", i+1)
-		runTaskRoutine(rt, func(loopCtx context.Context) { e.workerLoop(loopCtx, t, name) })
+		e.runTaskRoutine(rt, t, func(loopCtx context.Context) { e.workerLoop(loopCtx, t, name) })
 	}
 	e.startDeadlineCoordinator(ctx, t) // 任务级超时定时器(仅 timeout>0;去重)
 	// 仅在「完全没有活动意图(open+running)」时才 kick 首轮规划。带种子意图的任务:种子已
@@ -898,10 +1080,19 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		e.touch(t.ID)
 	}
 
+	// P0 意图领取超时巡检:独立于规划心跳(心跳间隔 ≥10min,而 P0 超时是 5min,
+	// 且全部 worker 忙碌时 worker 循环都在 runIntent 里,没人会发现 frontier 里的
+	// P0 积压)。纯 db 读 + 一次性 hint 写入,不触发 LLM 调用。见 intent_watchdog.go。
+	watchdog := time.NewTicker(p0WatchInterval)
+	defer watchdog.Stop()
+
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-watchdog.C:
+			e.reportOverdueP0Intents(t)
+			continue // 巡检不是规划触发,不重臂规划心跳
 		case <-t.notify:
 			runRound("edge") // worker 结束 / finding / kill / resume / seed 首轮
 		case <-heartbeat.C:
@@ -993,7 +1184,15 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	}
 	// per-work child context so the planner's kill_work can stop just this work.
 	workCtx, workCancel := context.WithCancelCause(ectx)
-	e.registerWork(intent.ID, workCancel)
+	handle := e.registerWork(intent.ID, t.ID, workCancel)
+	if handle == nil {
+		// 同一意图上已经有一条活着的运行（重复领取：两条运行共用 work map 里一个
+		// 键，谁先收尾就会取消对方的 context）。不并行开第二条，直接让出这一轮。
+		// 该意图的状态已由活着的运行持有为 running，无需回退；本次刚建的 ctx 立刻释放。
+		workCancel(agent.AbortWorkFinished)
+		e.logDuplicateClaim(name, t.ID, intent.ID)
+		return false
+	}
 	// wrap the guard hooks so steer_work can inject a mid-run course-correction
 	// for THIS intent (drained before the worker's next tool call).
 	iid := intent.ID
@@ -1008,10 +1207,34 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	// 重跑一轮不该把额度清零重来。
 	hooks := steerHooks{
 		inner:  t.Guard.Hooks(),
-		drain:  func() (string, bool) { return e.drainSteer(iid) },
+		drain:  func() (steerMsg, bool) { return e.drainSteer(iid) },
 		nudges: &atomic.Int64{},
 		limit:  e.emptyTurnNudgeLimit(),
 		label:  label,
+	}
+	// chains L1 停滞检测器同理:建在重跑循环外,冷却/触发上限按「这条意图」计,
+	// 跨 model_error 重跑共享(见 steerHooks.det 注释)。触发时除注入转向指令外,
+	// 留两道痕供 planner 感知:
+	//  1) system activity —— 进 worker trace,planner 用 get_worker_output 能看到;
+	//  2) hint 节点挂探索图 —— TriggerEvent 没有 system 类事件(manager.go 的
+	//     pendingTriggers 只有 done/finding/goal*/cancelled),而 planner 每轮
+	//     graph overview 必读 hints(agent/tools.go graphOverviewData),这是
+	//     现有结构里检测信号进 planner 视野的既有通道(参照 add_hint 路径)。
+	hooks.det = agent.NewStuckDetector(agent.DefaultStuckConfig())
+	// chains L3 → L1:停滞触发时附上类别化转向建议(按意图 chain_tags 从对应类
+	// 骨架抽"转向"条目,无匹配则为空、维持通用措辞)。一次性算好,整条意图不变。
+	hooks.det.PivotHint = chainskel.PivotHintsForIntent(intent.Payload, 3)
+	hooks.onStuck = func(ev *agent.StuckEvent) {
+		taskEmit(db.Activity{Kind: "system", Tool: ev.Tool,
+			Summary: fmt.Sprintf("停滞检测:连续 %d 次同质响应(%s,签名 %s)", ev.Count, ev.Kind, ev.Signature),
+			Detail:  agent.StuckIntervention(*ev)})
+		if t.Store != nil {
+			if _, err := t.Store.AddNode(db.KindHint, map[string]any{"text": fmt.Sprintf(
+				"【停滞检测】意图 #%d 的 worker 连续 %d 次同质/相似失败响应(签名 %s,工具 %s),信息梯度为零,平台已注入转向指令(第 %d 次)。规划时请避开同轴方向(换参数/信道/漏洞类/入口),或确认该方向已榨干再收尾。",
+				iid, ev.Count, ev.Signature, ev.Tool, ev.N)}, 0, "active", "system", nil); err != nil {
+				log.Printf("[work %s] 停滞检测 hint 写图失败: %v", label, err)
+			}
+		}
 	}
 	wTaskID, _ := strconv.ParseInt(t.ID, 10, 64)
 	e.BeginLLMCall(t.ID)
@@ -1051,7 +1274,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	// work would be wrongly marked stopped.
 	workCause := context.Cause(workCtx)
 	killed := workCtx.Err() != nil && ectx.Err() == nil
-	action, completeWork := e.detachWork(intent.ID)
+	action, completeWork := e.detachWork(handle)
 	// A caller may stop waiting and release its in-memory reservation before the
 	// agent honors cancellation. The named context cause remains authoritative and
 	// still settles the stopped run into a recoverable state.
@@ -1130,6 +1353,9 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	if err != nil {
 		log.Printf("[worker %s] intent %d: %v", name, intent.ID, err)
 	}
+	// 这次运行是否【正常收尾】：没被杀、没被暂停/删除、没出错。终态写落空时靠它决定要不要
+	// 抢救补写（见下方终态分支）——正常收尾的结论已经进图，必须落终态，否则会被重复领取。
+	settledNormally := err == nil && !killed && action == "" && !taskExecutionPaused(workCause)
 	// terminal分流：撞步数上限 ≠ 完成。max_turns→exhausted（规划者据此知道这个方向
 	// 试过但没真正做完、需换角度，而非当成已覆盖永久跳过）；出错→blocked；正常→done。
 	state := "done"
@@ -1147,7 +1373,23 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		_ = t.Store.SetIntentBlockedReason(intent.ID, db.IntentBlockedLLMQuota)
 	} else {
 		if stateErr := transitionIntentState(t.Store, intent.ID, "running", state); stateErr != nil {
-			log.Printf("[worker %s] task %s 意图 #%d 终态 %s 落库失败: %v", name, t.ID, intent.ID, state, stateErr)
+			// 收尾竞态：暂停/恢复会把 running 的意图退回 open（好让恢复后重跑），而这条运行
+			// 当时还在写终态 → running→done 的 CAS 落空。若这次是【正常收尾】，它的结论
+			// （事实/资产/漏洞）已经进图，就必须把终态补上——否则意图停在 open 会被再次领取，
+			// 同一方向白白重跑（实测同一条意图就这样跑了 3 轮）。只有异常收尾（被杀/出错/暂停）
+			// 才让它留在 open 等重跑。
+			if errors.Is(stateErr, db.ErrIntentStateConflict) && settledNormally {
+				if cur, curErr := t.Store.GetNode(intent.ID); curErr == nil && cur != nil && intentStateReopenable(cur.State) {
+					if retryErr := transitionIntentState(t.Store, intent.ID, cur.State, state); retryErr == nil {
+						log.Printf("[worker %s] task %s 意图 #%d 收尾竞态:状态曾被退回 %s，已补写终态 %s",
+							name, t.ID, intent.ID, cur.State, state)
+						stateErr = nil
+					}
+				}
+			}
+			if stateErr != nil {
+				log.Printf("[worker %s] task %s 意图 #%d 终态 %s 落库失败: %v", name, t.ID, intent.ID, state, stateErr)
+			}
 		}
 	}
 	log.Printf("[worker %s] task %s 意图 #%d 结束: %s (写回 %s)", name, t.ID, intent.ID, state, wrote)
@@ -1209,6 +1451,13 @@ func (e *Engine) runDetachedIntent(ctx context.Context, t *Task, intentID int64,
 		e.runIntent(ctx, t, "chat", worker, node, requestID, agentMessage)
 	}()
 	return nil
+}
+
+// intentStateReopenable 报告某个意图状态是否是「被暂停/删除退回、等着重跑」的状态。
+// 只有在这两种状态下，一条【正常收尾】的运行才允许把终态补写上去——终态
+// (done/exhausted/blocked/stopped)与 running 一律不许覆盖。
+func intentStateReopenable(state string) bool {
+	return state == "open" || state == "paused"
 }
 
 func taskExecutionPaused(cause error) bool {

@@ -45,6 +45,23 @@ type logSinkT struct {
 
 var logSink = &logSinkT{cap: 3000, subs: map[chan LogLine]struct{}{}, out: os.Stderr}
 
+// ClearRing 清空内存环。
+//
+// 为什么需要它：日志页的「清空」原来只做了 setLines([]) —— 前端数组清空，
+// 但切走再回来会重新拉 DB 历史，旧的又冒出来。真正要清的是这三处：
+//  1. DB 的 server_logs（历史分页）
+//  2. 这个内存环（/api/logs 返回的就是它）
+//  3. 前端当前列表
+//
+// 2 由这里负责；1 由 db.ClearServerLogs 负责；3 由前端负责。
+//
+// seq 不重置：SSE 订阅方拿 seq 做游标，倒回去会让它们收到重复行。
+func (s *logSinkT) ClearRing() {
+	s.mu.Lock()
+	s.ring = nil
+	s.mu.Unlock()
+}
+
 // StartLogCapture redirects the standard log package through the in-memory sink
 // (still writing to stderr). Call once at startup, as early as possible.
 func StartLogCapture() { log.SetOutput(logSink) }

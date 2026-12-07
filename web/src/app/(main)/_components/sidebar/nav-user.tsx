@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { EllipsisVertical, KeyRound, LogOut } from "lucide-react";
+import { EllipsisVertical, KeyRound, LogOut, Users } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -18,6 +18,7 @@ import { auth } from "@/lib/auth";
 import { getInitials } from "@/lib/utils";
 
 import { ChangePasswordDialog } from "./change-password-dialog";
+import { GuestAccessDialog } from "./guest-access-dialog";
 
 export function NavUser({
   user,
@@ -30,6 +31,21 @@ export function NavUser({
 }) {
   const { isMobile } = useSidebar();
   const [pwOpen, setPwOpen] = React.useState(false);
+  const [guestOpen, setGuestOpen] = React.useState(false);
+  // 游客自己不该看到"游客入口"开关(他的写操作本来就被拦)。
+  const [isGuestUser, setIsGuestUser] = React.useState(false);
+
+  React.useEffect(() => {
+    const token = auth.getToken();
+    if (!token) return;
+    try {
+      const parts = token.split(".");
+      const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+      setIsGuestUser(payload.role === "guest");
+    } catch {
+      setIsGuestUser(false);
+    }
+  }, []);
 
   function handleLogout() {
     auth.clearToken();
@@ -81,6 +97,12 @@ export function NavUser({
               <KeyRound />
               修改密码
             </DropdownMenuItem>
+            {!isGuestUser && (
+              <DropdownMenuItem onClick={() => setGuestOpen(true)}>
+                <Users />
+                游客只读入口
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
               <LogOut />
@@ -90,6 +112,7 @@ export function NavUser({
         </DropdownMenu>
       </SidebarMenuItem>
       <ChangePasswordDialog open={pwOpen} onOpenChange={setPwOpen} />
+      <GuestAccessDialog open={guestOpen} onOpenChange={setGuestOpen} />
     </SidebarMenu>
   );
 }

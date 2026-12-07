@@ -49,11 +49,22 @@ GROUP BY c.id`)
 
 // Conversation is one ChatGPT-style chat thread bound to an agent key. It lives
 // independent of the pentest exploration graph — see schema.sql §I.
+//
+// TaskID（可空）把会话绑到触发它的任务：只有触发式专家运行（finding / 工具 / 目标 /
+// 超时 / 任务创建触发）会带上它，人工开的对话为空。任务页的「专家」分组按它反查，
+// 运行侧也靠它判断要不要给这次会话挂任务上下文（探索图 + 落库工具）。
 type Conversation struct {
 	ID           int64      `json:"id"`
 	AgentKey     string     `json:"agent_key"`
 	Title        string     `json:"title"`
-	LLMProfileID *int64     `json:"llm_profile_id,omitempty"`
+	TaskID       *int64     `json:"task_id,omitempty"`
+	// WebShellSessionID（可空）把会话绑到一个立足点会话（sessions.id）：该会话的 agent
+	// 才能操作这条马（webshell 工具按它做门控），WebShell 页的「用 AI 对话操作」建的会话带它。
+	WebShellSessionID *int64 `json:"webshell_session_id,omitempty"`
+	// C2SessionID（可空）把对话绑到一条内置 C2 会话（c2_sessions.id）：该对话的
+	// agent 才能对这条会话下发任务（c2_exec 的会话级门控）。
+	C2SessionID *int64 `json:"c2_session_id,omitempty"`
+	LLMProfileID      *int64 `json:"llm_profile_id,omitempty"`
 	Pinned       bool       `json:"pinned"`
 	PinnedAt     *time.Time `json:"pinned_at,omitempty"`
 	CreatedAt    time.Time  `json:"created_at"`
@@ -66,12 +77,26 @@ type ConversationPatch struct {
 	Pinned *bool
 }
 
-const convCols = `id, agent_key, title, llm_profile_id, pinned_at, created_at, updated_at`
+const convCols = `id, agent_key, title, task_id, webshell_session_id, c2_session_id, llm_profile_id, pinned_at, created_at, updated_at`
 
 func scanConv(row interface{ Scan(...any) error }) (Conversation, error) {
 	var c Conversation
 	var pinnedAt sql.NullTime
-	err := row.Scan(&c.ID, &c.AgentKey, &c.Title, &c.LLMProfileID, &pinnedAt, &c.CreatedAt, &c.UpdatedAt)
+	var taskID sql.NullInt64
+	var wsID, c2ID sql.NullInt64
+	err := row.Scan(&c.ID, &c.AgentKey, &c.Title, &taskID, &wsID, &c2ID, &c.LLMProfileID, &pinnedAt, &c.CreatedAt, &c.UpdatedAt)
+	if taskID.Valid {
+		v := taskID.Int64
+		c.TaskID = &v
+	}
+	if wsID.Valid {
+		v := wsID.Int64
+		c.WebShellSessionID = &v
+	}
+	if c2ID.Valid {
+		v := c2ID.Int64
+		c.C2SessionID = &v
+	}
 	if pinnedAt.Valid {
 		c.Pinned = true
 		c.PinnedAt = &pinnedAt.Time
@@ -82,6 +107,29 @@ func scanConv(row interface{ Scan(...any) error }) (Conversation, error) {
 // CreateConversation opens a new chat thread for agentKey with an initial title.
 // llmProfileID may be nil to use the globally active profile.
 func (d *DB) CreateConversation(agentKey, title string, llmProfileID *int64) (*Conversation, error) {
+	return d.createConversation(agentKey, title, llmProfileID, 0, 0, 0)
+}
+
+// CreateTaskConversation 与 CreateConversation 相同，额外把会话绑定到触发它的任务
+// （触发式专家运行：finding / 工具 / 目标 / 超时 / 任务创建触发）。任务页的「专家」
+// 分组按 conversations.task_id 反查该任务下所有专家的运行。taskID<=0 → 不绑定。
+func (d *DB) CreateTaskConversation(agentKey, title string, taskID int64) (*Conversation, error) {
+	return d.createConversation(agentKey, title, nil, taskID, 0, 0)
+}
+
+// CreateWebShellConversation 与 CreateConversation 相同，额外把会话绑到一条立足点会话
+// （WebShell 页的「用 AI 对话操作」）。sessionID<=0 → 不绑定。
+func (d *DB) CreateWebShellConversation(agentKey, title string, sessionID int64) (*Conversation, error) {
+	return d.createConversation(agentKey, title, nil, 0, sessionID, 0)
+}
+
+// CreateC2Conversation 把会话绑到一条内置 C2 会话（C2 页的「用 AI 对话操作」）。
+// sessionID<=0 → 不绑定。
+func (d *DB) CreateC2Conversation(agentKey, title string, sessionID int64) (*Conversation, error) {
+	return d.createConversation(agentKey, title, nil, 0, 0, sessionID)
+}
+
+func (d *DB) createConversation(agentKey, title string, llmProfileID *int64, taskID, webShellSessionID, c2SessionID int64) (*Conversation, error) {
 	tx, err := d.Begin()
 	if err != nil {
 		return nil, err
@@ -90,10 +138,11 @@ func (d *DB) CreateConversation(agentKey, title string, llmProfileID *int64) (*C
 
 	// Insert the child without a profile first. The new row is exclusively owned
 	// by this transaction before it takes a profile lock, matching DeleteProfile's
-	// child-row -> profile-row protocol.
+	// child-row -> profile-row protocol. NULLIF(taskID,0) keeps unbound chats NULL.
 	c, err := scanConv(tx.QueryRow(`
-INSERT INTO conversations(agent_key, title, llm_profile_id) VALUES ($1, $2, NULL)
-RETURNING `+convCols, agentKey, title))
+INSERT INTO conversations(agent_key, title, llm_profile_id, task_id, webshell_session_id, c2_session_id)
+VALUES ($1, $2, NULL, NULLIF($3,0)::bigint, NULLIF($4,0)::bigint, NULLIF($5,0)::bigint)
+RETURNING `+convCols, agentKey, title, taskID, webShellSessionID, c2SessionID))
 	if err != nil {
 		return nil, err
 	}
@@ -111,6 +160,57 @@ WHERE id=$1 RETURNING `+convCols, c.ID, llmProfileID))
 		return nil, err
 	}
 	return &c, nil
+}
+
+// TaskExpertRun 是某个任务下一次触发式专家运行（一个会话）的列表项。busy 不在
+// 这里判定——运行忙闲是进程内状态（Server.chatBusy），由调用方合成最终 status。
+type TaskExpertRun struct {
+	ID        int64      `json:"id"`
+	AgentKey  string     `json:"agent_key"`
+	AgentName string     `json:"agent_name"`
+	Title     string     `json:"title"`
+	CreatedAt time.Time  `json:"created_at"`
+	LastAt    *time.Time `json:"last_at,omitempty"`
+	LastKind  string     `json:"last_kind,omitempty"`
+	LastError bool       `json:"last_error,omitempty"`
+}
+
+// ListTaskExpertRuns 返回绑定到该任务的专家会话（新→旧），带最后一条活动，
+// 供任务页「专家」分组渲染。agent_name 取 agents.name，取不到退回 key（agent
+// 被删或改名时不至于显示空行）。
+func (d *DB) ListTaskExpertRuns(taskID int64) ([]TaskExpertRun, error) {
+	rows, err := d.Query(`
+SELECT c.id, c.agent_key, COALESCE(NULLIF(a.name,''), c.agent_key), c.title, c.created_at,
+       la.created_at, COALESCE(la.kind,''), COALESCE(la.is_error,false)
+FROM conversations c
+LEFT JOIN agents a ON a.key = c.agent_key
+LEFT JOIN LATERAL (
+    SELECT ca.created_at, ca.kind, ca.is_error
+    FROM conversation_activities ca
+    WHERE ca.conversation_id = c.id
+    ORDER BY ca.id DESC LIMIT 1
+) la ON TRUE
+WHERE c.task_id = $1
+ORDER BY c.id DESC`, taskID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []TaskExpertRun{}
+	for rows.Next() {
+		var r TaskExpertRun
+		var lastAt sql.NullTime
+		if err := rows.Scan(&r.ID, &r.AgentKey, &r.AgentName, &r.Title, &r.CreatedAt,
+			&lastAt, &r.LastKind, &r.LastError); err != nil {
+			return nil, err
+		}
+		if lastAt.Valid {
+			t := lastAt.Time
+			r.LastAt = &t
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }
 
 // UpdateConversationProfile sets (or clears) the LLM profile override for a conversation.
@@ -197,6 +297,16 @@ func (d *DB) RenameConversation(id int64, title string) error {
 	return err
 }
 
+// RenameConversationIfTitle 只在标题还是「空 / 新对话 / 当初的截断值」时才改名。
+//
+// 用途：自动标题是异步生成的，期间用户可能已经手动改名。带条件更新可以避免
+// 把用户自己起的名字覆盖掉。
+func (d *DB) RenameConversationIfTitle(id int64, title, initial string) error {
+	_, err := d.Exec(`UPDATE conversations SET title=$2
+WHERE id=$1 AND title IN ('', '新对话', $3)`, id, title, initial)
+	return err
+}
+
 // TouchConversation bumps updated_at so the thread floats to the top of the list.
 func (d *DB) TouchConversation(id int64) error {
 	_, err := d.Exec(`UPDATE conversations SET updated_at=now() WHERE id=$1`, id)
@@ -211,6 +321,25 @@ func (d *DB) DeleteConversation(id int64) error {
 
 // DeleteConversations removes existing threads in one statement and returns the
 // ids that were actually present. Child activities and trigger runs cascade.
+// ConversationIDsByTask 返回绑定到该任务的全部会话 id（触发式专家 / 验证 / 复测）。
+// 任务删除前先取，删任务后 conversations.task_id 会被 FK 置 NULL，就查不到了。
+func (d *DB) ConversationIDsByTask(taskID int64) ([]int64, error) {
+	rows, err := d.Query(`SELECT id FROM conversations WHERE task_id=$1`, taskID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
 func (d *DB) DeleteConversations(ids []int64) ([]int64, error) {
 	if len(ids) == 0 {
 		return []int64{}, nil

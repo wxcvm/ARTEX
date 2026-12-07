@@ -44,7 +44,16 @@ func findingWorkflowTools(agentKey string, tools []actool.CoreTool) ([]actool.Co
 			}
 			out = append(out, tool)
 		}
-		return out, ""
+		// ⚠ 关键：这段 early return 以前返回空字符串，于是"流量证据绑定"开关一关，
+		// 连「漏洞复现步骤」的引导也一起被砍掉了 —— 两个本该独立的功能被耦在一起。
+		// 实测生产库 agent_traffic_binding=false，导致 reproduction 引导从未注入过任何
+		// agent 的提示词（任务 604 的两条漏洞都只有 evidence 长文本、reproduction 为 NULL）。
+		// 复现步骤是 report_finding 的独立能力，不该受流量绑定开关影响，这里单独补上。
+		guidance := ""
+		if hasReportFindingTool(out) {
+			guidance = findingReproductionGuidance
+		}
+		return out, guidance
 	}
 	out := append([]actool.CoreTool(nil), tools...)
 	has := map[string]bool{}
@@ -78,6 +87,12 @@ func findingWorkflowTools(agentKey string, tools []actool.CoreTool) ([]actool.Co
 	}
 	if guidance != "" || has["get_finding_traffic"] || has["update_finding_report"] {
 		guidance += findingIDGuidance
+	}
+	// 这两段原来定义了却没人引用（findingTrafficGuidance 是死代码）。
+	// 结果模型既不知道 traffic_refs 该怎么用，也完全不知道 reproduction 这个字段存在 ——
+	// 实测任务 604 的 finding 里 reproduction 一直是 null。这里补上，只在相关工具可用时注入。
+	if has["report_finding"] {
+		guidance += findingTrafficGuidance + findingReproductionGuidance
 	}
 	return out, guidance
 }
@@ -125,4 +140,17 @@ func (t *ToolSet) findingRefsFromHint(hintID int64, explicit []db.TrafficRef) ([
 		return nil, err
 	}
 	return db.NormalizeTrafficRefs(append(append([]db.TrafficRef{}, explicit...), payload.Refs...))
+}
+
+// hasReportFindingTool 判断工具集里有没有 report_finding。
+//
+// 单独抽出来是因为 findingWorkflowTools 有两条路径（流量绑定开/关），
+// 两条都要按同一判据决定是否注入复现引导。
+func hasReportFindingTool(tools []actool.CoreTool) bool {
+	for _, t := range tools {
+		if t.Name() == "report_finding" {
+			return true
+		}
+	}
+	return false
 }

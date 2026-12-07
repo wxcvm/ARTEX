@@ -9,7 +9,9 @@ import { ArrowLeftIcon, ArrowUpRightIcon, ShieldAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { CopyButton } from "@/components/copy-button";
+import { FindingAgentChatDrawer } from "@/components/finding-agent-chat-drawer";
 import { FindingRetestPanel } from "@/components/finding-retest-panel";
+import { FindingReproduction } from "@/components/finding-reproduction";
 import { FindingTrafficPanel } from "@/components/finding-traffic-panel";
 import { Markdown } from "@/components/markdown";
 import { StatusBadge } from "@/components/status-badge";
@@ -21,6 +23,11 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger } from "@
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  FindingMergeLog,
+  MergeBadge,
+  parseMergeSegments,
+} from "@/components/finding-merge-log";
 import { api } from "@/lib/api";
 import { statusMeta } from "@/lib/status";
 import type { Finding, FindingStatus, Severity } from "@/lib/types";
@@ -150,6 +157,7 @@ function FindingDetailInner() {
           {finding.inherited && finding.source_task_id && (
             <Badge variant="outline">来源任务 #{finding.source_task_id} · 只读</Badge>
           )}
+          <FindingAgentChatDrawer finding={finding} />
         </div>
         <TabsList>
           <TabsTrigger value="overview">概览</TabsTrigger>
@@ -173,20 +181,26 @@ function FindingDetailInner() {
                 </CardContent>
               </Card>
               <FindingRetestPanel key={id} findingId={id} readOnly={finding.inherited} onCompleted={load} />
+              {/* 结构化复现：有 reproduction 才渲染，老漏洞自动跳过 */}
+              <FindingReproduction reproduction={finding.reproduction} bindings={finding.traffic_bindings} />
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-sm">证据 / PoC</CardTitle>
+                  <CardTitle className="flex items-center gap-2 text-sm">
+                    证据 / PoC
+                    <MergeBadge evidence={finding.evidence} />
+                  </CardTitle>
                 </CardHeader>
                 <CardContent>
                   {finding.evidence ? (
                     <pre className="max-h-[46vh] overflow-auto rounded-md bg-muted px-3 py-2 font-mono text-xs whitespace-pre-wrap">
-                      {finding.evidence}
+                      {parseMergeSegments(finding.evidence).main || "（无主证据，仅合并段落，见下方）"}
                     </pre>
                   ) : (
                     <p className="text-sm text-muted-foreground">（无证据）</p>
                   )}
                 </CardContent>
               </Card>
+              <FindingMergeLog evidence={finding.evidence} />
               <FindingTrafficPanel
                 key={id}
                 findingId={id}

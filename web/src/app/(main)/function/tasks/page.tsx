@@ -4,6 +4,8 @@ import * as React from "react";
 
 import Link from "next/link";
 
+import { QuickStartCard } from "@/components/quick-start-card";
+
 import {
   DndContext,
   type DragEndEvent,
@@ -42,6 +44,8 @@ import {
   Undo2Icon,
   XIcon,
 } from "lucide-react";
+import { armorlessGoal } from "@/lib/goal";
+import { readEgressSettings } from "@/lib/egress";
 import { toast } from "sonner";
 
 import { AssetInterceptRulesEditor } from "@/components/asset-intercept-rules-editor";
@@ -116,11 +120,13 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TaskResourceBar } from "./_components/task-resource-bar";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
 import { type SortDirection, useStoredSortPreference } from "@/lib/sort-preference";
+import { taskRemark } from "@/lib/task-meta";
 import type {
   AssetInterceptRuleInput,
   ChatAttachment,
@@ -553,6 +559,11 @@ export default function TasksPage() {
         toast.success(
           action === "pause" ? `任务 #${id} 已暂停` : `任务 #${id} 已继续${result.queued ? "，已进入队列" : ""}`,
         );
+        if (action === "resume" && (result.cancelled_experts ?? 0) > 0) {
+          toast.message(`暂停期间取消了 ${result.cancelled_experts} 个专家会话`, {
+            description: "这些会话不会自动重跑；需要的话在任务对话里手动再触发一次。",
+          });
+        }
       } catch (e) {
         toast.error(`${action === "pause" ? "暂停" : "继续"}失败：${(e as Error).message}`);
       } finally {
@@ -779,11 +790,21 @@ export default function TasksPage() {
 
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-4">
-      <TabsList className="mx-4 lg:mx-6">
-        <TabsTrigger value="current">当前任务</TabsTrigger>
-        <TabsTrigger value="archived">已归档</TabsTrigger>
-      </TabsList>
+      <div className="relative mx-4 flex flex-wrap items-center gap-3 lg:mx-6">
+        <TabsList>
+          <TabsTrigger value="current">当前任务</TabsTrigger>
+          <TabsTrigger value="archived">已归档</TabsTrigger>
+        </TabsList>
+        {/* 系统资源状态条：与顶栏的出口 IP 共用同一条垂直中心线 */}
+        <div className="pointer-events-none absolute left-1/2 hidden -translate-x-1/2 md:block">
+          <div className="pointer-events-auto">
+            <TaskResourceBar />
+          </div>
+        </div>
+      </div>
       <TabsContent value="current">
+        {/* 一键开始：填目标 + 选模式，直接建任务（从仪表盘挪过来） */}
+        <QuickStartCard />
         <Card>
           <CardContent className="flex flex-col gap-4 px-0 pt-6">
             <div className="flex flex-wrap items-center gap-2 px-4 lg:px-6">
@@ -1177,6 +1198,7 @@ const TaskRow = React.memo(function TaskRow({
   selected: boolean;
   onSelectedChange: (id: string, checked: boolean) => void;
 }) {
+  const remark = taskRemark(task);
   return (
     <TableRow className="group border-border/60" data-state={selected ? "selected" : undefined}>
       <TableCell>
@@ -1195,6 +1217,12 @@ const TaskRow = React.memo(function TaskRow({
           {task.active && <StarIcon className="size-4 shrink-0 fill-amber-400 text-amber-400" />}
           {taskIsPinned(task) && <PinIcon className="text-primary size-4 shrink-0" aria-label="已置顶" />}
         </div>
+        {/* 备注摘要：单行截断，全文放 title；没备注不留空行。 */}
+        {remark && (
+          <p className="mt-0.5 max-w-xs truncate text-xs font-normal text-muted-foreground" title={remark}>
+            {remark}
+          </p>
+        )}
       </TableCell>
       <TableCell className="text-muted-foreground max-w-40">
         <Link
@@ -1205,8 +1233,13 @@ const TaskRow = React.memo(function TaskRow({
           {task.description}
         </Link>
       </TableCell>
-      <TableCell className="text-muted-foreground max-w-40 truncate" title={task.goal}>
-        {task.goal}
+      <TableCell
+        className="text-muted-foreground max-w-40 truncate"
+        // goal 带「运营方配置 · 平台执行策略」的破甲正文（二十来 KB）：
+        // 表格只显示主目标，破甲正文留在详情页的折叠块里（armorlessGoal 负责剥离）。
+        title={armorlessGoal(task.goal).slice(0, 160)}
+      >
+        {armorlessGoal(task.goal)}
       </TableCell>
       <TableCell>
         <StatusBadge domain="task" value={task.status} dot />
@@ -2420,7 +2453,7 @@ function SourceTaskPicker({
                     <p className="truncate text-sm font-medium">
                       #{taskID} · {task?.description ?? "未知任务"}
                     </p>
-                    {task?.goal && <p className="text-muted-foreground truncate text-xs">{task.goal}</p>}
+                    {task?.goal && <p className="text-muted-foreground truncate text-xs">{armorlessGoal(task.goal)}</p>}
                   </div>
                   {task && <StatusBadge domain="task" value={task.status} />}
                 </div>
@@ -3088,6 +3121,9 @@ function CreateTaskSheet({
   const [seedFirstIntent, setSeedFirstIntent] = React.useState(false); // 创建时下发种子意图,worker 免等首轮 planner 直接开跑;默认关闭,走标准先规划再执行
   const [coverageEnabled, setCoverageEnabled] = React.useState(true); // 资产覆盖度功能;默认开。关闭=不计算/展示覆盖度、不累积范围、隐藏范围类工具(company 关联不受影响)
   const [interceptRules, setInterceptRules] = React.useState<AssetInterceptRuleInput[]>([]); // 任务级资产拦截规则(仅本任务生效,不进全局表)
+  // 备注与并发数：可手填，也可由模板带入（见 TaskTemplateManager 的 onApply）。
+  const [remark, setRemark] = React.useState("");
+  const [workerCount, setWorkerCount] = React.useState("");
   // 方式1 文件上传:建任务前把文件暂存到 drafts/<draftId>/uploads/,拿回绝对路径追加进描述。
   const [uploading, setUploading] = React.useState(false);
   const [uploadCount, setUploadCount] = React.useState(0);
@@ -3129,7 +3165,38 @@ function CreateTaskSheet({
     }
   }
 
-  async function createTask() {
+  // confirmDirectEgress 在没有出口代理时挡一下建任务。
+//
+// 返回 true = 继续创建。有代理时直接放行（不发多余请求）。
+// 「不再提示」记在 localStorage：本机确认过就不再烦，但顶栏的红「直连」一直在。
+const DIRECT_EGRESS_MUTED_KEY = "artex.direct-egress-muted";
+
+async function confirmDirectEgress(): Promise<boolean> {
+  if (typeof window === "undefined") return true;
+  if (window.localStorage.getItem(DIRECT_EGRESS_MUTED_KEY) === "1") return true;
+  let proxy = "";
+  try {
+    const settings = await readEgressSettings();
+    proxy = settings.globalProxy ?? "";
+  } catch {
+    return true; // 读不到设置就别拦着用户
+  }
+  if (proxy.trim() !== "") return true;
+
+  const ok = window.confirm(
+    "当前没有配置出口代理。\n\n任务的扫描与利用流量会从本机直连目标，" +
+      "对端日志里能看到你的真实 IP。\n\n仍然继续创建任务吗？",
+  );
+  if (!ok) return false;
+
+  // 用户点了继续，问一次要不要以后别再提醒。
+  if (window.confirm("以后不再提醒？\n\n（随时可在「系统 → 设置 → 出口 IP」重新打开）")) {
+    window.localStorage.setItem(DIRECT_EGRESS_MUTED_KEY, "1");
+  }
+  return true;
+}
+
+async function createTask() {
     if (!description.trim() || !goal.trim()) {
       toast.error("请填写描述与目标");
       return;
@@ -3138,6 +3205,10 @@ function CreateTaskSheet({
       toast.error(`最多关联 ${MAX_SOURCE_TASKS} 个来源任务`);
       return;
     }
+    // 建任务前确认出口：没配代理时任务流量会从本机直连出去，
+    // 对端能看到真实 IP。这是跑渗透最该警惕的事，不能默默开始。
+    if (!(await confirmDirectEgress())) return;
+
     setCreating(true);
     try {
       const timeoutSec = Math.max(0, Math.floor(Number(timeoutMin) || 0)) * 60;
@@ -3157,6 +3228,11 @@ function CreateTaskSheet({
         interceptRules: interceptRules
           .map((r) => ({ ...r, pattern: r.pattern.trim() }))
           .filter((r) => r.pattern !== ""),
+          remark: remark.trim(),
+          workerCount: (() => {
+            const n = Number(workerCount.trim() || "0");
+            return Number.isInteger(n) && n >= 0 && n <= 64 ? n : 0;
+          })(),
       });
       toast.success("任务已创建");
       setName("");
@@ -3172,6 +3248,8 @@ function CreateTaskSheet({
       setSeedFirstIntent(false);
       setCoverageEnabled(true);
       setInterceptRules([]);
+      setRemark("");
+      setWorkerCount("");
       setUploadCount(0);
       draftIdRef.current = "";
       setOpen(false);
@@ -3216,6 +3294,8 @@ function CreateTaskSheet({
                 setGoal(template.goal);
                 setCategoryID(template.category_id ?? undefined);
                 setInterceptRules(template.intercept_rules ?? []);
+                setRemark(template.remark ?? "");
+                setWorkerCount(template.worker_count ? String(template.worker_count) : "");
                 setUploadCount(0);
               }}
               portalContainer={sheetContentRef}
@@ -3298,6 +3378,30 @@ function CreateTaskSheet({
                 个任务。实时只读继承所选任务的持久化黑板、资产范围及相关流量；新任务写入独立黑板。
               </FieldDescription>
             </Field>
+            {/* 备注与并发数：可手填，选模板时会自动带过来。 */}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2">
+                <Label htmlFor="task-remark">备注（可选）</Label>
+                <Input
+                  id="task-remark"
+                  placeholder="例如：只测外网，别动内网"
+                  value={remark}
+                  onChange={(e) => setRemark(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="task-workers">并发数（可选）</Label>
+                <Input
+                  id="task-workers"
+                  type="number"
+                  min={0}
+                  max={64}
+                  placeholder="0 = 跟随全局"
+                  value={workerCount}
+                  onChange={(e) => setWorkerCount(e.target.value)}
+                />
+              </div>
+            </div>
             <Field>
               <FieldLabel htmlFor="task-companies">关联企业资产范围</FieldLabel>
               <CompanyPicker

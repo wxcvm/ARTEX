@@ -2,21 +2,12 @@
 
 import * as React from "react";
 
-import {
-  Loader2Icon,
-  PlugZapIcon,
-  PlusIcon,
-  RefreshCwIcon,
-  RotateCcwIcon,
-  SaveIcon,
-  StarIcon,
-  Trash2Icon,
-  ZapIcon,
-} from "lucide-react";
+import { Loader2Icon, PlugZapIcon, PlusIcon, RotateCcwIcon, SaveIcon, SparklesIcon, StarIcon, Trash2Icon, ZapIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { groupedLlmPresets, LLM_PRESETS, matchLlmPreset } from "@/lib/llm-presets";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -298,22 +289,45 @@ function PoolSheet({
 // 模型配置抽屉（新建 / 编辑共用同一套表单）
 // ─────────────────────────────────────────────────────────────────────────────
 
+// 内置预设卡片：API KEY 配置页上直接显示的「一键套用」入口。
+//
+// 和 llm-presets.ts 的 LLM_PRESETS 同源，但那边的下拉只在新建表单里可见；
+// 这里是在列表页摆一张卡片，点了就带着 URL/格式/模型名进表单，用户只补 Key。
+const BUILTIN_PRESETS: { label: string; baseUrl: string; hint: string }[] = [];
+
 function ProfileSheet({
   profile,
   open,
   onOpenChange,
   onSaved,
+  presetLabel,
 }: {
   profile: LLMProfile | null; // null = 新建
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onSaved: (id: string) => void;
+  /** 新建时预填哪个预设（来自内置卡片），null = 不预填 */
+  presetLabel?: string | null;
 }) {
   const isNew = !profile;
   const [name, setName] = React.useState("");
   const [format, setFormat] = React.useState<"anthropic" | "openai" | "openai-responses">("anthropic");
   const [model, setModel] = React.useState("");
   const [baseUrl, setBaseUrl] = React.useState("");
+  // 快速预设：只填 format + baseUrl + 建议模型名，其余（名称/Key/限速）保持用户已填的值。
+  // 名称留空时顺手用预设名顶上，省得用户还要自己想一个。
+  const applyPreset = React.useCallback((presetKey: string) => {
+    const p = LLM_PRESETS.find((x) => x.label === presetKey);
+    if (!p) return;
+    setFormat(p.format);
+    setBaseUrl(p.baseUrl);
+    setModel(p.model);
+    setName((cur) => (cur.trim() === "" ? p.label : cur));
+  }, []);
+  
+  // 反查当前 format+baseUrl 命中哪个预设，只用于下拉回显。
+  const matchedPreset = React.useMemo(() => matchLlmPreset(format, baseUrl), [format, baseUrl]);
+  
   const [proxy, setProxy] = React.useState("");
   const [apiKey, setApiKey] = React.useState("");
   const [keyHint, setKeyHint] = React.useState("");
@@ -360,7 +374,23 @@ function ProfileSheet({
     setKeyHint(profile?.api_key_hint ?? "");
     setModels([]);
     setModelsOpen(false);
-  }, [open, profile]);
+
+    // 内置卡片点进来（新建 + 指定了预设）→ 在重置之后再套预设。
+    //
+    // 必须放在这个 effect 里而不是单独开一个：effect 按声明顺序跑，
+    // 单开的话 preset effect 先执行、随后被上面这串 setName("") /
+    // setFormat("anthropic") / setBaseUrl("") 清空 —— 表现就是"点了卡片
+    // 打开表单，字段还是默认值"。
+    if (!profile && presetLabel) {
+      const preset = LLM_PRESETS.find((x) => x.label === presetLabel);
+      if (preset) {
+        setFormat(preset.format);
+        setBaseUrl(preset.baseUrl);
+        setModel(preset.model);
+        setName(preset.label);
+      }
+    }
+  }, [open, profile, presetLabel]);
 
   const profileId = profile ? Number(profile.id) : undefined;
 
@@ -480,11 +510,49 @@ function ProfileSheet({
         </SheetHeader>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
+            {/* 快速预设：填掉 format + baseUrl + 建议模型名，剩下的留给用户。 */}
+            <div className="grid gap-2">
+              <Label>快速预设</Label>
+              <Select
+                value={matchedPreset?.label ?? (baseUrl.trim() ? "自定义" : "")}
+                onValueChange={applyPreset}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="选择供应商，自动填格式与 Base URL" />
+                </SelectTrigger>
+                <SelectContent className="max-h-80">
+                  {/* 当前地址匹配不到任何预设时给一个不可选项，让下拉有确定的显示值，
+                      而不是空着让人以为没配置。 */}
+                  {baseUrl.trim() && !matchedPreset && (
+                    <SelectItem value="自定义" disabled>
+                      自定义（当前地址不在预设里）
+                    </SelectItem>
+                  )}
+                  {groupedLlmPresets().map((g) => (
+                    <React.Fragment key={g.group}>
+                      <div className="text-muted-foreground px-2 py-1.5 text-xs font-medium">
+                        {g.group}
+                      </div>
+                      {g.items.map((item) => (
+                        <SelectItem key={item.label} value={item.label}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </React.Fragment>
+                  ))}
+                </SelectContent>
+              </Select>
+              {matchedPreset?.hint && (
+                <p className="text-muted-foreground text-xs">{matchedPreset.hint}</p>
+              )}
+            </div>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
               <Label htmlFor="p-name">名称</Label>
               <Input
                 id="p-name"
+                autoComplete="off"
                 placeholder="例如：OpenAI 生产"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -510,7 +578,8 @@ function ProfileSheet({
             <div className="flex gap-2">
               <Input
                 id="p-model"
-                className="font-mono"
+                autoComplete="off"
+                className="w-1/2 font-mono"
                 placeholder="claude-opus-4-8"
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
@@ -522,17 +591,23 @@ function ProfileSheet({
                   <Button
                     type="button"
                     variant="outline"
-                    size="icon"
                     className="shrink-0"
                     disabled={loadingModels}
                     onClick={loadModels}
-                    title="从 API 加载可用模型"
+                    title="从当前 Base URL + API Key 拉取可用模型列表"
                   >
-                    {loadingModels ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
+                    {loadingModels ? (
+                      <>
+                        <Loader2Icon className="animate-spin" />
+                        获取中…
+                      </>
+                    ) : (
+                      "获取模型"
+                    )}
                   </Button>
                 </PopoverTrigger>
                 {models.length > 0 && (
-                  <PopoverContent className="max-h-72 w-72 gap-0 overflow-y-auto overscroll-contain p-1" align="end">
+                  <PopoverContent className="max-h-72 w-72 gap-0 overflow-y-auto overscroll-contain p-1" align="start">
                     {models.map((m) => (
                       <button
                         key={m}
@@ -556,6 +631,7 @@ function ProfileSheet({
             <Label htmlFor="p-base-url">Base URL（可选）</Label>
             <Input
               id="p-base-url"
+              autoComplete="off"
               className="font-mono"
               placeholder="https://api.openai.com/v1"
               value={baseUrl}
@@ -567,6 +643,7 @@ function ProfileSheet({
             <Label htmlFor="p-proxy">代理（可选）</Label>
             <Input
               id="p-proxy"
+              autoComplete="off"
               className="font-mono"
               placeholder="socks5://user:pass@127.0.0.1:1080 · http://127.0.0.1:8080"
               value={proxy}
@@ -582,6 +659,7 @@ function ProfileSheet({
             <Label htmlFor="p-session-header">自定义会话头（可选）</Label>
             <Input
               id="p-session-header"
+              autoComplete="off"
               className="font-mono"
               placeholder="如 x-session-id（留空=不发送）"
               value={sessionHeaderKey}
@@ -598,6 +676,7 @@ function ProfileSheet({
             <Label htmlFor="p-api-key">API Key</Label>
             <Input
               id="p-api-key"
+              autoComplete="new-password"
               type="password"
               placeholder={keyHint ? `已设置（${keyHint}），留空保持不变` : "sk-…"}
               value={apiKey}
@@ -609,14 +688,17 @@ function ProfileSheet({
             <div className="grid gap-2">
               <Label htmlFor="p-rps">每秒限速</Label>
               <Input id="p-rps" type="number" min={0} value={rps} onChange={(e) => setRps(e.target.value)} />
+                autoComplete="off"
             </div>
             <div className="grid gap-2">
               <Label htmlFor="p-rpm">每分钟限速</Label>
               <Input id="p-rpm" type="number" min={0} value={rpm} onChange={(e) => setRpm(e.target.value)} />
+                autoComplete="off"
             </div>
             <div className="grid gap-2">
               <Label htmlFor="p-cw">上下文窗口(K)</Label>
               <Input
+                autoComplete="off"
                 id="p-cw"
                 type="number"
                 min={0}
@@ -643,6 +725,7 @@ function ProfileSheet({
                 </p>
               </div>
               <Input
+                autoComplete="off"
                 id="p-priority"
                 type="number"
                 className="w-24 shrink-0"
@@ -687,6 +770,7 @@ function ProfileSheet({
               </div>
               <Input
                 id="p-max-tokens"
+                autoComplete="off"
                 type="number"
                 min={0}
                 className="w-28 shrink-0"
@@ -792,9 +876,18 @@ export default function LLMPage() {
   // 抽屉的开关和内容分开存：关闭时 editing 保持不变，否则关闭动画期间标题会从
   // 「编辑 X」闪成「新建」。editing = null 表示新建。
   const [editOpen, setEditOpen] = React.useState(false);
+  const [presetForNew, setPresetForNew] = React.useState<string | null>(null);
   const [editing, setEditing] = React.useState<LLMProfile | null>(null);
   const openEditor = React.useCallback((p: LLMProfile | null) => {
+    setPresetForNew(null);
     setEditing(p);
+    setEditOpen(true);
+  }, []);
+
+  // 从内置卡片进来：新建 + 预填预设
+  const openEditorWithPreset = React.useCallback((label: string) => {
+    setPresetForNew(label);
+    setEditing(null);
     setEditOpen(true);
   }, []);
 
@@ -856,7 +949,7 @@ export default function LLMPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-semibold text-xl tracking-tight">LLM</h1>
+          <h1 className="font-semibold text-xl tracking-tight">API KEY 配置</h1>
           <p className="text-muted-foreground text-sm">
             全 Agent 共享的格式 / 模型 / 限速配置。点击卡片编辑，星标为当前激活配置。
           </p>
@@ -884,6 +977,78 @@ export default function LLMPage() {
 
         <TabsContent value="profiles" className="mt-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {/* ── 内置预设卡片 ──
+                不是 DB 里的配置，是「一键套用」的入口：点开新建表单时
+                URL / 格式 / 模型名都已填好，用户只补 Key。
+                一直显示 —— 已经建过同 URL 的配置时，按钮变成「已配置」并禁用，
+                避免重复添加。 */}
+            {BUILTIN_PRESETS.map((b) => {
+              const existed = profiles.find(
+                (p) => (p.base_url ?? "").replace(/\/+$/, "") === b.baseUrl,
+              );
+              return (
+                <Card
+                  key={b.label}
+                  role={existed ? undefined : "button"}
+                  tabIndex={existed ? undefined : 0}
+                  onClick={existed ? undefined : () => openEditorWithPreset(b.label)}
+                  onKeyDown={
+                    existed
+                      ? undefined
+                      : (e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            openEditorWithPreset(b.label);
+                          }
+                        }
+                  }
+                  className={
+                    existed
+                      ? "gap-0 border-border/50 py-4 opacity-70"
+                      : "cursor-pointer gap-0 border-dashed border-primary/40 bg-primary/[0.03] py-4 outline-none transition-colors hover:border-primary/70"
+                  }
+                >
+                  <CardContent className="grid gap-2 px-4">
+                    <div className="flex items-start gap-2">
+                      <SparklesIcon
+                        className={
+                          existed
+                            ? "mt-0.5 size-4 shrink-0 text-muted-foreground"
+                            : "mt-0.5 size-4 shrink-0 text-primary"
+                        }
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="truncate font-medium text-sm">{b.label}</span>
+                          <Badge
+                            variant="outline"
+                            className={existed ? "text-muted-foreground" : "border-primary/40 text-primary"}
+                          >
+                            {existed ? "已配置" : "内置"}
+                          </Badge>
+                        </div>
+                        <code className="mt-1 block truncate font-mono text-muted-foreground text-xs">
+                          {b.baseUrl}
+                        </code>
+                      </div>
+                    </div>
+                    <p className="pl-6 text-muted-foreground text-xs">{b.hint}</p>
+                    <div className="mt-1 pl-6">
+                      {existed ? (
+                        <Button size="sm" variant="ghost" className="w-full" disabled>
+                          已有配置：{existed.name}
+                        </Button>
+                      ) : (
+                        <Button size="sm" variant="outline" className="w-full">
+                          <PlusIcon /> 添加并填 Key
+                        </Button>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+
             {profiles.map((p) => {
               const h = healthOf(p, health.get(p.id));
               return (
@@ -983,7 +1148,16 @@ export default function LLMPage() {
         </TabsContent>
       </Tabs>
 
-      <ProfileSheet profile={editing} open={editOpen} onOpenChange={setEditOpen} onSaved={() => void load()} />
+      <ProfileSheet
+        profile={editing}
+        open={editOpen}
+        onOpenChange={(o) => {
+          setEditOpen(o);
+          if (!o) setPresetForNew(null);
+        }}
+        onSaved={() => void load()}
+        presetLabel={presetForNew}
+      />
       <PoolSheet open={poolOpen} onOpenChange={setPoolOpen} pool={pool} onReload={loadPool} />
     </div>
   );

@@ -1,29 +1,33 @@
 // Centralised status → color/label semantics, reused across the whole app.
 // Spec §8.3: 意图 / 覆盖 / 任务 / 严重度 each have a consistent color set.
+//
+// 颜色不再写死 Tailwind 调色板：全部走 --status-* / --severity-* 令牌
+// （globals.css 给全局默认，presets/neon.css 覆盖成霓虹版）。这样任何
+// preset 下徽章都跟随主题；neon 下就是青/绿/黄/红/洋红那套。
 
 export type Tone = "neutral" | "blue" | "green" | "amber" | "red" | "rose" | "violet" | "slate";
 
 export const toneClasses: Record<Tone, string> = {
   neutral: "bg-muted text-muted-foreground border-transparent",
-  blue: "bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/20",
-  green: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
-  amber: "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/20",
-  red: "bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/20",
+  blue: "bg-[color-mix(in_oklab,var(--status-running)_14%,transparent)] text-[var(--status-running)] border-[color-mix(in_oklab,var(--status-running)_24%,transparent)]",
+  green: "bg-[color-mix(in_oklab,var(--status-success)_14%,transparent)] text-[var(--status-success)] border-[color-mix(in_oklab,var(--status-success)_24%,transparent)]",
+  amber: "bg-[color-mix(in_oklab,var(--status-paused)_14%,transparent)] text-[var(--status-paused)] border-[color-mix(in_oklab,var(--status-paused)_24%,transparent)]",
+  red: "bg-[color-mix(in_oklab,var(--status-failed)_14%,transparent)] text-[var(--status-failed)] border-[color-mix(in_oklab,var(--status-failed)_24%,transparent)]",
   // rose 用作「严重」——实心高强调,视觉上明显高于「高危」的软红描边。
-  rose: "bg-rose-600 text-white border-rose-600 dark:bg-rose-600 dark:text-white",
-  violet: "bg-violet-500/15 text-violet-600 dark:text-violet-400 border-violet-500/20",
-  slate: "bg-slate-500/15 text-slate-600 dark:text-slate-400 border-slate-500/20",
+  rose: "bg-[var(--severity-critical)] text-white border-[var(--severity-critical)]",
+  violet: "bg-[color-mix(in_oklab,var(--severity-medium)_14%,transparent)] text-[var(--severity-medium)] border-[color-mix(in_oklab,var(--severity-medium)_24%,transparent)]",
+  slate: "bg-[color-mix(in_oklab,var(--status-idle)_14%,transparent)] text-[var(--status-idle)] border-[color-mix(in_oklab,var(--status-idle)_24%,transparent)]",
 };
 
 export const toneDot: Record<Tone, string> = {
   neutral: "bg-muted-foreground",
-  blue: "bg-blue-500",
-  green: "bg-emerald-500",
-  amber: "bg-amber-500",
-  red: "bg-red-500",
+  blue: "bg-[var(--status-running)]",
+  green: "bg-[var(--status-success)]",
+  amber: "bg-[var(--status-paused)]",
+  red: "bg-[var(--status-failed)]",
   rose: "bg-white",
-  violet: "bg-violet-500",
-  slate: "bg-slate-500",
+  violet: "bg-[var(--severity-medium)]",
+  slate: "bg-[var(--status-idle)]",
 };
 
 interface StatusMeta {

@@ -19,6 +19,9 @@ type taskControlResult struct {
 	Paused bool   `json:"paused"`
 	Queued bool   `json:"queued"`
 	Status string `json:"status"`
+	// CancelledExperts 仅 resume 时有值：本次暂停期间被取消、且不会自动重跑的
+	// 专家会话数。前端据此提示用户"要补就手动再触发"。
+	CancelledExperts int `json:"cancelled_experts,omitempty"`
 }
 
 type intentControlResult struct {
@@ -133,6 +136,9 @@ func (s *Server) applyTaskControlWithCause(t *Task, action string, pauseCause er
 		// after the persistent pause commits, so a failed control request is fully
 		// compensated and does not lose an otherwise valid conversation turn.
 		s.cancelTaskChat(t.ID, agent.AbortChatPausedWithTask)
+		// 触发式专家（漏洞利用/云安全接管/免杀/复测）跑在独立会话里，
+		// 不归 execCancel 管，必须单独按任务取消，否则暂停后它们会继续跑。
+		s.cancelTaskExperts(t.ID, agent.AbortChatPausedWithTask)
 		out.Paused, out.Status = true, "paused"
 		go s.reconcileConcurrency()
 	case "resume":
@@ -142,6 +148,13 @@ func (s *Server) applyTaskControlWithCause(t *Task, action string, pauseCause er
 		}
 		out.Queued = queued
 		out.Status = map[bool]string{true: "queued", false: "running"}[queued]
+		// 暂停期间被取消的专家不会自动重来：把数量带回去让前端提示。
+		s.pausedExpertsMu.Lock()
+		if s.pausedExperts != nil {
+			out.CancelledExperts = s.pausedExperts[t.ID]
+			delete(s.pausedExperts, t.ID)
+		}
+		s.pausedExpertsMu.Unlock()
 	default:
 		return out, fmt.Errorf("action must be pause|resume")
 	}

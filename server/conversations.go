@@ -7,6 +7,7 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/intercept"
 	"github.com/Autumn-27/artex/sidequestion"
+	"github.com/Autumn-27/norma/llm"
 )
 
 const (
@@ -68,6 +70,58 @@ func (s *Server) pgListConversations(w http.ResponseWriter, r *http.Request) {
 	}
 	s.chatMu.Unlock()
 	writeJSON(w, 200, map[string]any{"conversations": items})
+}
+
+// pgTaskExperts 返回某个任务下**触发式专家**的运行列表——任务页会话面板「专家」
+// 分组的数据源。一行 = 一次专家运行（一个会话）。专家由 finding/工具/目标/超时/
+// 任务创建触发唤醒，走的是会话链路而非 worker 池，所以它们不在 Workers 列表里；
+// 绑定关系是 conversations.task_id（触发运行时写入）。
+//
+// status 在这里合成（前端只按 status 选图标，不重复判断）：
+//
+//	busy（进程内正在跑） → running
+//	最后一条是用户消息    → pending（触发后还没产出就遇上重载/重启/排队）
+//	最后一条是错误        → blocked
+//	其余                  → done
+func (s *Server) pgTaskExperts(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeErr(w, 400, "invalid task id")
+		return
+	}
+	runs, err := pg.ListTaskExpertRuns(id)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	out := make([]map[string]any, 0, len(runs))
+	s.chatMu.Lock()
+	for _, run := range runs {
+		status := "done"
+		switch {
+		case s.chatBusy[s.convBusyKey(run.ID)]:
+			status = "running"
+		case run.LastAt == nil || run.LastKind == "user":
+			status = "pending"
+		case run.LastError:
+			status = "blocked"
+		}
+		out = append(out, map[string]any{
+			"id":         run.ID,
+			"agent_key":  run.AgentKey,
+			"agent_name": run.AgentName,
+			"title":      run.Title,
+			"status":     status,
+			"created_at": run.CreatedAt,
+			"last_at":    run.LastAt,
+		})
+	}
+	s.chatMu.Unlock()
+	writeJSON(w, 200, map[string]any{"experts": out})
 }
 
 func (s *Server) pgCreateConversation(w http.ResponseWriter, r *http.Request) {
@@ -221,6 +275,7 @@ func (s *Server) pgDeleteConversation(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
+	s.removeConversationFiles(c.ID)
 	writeJSON(w, 200, map[string]any{"deleted": c.ID})
 }
 
@@ -232,14 +287,50 @@ type conversationDeleteItem struct {
 	Error string `json:"error,omitempty"`
 }
 
-func (s *Server) cancelConversation(id int64) {
+// cancelTaskExperts cancels every running expert conversation bound to taskID
+// (triggered exploit/cloud/avevasion/... runs). Those runs live in their own
+// conversations with their own cancel funcs, so cancelExec(taskID) never
+// reaches them — without this, pausing a task leaves its triggered experts
+// running until they finish.
+func (s *Server) cancelTaskExperts(taskID string, cause error) {
+	if s.m == nil || s.m.pg == nil {
+		return
+	}
+	n, err := strconv.ParseInt(strings.TrimSpace(taskID), 10, 64)
+	if err != nil || n <= 0 {
+		return
+	}
+	runs, err := s.m.pg.ListTaskExpertRuns(n)
+	if err != nil {
+		return
+	}
+	cancelled := 0
+	for _, r := range runs {
+		if s.cancelConversation(r.ID) {
+			cancelled++
+		}
+	}
+	if cancelled > 0 {
+		s.pausedExpertsMu.Lock()
+		if s.pausedExperts == nil {
+			s.pausedExperts = map[string]int{}
+		}
+		s.pausedExperts[strings.TrimSpace(taskID)] = cancelled
+		s.pausedExpertsMu.Unlock()
+		log.Printf("[task] #%s 取消了 %d 个运行中的专家会话", taskID, cancelled)
+	}
+}
+
+func (s *Server) cancelConversation(id int64) bool {
 	busyKey := s.convBusyKey(id)
 	s.chatMu.Lock()
 	cancel := s.chatCancel[busyKey]
 	s.chatMu.Unlock()
 	if cancel != nil {
 		cancel(agent.AbortChatStoppedByUser)
+		return true
 	}
+	return false
 }
 
 // pgDeleteConversationsBatch deletes up to 100 selected conversations in one
@@ -285,6 +376,7 @@ func (s *Server) pgDeleteConversationsBatch(w http.ResponseWriter, r *http.Reque
 	deletedSet := make(map[int64]struct{}, len(deleted))
 	for _, id := range deleted {
 		deletedSet[id] = struct{}{}
+		s.removeConversationFiles(id)
 	}
 	items := make([]conversationDeleteItem, 0, len(ids))
 	for _, id := range ids {
@@ -446,6 +538,9 @@ func (s *Server) pgSendConversationMessage(w http.ResponseWriter, r *http.Reques
 			title = "附件消息"
 		}
 		_ = pg.RenameConversation(c.ID, title)
+		if s.autoTitleEnabled(db.SettingChatAutoTitle) {
+			go s.autoTitleConversation(c.ID, title, msg, c.AgentKey)
+		}
 	}
 	_ = pg.TouchConversation(c.ID)
 
@@ -536,6 +631,37 @@ func (s *Server) runConversationTurn(ctx context.Context, cancel context.CancelC
 			}
 		}
 	}
+	// Same first-turn sealing for verifier checks (finding_checks pipeline).
+	if c.AgentKey == db.FindingVerifierAgentKey {
+		finishStatus, finishReason = "failed", "验证未能启动"
+		chk, err := s.m.pg.FindingCheckForConversation(context.Background(), c.ID)
+		if err != nil {
+			log.Printf("[conv %d] load check: %v", c.ID, err)
+			if err := s.m.pg.FailPendingCheckForConversation(c.ID, "验证状态读取失败，请重新发起"); err != nil {
+				log.Printf("[conv %d] seal check: %v", c.ID, err)
+			}
+			return
+		}
+		if chk != nil && chk.Status == "pending" {
+			defer func() {
+				if ctx.Err() != nil {
+					finishStatus, finishReason = "stopped", "验证已停止或服务已关闭"
+				}
+				s.finishCheck(chk.ID, finishStatus, finishReason)
+			}()
+			if ctx.Err() != nil {
+				return
+			}
+			started, err := s.m.pg.StartFindingCheck(ctx, chk.ID)
+			if err != nil {
+				finishReason = err.Error()
+				return
+			}
+			if !started {
+				return
+			}
+		}
+	}
 	if ctx.Err() != nil {
 		return
 	}
@@ -558,18 +684,62 @@ func (s *Server) runConversationTurn(ctx context.Context, cancel context.CancelC
 			log.Printf("[conv %d] append activity failed: %v", c.ID, err)
 		}
 	}
+	// 触发式专家（finding / 工具 / 目标 / 超时 / 任务创建触发）是为某个任务被唤醒的：
+	// 给它挂上那个任务的探索图，落库工具（record_fact / insert_assets / report_finding …）
+	// 才能把结论写回任务——否则工具表注入的空副本一律回「需要任务上下文」，专家的产出
+	// 全丢在对话里（人工开的对话 task_id 为空，走普通 Chat，行为不变）。
+	// WebShell 绑定（WebShell 页的「用 AI 对话操作」）：把「在操作哪条马」写进这一轮
+	// 的用户消息，并把绑定放进 run ctx —— webshell 工具据此把 session_id 收窄到这条马。
+	if wb, _, ok := s.conversationWebShellBinding(c); ok {
+		ctx = withWebShellBinding(ctx, wb)
+		msg = webShellContextText(wb) + msg
+	}
+	// C2 绑定（C2 页的「用 AI 对话操作」）：把绑定放进 run ctx，c2_exec 据此把
+	// session_id 收窄到这条会话；没绑定则工具全局可用（由 agent 自己选目标）。
+	if cb, ok := s.conversationC2Binding(c); ok {
+		ctx = withC2Binding(ctx, cb)
+		msg = c2ContextText(cb) + msg
+	}
+	tb := s.conversationTaskBinding(c)
+	var runErr error
+	if tb != nil {
+		_, runErr = ca.ChatInTask(ctx, c.AgentKey, sessionID, msg, maxTurns, maxDuration, webSearch, emit, tb)
+	} else {
+		_, runErr = ca.Chat(ctx, c.AgentKey, sessionID, msg, maxTurns, maxDuration, webSearch, emit)
+	}
 	// On a manual stop ctx is cancelled; Chat already emits a clean "已手动停止"
 	// step, so skip the raw-error entry — only surface genuine failures.
-	if _, err := ca.Chat(ctx, c.AgentKey, sessionID, msg, maxTurns, maxDuration, webSearch, emit); err != nil {
-		finishReason = err.Error()
+	if runErr != nil {
+		finishReason = runErr.Error()
 		if ctx.Err() == nil {
 			_, _ = pg.AppendConvActivity(c.ID, db.Activity{Worker: c.AgentKey, Kind: "text", IsError: true,
-				Summary: "（出错：" + err.Error() + "）", Detail: err.Error()})
+				Summary: "（出错：" + runErr.Error() + "）", Detail: runErr.Error()})
 		}
 	} else {
 		finishStatus, finishReason = "completed", ""
 	}
 	_ = pg.TouchConversation(c.ID)
+}
+
+// conversationTaskBinding 报告这次会话要不要挂任务上下文：触发式专家运行带
+// conversations.task_id，用它能取到那个任务的探索图。任务已删除/正在删除时返回 nil
+// （退回纯对话：落库工具自然不可用，但至少不会往正在删的任务里写）。
+func (s *Server) conversationTaskBinding(c *db.Conversation) *agent.TaskBinding {
+	if c == nil || c.TaskID == nil || *c.TaskID <= 0 || s.m == nil {
+		return nil
+	}
+	t := s.m.ResolveTask(strconv.FormatInt(*c.TaskID, 10))
+	if t == nil || t.Store == nil {
+		return nil
+	}
+	return &agent.TaskBinding{
+		TaskID:          *c.TaskID,
+		Assets:          s.m.Assets(),
+		Store:           t.Store,
+		FindingRecorder: s.evidenceStore(), // 与 worker/planner/主 Agent 同一份：report_finding 可绑流量证据
+		Notify:          t.Notify,          // add_hint 等图上新结论 → 唤醒本任务 planner（debounce）
+		NotifyFinding:   t.NotifyFinding,   // report_finding 落库 → 立即唤醒 planner
+	}
 }
 
 // triggerBehavior is an agent's cached P3 trigger post-processing策略 (see the
@@ -608,7 +778,15 @@ func (s *Server) readTriggerBehavior(agentKey string) triggerBehavior {
 // merging by task / all / none); parallel → run each fire in its own concurrent
 // conversation up to trigger_max_parallel. Distinct agents always run concurrently.
 func (s *Server) StartTriggeredRun(agentKey, title, message string, taskID int64, mergeable bool, taskDesc, taskGoal string) {
-	if s.m.pg == nil || s.chatAgentRef() == nil {
+	// 只要求 DB 就绪。不要在这里检查 s.chatAgent —— 那是「没绑 profile 的对话」
+	// 才需要的东西；触发式专家走 runConversationSync → chatAgentForProfile，
+	// 用的是 task/profile 绑定的 provider。要求全局 chatAgent 会把「只配了
+	// profile 没设全局激活」的部署里所有触发器静默丢掉（实测踩过：
+	// 验证通过后入库员永远不派，日志也看不出来）。
+	if s.m.pg == nil {
+		return
+	}
+	if !s.admitTriggerBudget(agentKey, taskID) {
 		return
 	}
 	cfg := s.readTriggerBehavior(agentKey) // DB read BEFORE the lock (never under queueMu)
@@ -638,6 +816,16 @@ func (s *Server) pumpLocked(agentKey string) {
 	}
 	for s.triggerActive[agentKey] < limit && len(s.triggerQ[agentKey]) > 0 {
 		item := s.nextTriggerRun(agentKey, cfg)
+		// 任务暂停期间不再拉起新的触发式专家；恢复后由后续事实重新触发。
+		//
+		// 例外：入库员（kb_curator）是"验证完成后的知识沉淀"，跟任务执行链无关。
+		// 漏洞验证经常在任务暂停之后才做（甚至任务已收尾），它的触发如果也被
+		// 暂停拦住，那些验证过的 POC 就永远进不了库 —— 而 item 在 nextTriggerRun
+		// 里已经出队，continue 等于直接丢弃，连日志都没有。
+		if s.engine != nil && item.taskID > 0 && item.agentKey != kbCuratorAgentKey &&
+			s.engine.IsPaused(strconv.FormatInt(item.taskID, 10)) {
+			continue
+		}
 		s.triggerActive[agentKey]++
 		go s.runAndPump(agentKey, item)
 	}
@@ -802,7 +990,9 @@ func (s *Server) runTriggeredRun(item triggeredRun) {
 		}
 	}()
 	pg := s.m.pg
-	c, err := pg.CreateConversation(item.agentKey, firstLine(item.title, 60), nil)
+	// 绑定触发它的任务：任务页的「专家」分组按 conversations.task_id 反查该任务下
+	// 所有专家的运行（人工开的对话 task_id 为空，不会混进去）。
+	c, err := pg.CreateTaskConversation(item.agentKey, firstLine(item.title, 60), item.taskID)
 	if err != nil {
 		log.Printf("[trigger] create conversation for %s failed: %v", item.agentKey, err)
 		return
@@ -818,6 +1008,65 @@ func (s *Server) runTriggeredRun(item triggeredRun) {
 	s.runConversationSync(c, msg, busyKey)
 }
 
+// autoTitleEnabled 读「自动标题」开关（默认开）。
+func (s *Server) autoTitleEnabled(key string) bool {
+	return s.m.pg.GetBool(key, true)
+}
+
+// autoTitleIsUsable 过滤掉模型返回的空值/占位/拒绝语。
+//
+// 模型偶尔会回「无法生成」「抱歉」这类内容，或者干脆回一个和输入一模一样的串；
+// 这些落进标题只会让人困惑，不如保留截断值。
+func autoTitleIsUsable(title string) bool {
+	t := strings.TrimSpace(title)
+	if t == "" {
+		return false
+	}
+	for _, bad := range []string{"无法生成", "无法确定", "抱歉", "对不起", "I cannot", "I can't", "Sorry"} {
+		if strings.HasPrefix(t, bad) {
+			return false
+		}
+	}
+	return true
+}
+
+// autoTitleConversation 异步跑一次 LLM 生成对话标题。
+//
+// 20 秒预算；任何失败（无 profile / 模型报错 / 结果不可用）都只是保留截断值，
+// 不向用户报错 —— 标题是锦上添花，不该因为它出错打断对话。
+func (s *Server) autoTitleConversation(convID int64, initialTitle, content, agentKey string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	profileID := s.effectiveProfileForAgent(agentKey, nil)
+	var prov llm.Provider
+	ok := false
+	if profileID != nil {
+		prov, _, ok = s.providerForProfile(*profileID)
+	}
+	if !ok {
+		if active, err := s.m.pg.ActiveProfile(); err == nil && active != nil {
+			prov, _, ok = s.providerForProfile(active.ID)
+		}
+	}
+	if !ok || prov == nil {
+		log.Printf("[auto-title] conversation %d: no effective profile", convID)
+		return
+	}
+	generated, err := agent.GenerateAutoTitle(ctx, prov, content)
+	if err != nil {
+		log.Printf("[auto-title] conversation %d: %v", convID, err)
+		return
+	}
+	if !autoTitleIsUsable(generated) {
+		log.Printf("[auto-title] conversation %d: generated title unusable", convID)
+		return
+	}
+	if err := s.m.pg.RenameConversationIfTitle(convID, generated, initialTitle); err != nil {
+		log.Printf("[auto-title] conversation %d rename failed: %v", convID, err)
+	}
+}
+
 // firstLine returns a single-line, length-capped preview (shared with summaries).
 func firstLine(s string, max int) string {
 	s = strings.TrimSpace(s)
@@ -828,4 +1077,103 @@ func firstLine(s string, max int) string {
 		s = string([]rune(s)[:max]) + "…"
 	}
 	return s
+}
+
+// defaultTriggerRunCap 是「每任务 × 每专家」的默认触发总量上限。
+// 可用 settings 覆盖：trigger_run_cap（全局）或 trigger_run_cap_<agentKey>（单 agent）。
+const defaultTriggerRunCap = 30
+
+func (s *Server) triggerRunCap(agentKey string) int {
+	capN := defaultTriggerRunCap
+	if s.m == nil || s.m.pg == nil {
+		return capN
+	}
+	read := func(key string) {
+		if v, ok, _ := s.m.pg.GetSetting(key); ok {
+			if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n > 0 {
+				capN = n
+			}
+		}
+	}
+	read("trigger_run_cap")
+	read("trigger_run_cap_" + agentKey)
+	return capN
+}
+
+// admitTriggerBudget 在入队前扣一次预算；超限返回 false（丢弃本次触发）。
+// taskID<=0 的触发（定时/全局）不计入。
+func (s *Server) admitTriggerBudget(agentKey string, taskID int64) bool {
+	if taskID <= 0 {
+		return true
+	}
+	limit := s.triggerRunCap(agentKey)
+	if limit <= 0 {
+		return true
+	}
+	key := fmt.Sprintf("%d|%s", taskID, agentKey)
+	s.triggerRunMu.Lock()
+	defer s.triggerRunMu.Unlock()
+	if s.triggerRunCount == nil {
+		s.triggerRunCount = map[string]int{}
+	}
+	if s.triggerRunCount[key] >= limit {
+		log.Printf("[trigger] task#%d %s 已达每任务上限 %d，跳过本次触发", taskID, agentKey, limit)
+		return false
+	}
+	s.triggerRunCount[key]++
+	return true
+}
+
+// collectTaskConversations 在任务删除前抓取它名下会话 id；解析失败返回 nil。
+func (s *Server) collectTaskConversations(taskID string) []int64 {
+	if s.m == nil || s.m.pg == nil {
+		return nil
+	}
+	n, err := strconv.ParseInt(strings.TrimSpace(taskID), 10, 64)
+	if err != nil || n <= 0 {
+		return nil
+	}
+	ids, err := s.m.pg.ConversationIDsByTask(n)
+	if err != nil {
+		log.Printf("[task] #%s 读取关联会话失败: %v", taskID, err)
+		return nil
+	}
+	return ids
+}
+
+// purgeConversations 先取消仍在跑的会话，再删除记录——任务删掉后「对话」页不该残留。
+func (s *Server) purgeConversations(ids []int64, taskID string) {
+	if len(ids) == 0 || s.m == nil || s.m.pg == nil {
+		return
+	}
+	for _, id := range ids {
+		s.cancelConversation(id)
+	}
+	deleted, err := s.m.pg.DeleteConversations(ids)
+	if err != nil {
+		log.Printf("[task] #%s 清理关联会话失败: %v", taskID, err)
+		return
+	}
+	for _, id := range deleted {
+		s.removeConversationFiles(id)
+	}
+	log.Printf("[task] #%s 删除时清理了 %d 个关联会话", taskID, len(deleted))
+}
+
+// removeConversationFiles 删除会话的工作目录 <data>/sessions/conv-<id> 和
+// <data>/transcripts/conv-<id>.jsonl。会话行删掉后这两处没人再引用，不清就是
+// 纯占盘（附件、脚本、抓包落盘和完整对话记录都在里面）。
+func (s *Server) removeConversationFiles(id int64) {
+	if s.m == nil || strings.TrimSpace(s.m.dir) == "" {
+		return
+	}
+	key := s.convBusyKey(id)
+	dir := filepath.Join(s.m.dir, "sessions", key)
+	if err := os.RemoveAll(dir); err != nil && !os.IsNotExist(err) {
+		log.Printf("[conv] 删除会话 %d 工作目录失败: %v", id, err)
+	}
+	record := filepath.Join(s.m.dir, "transcripts", key+".jsonl")
+	if err := os.Remove(record); err != nil && !os.IsNotExist(err) {
+		log.Printf("[conv] 删除会话 %d 对话记录失败: %v", id, err)
+	}
 }

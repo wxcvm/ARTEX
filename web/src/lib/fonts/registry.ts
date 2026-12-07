@@ -25,6 +25,10 @@ export const fontRegistry = {
   geist: { label: "Geist", font: geist },
   inter: { label: "Inter", font: inter },
   notoSans: { label: "Noto Sans", font: notoSans },
+  // Claude 用纯系统字体栈，不加载任何 webfont。这里复用 notoSans 的 variable
+  // 占位（next/font 要求每个 entry 都有 variable），真正的字体族在
+  // globals.css 的 html[data-font="claude"] 里覆盖成系统栈。
+  claude: { label: "Claude（系统字体）", font: notoSans },
   nunitoSans: { label: "Nunito Sans", font: nunitoSans },
   figtree: { label: "Figtree", font: figtree },
   roboto: { label: "Roboto", font: roboto },

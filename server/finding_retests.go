@@ -184,6 +184,13 @@ func (s *Server) findingRetestTools() []actool.CoreTool {
 				if err := s.m.pg.RecordFindingRetestResult(ctx, intercept.ConvIDFromContext(ctx), a.Verdict, a.Summary, a.Evidence); err != nil {
 					return actool.Errorf(err.Error()), nil
 				}
+				// 复测结论「仍可复现」= 漏洞再次被实测验证 → 异步回填跨靶标知识库
+				// （失败只告警，不打断复测会话；见 server/kb_backfill.go）。
+				if a.Verdict == "reproduced" {
+					if r, err := s.m.pg.FindingRetestForConversation(ctx, intercept.ConvIDFromContext(ctx)); err == nil && r != nil {
+						s.scheduleKBBackfill(r.FindingID)
+					}
+				}
 				return jsonResult(map[string]any{"saved": true, "verdict": a.Verdict})
 			}),
 	}

@@ -32,7 +32,9 @@ func rawString(raw json.RawMessage) string {
 type TaskDTO struct {
 	ID                 string             `json:"id"`
 	ExplorationID      int64              `json:"exploration_id"`
-	Name               string             `json:"name"` // 可选任务名称;空=未命名
+	Name               string             `json:"name"`                   // 可选任务名称;空=未命名
+	Remark             string             `json:"remark,omitempty"`       // 操作员备注
+	WorkerCount        int                `json:"worker_count,omitempty"` // 0=跟随全局
 	CategoryID         *int64             `json:"category_id,omitempty"`
 	CategoryName       string             `json:"category_name,omitempty"`
 	Pinned             bool               `json:"pinned"`
@@ -113,6 +115,8 @@ func taskDTO(t *Task, status string) TaskDTO {
 		ID:                 t.ID,
 		ExplorationID:      t.ExpID,
 		Name:               lifecycle.Name,
+		Remark:             lifecycle.Remark,
+		WorkerCount:        lifecycle.WorkerCount,
 		CategoryID:         lifecycle.CategoryID,
 		CategoryName:       lifecycle.CategoryName,
 		Pinned:             lifecycle.PinnedAt > 0,
@@ -309,15 +313,17 @@ type FindingDTO struct {
 	ReportStale           bool                       `json:"report_stale"`
 	TrafficBindings       []db.FindingTrafficBinding `json:"traffic_bindings,omitempty"`
 
-	ID        string `json:"id"`
-	FindingID string `json:"finding_id,omitempty"` // standalone findings-table id — the handle for status updates
-	VulnClass string `json:"vulnclass"`
-	Name      string `json:"name,omitempty"` // 漏洞名称;为空时前端回退展示 vulnclass
-	Severity  string `json:"severity"`       // critical | high | medium | low
-	Status    string `json:"status"`         // pending | in_progress | confirmed | resolved | fixed | false_positive | ignored | duplicate | risk_accepted
-	Summary   string `json:"summary"`
-	Evidence  string `json:"evidence"`
-	Report    string `json:"report,omitempty"` // 详细报告(Markdown);仅详情接口返回,列表为空
+	ID             string          `json:"id"`
+	FindingID      string          `json:"finding_id,omitempty"` // standalone findings-table id — the handle for status updates
+	VulnClass      string          `json:"vulnclass"`
+	Name           string          `json:"name,omitempty"` // 漏洞名称;为空时前端回退展示 vulnclass
+	Severity       string          `json:"severity"`       // critical | high | medium | low
+	Status         string          `json:"status"`         // pending | in_progress | confirmed | resolved | fixed | false_positive | ignored | duplicate | risk_accepted
+	Summary        string          `json:"summary"`
+	Evidence       string          `json:"evidence"`
+	Report         string          `json:"report,omitempty"`           // 详细报告(Markdown);仅详情接口返回,列表为空
+	Reproduction   json.RawMessage `json:"reproduction,omitempty"`     // 结构化复现；空=老数据，前端回落 evidence
+	ReproStepCount int             `json:"repro_step_count,omitempty"` // 复现步骤数；列表页据此显示徽章
 
 	IntentID        string            `json:"intent_id,omitempty"`
 	ParamID         string            `json:"param_id,omitempty"`
@@ -448,14 +454,16 @@ func findingFromDB(f *db.DBFinding, assets map[int64]*db.Asset) FindingDTO {
 		FindingID:    i64s(f.ID),
 		TrafficCount: f.TrafficCount, EvidenceVersion: f.EvidenceVersion, ReportEvidenceVersion: f.ReportEvidenceVersion,
 		ReportStale: f.Report != "" && f.EvidenceVersion != f.ReportEvidenceVersion, TrafficBindings: f.TrafficBindings,
-		VulnClass: f.VulnClass,
-		Name:      f.Name,
-		Severity:  f.Severity,
-		Status:    status,
-		Summary:   f.Summary,
-		Evidence:  f.Evidence,
-		Report:    f.Report,
-		TS:        rfc3339(f.CreatedAt),
+		VulnClass:      f.VulnClass,
+		Name:           f.Name,
+		Severity:       f.Severity,
+		Status:         status,
+		Summary:        f.Summary,
+		Evidence:       f.Evidence,
+		Report:         f.Report,
+		Reproduction:   f.Reproduction,
+		ReproStepCount: reproStepCount(f.Reproduction),
+		TS:             rfc3339(f.CreatedAt),
 	}
 	d.Assets = findingAssetDTOs(f.AssetIDs, assets)
 	if f.TaskID != nil {
@@ -544,7 +552,11 @@ type AgentDTO struct {
 	RunSecs          int    `json:"run_seconds"`
 	WebSearch        bool   `json:"web_search"`
 	InteractiveShell bool   `json:"interactive_shell"`
-	LLMProfileID     *int64 `json:"llm_profile_id"` // 绑定的 LLM 配置;null=跟随任务/全局
+	// Armor 破甲模式开关(逐 Agent):总开关(settings.armor_enabled)打开后,还要这里也开,
+	// 才会把全局破甲文本注入该 Agent 的系统提示。对 worker/assistant/mainagent 有效
+	// (planner/goals 永不注入)。
+	Armor        bool   `json:"armor"`
+	LLMProfileID *int64 `json:"llm_profile_id"` // 绑定的 LLM 配置;null=跟随任务/全局
 	// P3 触发后处理策略(仅自定义 agent 有意义)。
 	TriggerRunMode     string `json:"trigger_run_mode"`
 	TriggerMergeMode   string `json:"trigger_merge_mode"`
@@ -659,4 +671,21 @@ func idStrings(in []int64) []string {
 		out = append(out, i64s(v))
 	}
 	return out
+}
+
+// reproStepCount 数一条漏洞的复现步骤数。
+//
+// 列表接口也带 reproduction（findingSelectCols 里就有），但前端列表不需要
+// 全文，只需要这个计数来显示「N 步」徽章。解析失败一律当 0。
+func reproStepCount(raw json.RawMessage) int {
+	if len(raw) == 0 || string(raw) == "null" {
+		return 0
+	}
+	var rep struct {
+		Steps []json.RawMessage `json:"steps"`
+	}
+	if err := json.Unmarshal(raw, &rep); err != nil {
+		return 0
+	}
+	return len(rep.Steps)
 }

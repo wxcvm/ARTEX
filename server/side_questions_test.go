@@ -154,7 +154,7 @@ func newSideHTTPFixture(t *testing.T) *sideHTTPFixture {
 	s.llmOn = true
 	s.llmDirect = bindSideProvider(p, cfg, 0, "fixture")
 	s.cfgMu.Unlock()
-	token, err := signJWT(s.jwtKey)
+	token, err := signJWT(s.jwtKey, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -415,7 +415,7 @@ func TestSideCheckpointPersistsBeforeAdmissionAndRestart(t *testing.T) {
 
 func TestSideRejectsDeletedOrChangedCachedProfile(t *testing.T) {
 	f := newSideHTTPFixture(t)
-	p := &db.LLMProfile{Name: "btw-cached-profile", Format: "openai", BaseURL: "http://fixture.invalid", APIKey: "test-only", Model: "fixture", Streaming: true}
+	p := &db.LLMProfile{Name: fmt.Sprintf("btw-cached-profile-%d", time.Now().UnixNano()), Format: "openai", BaseURL: "http://fixture.invalid", APIKey: "test-only", Model: "fixture", Streaming: true}
 	id, err := f.m.pg.SaveProfile(p)
 	if err != nil {
 		t.Fatal(err)

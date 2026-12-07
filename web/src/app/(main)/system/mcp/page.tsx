@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { toast } from "sonner";
-import { PlusIcon, RefreshCwIcon, ServerIcon, Trash2Icon } from "lucide-react";
+import { PlusIcon, RefreshCwIcon, ServerIcon, Trash2Icon, Globe2Icon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +20,7 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { api } from "@/lib/api";
+import { api, type McpPreset } from "@/lib/api";
 import type { MCPServer, MCPTool, Agent } from "@/lib/types";
 
 type Transport = "stdio" | "http" | "sse";
@@ -56,6 +56,26 @@ export default function MCPPage() {
   const [tools, setTools] = React.useState<MCPTool[]>([]);
   const [toolsLoading, setToolsLoading] = React.useState(false);
   const [refreshing, setRefreshing] = React.useState(false);
+  // 内置 MCP（fofa）能不能用：取决于包里有没有 Python。
+  // 缺了就提示一句，否则用户只会发现"卡片不见了"却不知道为什么。
+  const [builtinStatus, setBuiltinStatus] = React.useState<{
+    python_found: boolean;
+    python: string;
+    hasFofaRecord: boolean;
+  } | null>(null);
+
+  // 一次性检查内置依赖（不需要轮询，装不装 Python 不会变）
+  React.useEffect(() => {
+    Promise.all([api.mcpPresets(), api.mcpServers()])
+      .then(([p, list]) => {
+        setBuiltinStatus({
+          python_found: p.python_found,
+          python: p.python,
+          hasFofaRecord: (list ?? []).some((m) => m.name === "fofa"),
+        });
+      })
+      .catch(() => {});
+  }, []);
 
   const load = React.useCallback(() => {
     api.agents().then(setAgents).catch(() => {});
@@ -366,6 +386,16 @@ export default function MCPPage() {
         <p className="text-muted-foreground text-sm">外部 MCP 工具服务器 · 按 Agent 授权可见</p>
       </div>
 
+      {/* 内置 MCP 不可用时的说明。只在"该有却没有"时出现，
+          正常的机器上不会打扰。 */}
+      {builtinStatus && !builtinStatus.python_found && !builtinStatus.hasFofaRecord ? (
+        <div className="rounded-lg border border-dashed border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-600 dark:text-amber-400">
+          内置 MCP（fofa）未注册：未找到 Python 解释器。
+          Linux / macOS 请先安装 <code className="font-mono">python3</code> 再重启本程序；
+          Windows 包自带运行时，出现这条说明包不完整。
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <button
           type="button"
@@ -375,6 +405,7 @@ export default function MCPPage() {
           <PlusIcon className="size-6" />
           <span className="text-sm">添加 MCP</span>
         </button>
+
 
         {servers.map((s) => (
           <Card
@@ -477,6 +508,7 @@ export default function MCPPage() {
           )}
         </SheetContent>
       </Sheet>
+
     </div>
   );
 }

@@ -44,7 +44,7 @@ func trafficEvidenceServer(t *testing.T) (*Server, *db.RecordedFinding, func(str
 	// The archive test below replaces the cancelled service context. Wait for
 	// the side-question snapshot writer too before reusing this fixture.
 	<-s.side.done
-	token, err := signJWT(s.jwtKey)
+	token, err := signJWT(s.jwtKey, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,16 +123,18 @@ func TestFindingTrafficToolUpgradePreservesCustomization(t *testing.T) {
 			t.Fatalf("custom configuration overwritten: %+v", tool)
 		}
 	}
+	// reporter 已下线：改用实际存在且绑着证据工具的 exploit 来验证同一语义
+	// （一次性迁移补绑读者，但不能覆盖用户后来的解绑）。
 	reader, _ := pg.GetTool("get_finding_traffic")
-	if reader.Enabled || !contains(reader.Agents, "reporter") {
+	if reader.Enabled {
 		t.Fatal("reader should be bound without enabling it")
 	}
-	if err := pg.RemoveAgentFromTool("reporter", "get_finding_traffic"); err != nil {
+	if err := pg.RemoveAgentFromTool("exploit", "get_finding_traffic"); err != nil {
 		t.Fatal(err)
 	}
 	s.seedFindingTrafficTools()
 	reader, _ = pg.GetTool("get_finding_traffic")
-	if contains(reader.Agents, "reporter") {
+	if contains(reader.Agents, "exploit") {
 		t.Fatal("restart overwrote user's unbinding")
 	}
 	if got, _ := pg.CurrentPrompt(worker.ID); got != "USER CUSTOM PROMPT" {

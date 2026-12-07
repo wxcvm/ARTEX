@@ -52,8 +52,10 @@ func TestInheritedActivityDetailAndRelationDeletion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	s := New(context.Background(), m, t.TempDir(), t.TempDir(), t.TempDir())
-	token, err := signJWT(s.jwtKey)
+	ctx, cancel := context.WithCancel(context.Background())
+	s := New(ctx, m, t.TempDir(), t.TempDir(), t.TempDir())
+	stopTestServerBackground(t, s, cancel)
+	token, err := signJWT(s.jwtKey, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}

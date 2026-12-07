@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -51,15 +52,48 @@ type Asset struct {
 //
 // 刻意不复用默认 Transport：升级链路必须强制走 TLS 且校验证书，不能被别处
 // 设置的 InsecureSkipVerify 之类影响到。
+// ParseProxy 校验并解析代理地址。raw 为空表示直连，返回 (nil, nil)。
+//
+// 这个函数存在的意义：NewClient 之前用 url.Parse，失败时**静默忽略**（等于直连），
+// 用户填错代理只会看到更新超时，完全不知道是自己写错了。把校验前移到保存设置时，
+// 填写错误能当场报出来。
+func ParseProxy(raw string) (*url.URL, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return nil, fmt.Errorf("代理地址格式无效")
+	}
+	switch u.Scheme {
+	case "http", "https", "socks5", "socks5h":
+	default:
+		return nil, fmt.Errorf("代理协议须为 http、https、socks5 或 socks5h")
+	}
+	if u.Hostname() == "" || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+		return nil, fmt.Errorf("代理地址须包含主机，且不能包含路径、查询或片段")
+	}
+	if port := u.Port(); port != "" {
+		n, err := strconv.Atoi(port)
+		if err != nil || n < 1 || n > 65535 {
+			return nil, fmt.Errorf("代理端口须在 1-65535 之间")
+		}
+	} else if strings.HasSuffix(u.Host, ":") {
+		return nil, fmt.Errorf("代理端口不能为空")
+	}
+	return u, nil
+}
+
 func NewClient(proxy string) *http.Client {
 	tr := &http.Transport{
 		ForceAttemptHTTP2:   true,
 		TLSHandshakeTimeout: 15 * time.Second,
 	}
-	if p := strings.TrimSpace(proxy); p != "" {
-		if pu, err := url.Parse(p); err == nil {
-			tr.Proxy = http.ProxyURL(pu)
-		}
+	// 用 ParseProxy 而不是裸 url.Parse：解析失败时不静默忽略，
+	// 由调用方（保存设置处）给出明确错误。
+	if pu, err := ParseProxy(proxy); err == nil && pu != nil {
+		tr.Proxy = http.ProxyURL(pu)
 	}
 	return &http.Client{
 		Transport: tr,

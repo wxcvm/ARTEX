@@ -214,6 +214,12 @@ export function FindingsTable({
                     )}
                     <span className="truncate text-xs text-muted-foreground">{f.summary}</span>
                     <Badge variant="outline">流量证据 {f.traffic_count ?? 0} 条</Badge>
+                    {/* 有结构化复现时给个步数徽章，列表里一眼能分出可交付质量。 */}
+                    {(f.repro_step_count ?? 0) > 0 && (
+                      <Badge variant="secondary" className="text-[10px] font-normal">
+                        复现 {f.repro_step_count} 步
+                      </Badge>
+                    )}
                   </div>
                 </TableCell>
                 <TableCell>

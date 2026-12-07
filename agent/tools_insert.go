@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/honeydetect"
 	actool "github.com/Autumn-27/norma/tool"
 )
 
@@ -113,6 +114,9 @@ type assetInputItem struct {
 	Port  int    `json:"port"`
 	Proto string `json:"proto"`
 
+	// ---- service 可选:协议 banner / HTTP Server 头(批 6 L1 蜜罐静态签名识别用,不落库) ----
+	Banner string `json:"banner"`
+
 	// ---- endpoint ----
 	Method string           `json:"method"`
 	Params []map[string]any `json:"params"`
@@ -190,6 +194,8 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 					// service (other，非 HTTP)
 					"service_name": str("服务名称，如 ssh/mysql/redis（service 非 HTTP 时必填）"),
 					"port":         intp("端口号（service 非 HTTP 时必填）"),
+					// service 可选（HTTP/非 HTTP 均可）
+					"banner": str("服务 banner 或 HTTP Server 响应头原文（可选，如 \"SSH-2.0-OpenSSH_6.0p1 Debian-4+deb7u2\"；用于蜜罐静态签名识别，侦察时见到就带上）"),
 					// endpoint
 					"method": str("HTTP 方法：GET/POST/PUT/PATCH/DELETE 等（endpoint 必填）"),
 					"params": map[string]any{
@@ -308,6 +314,12 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 							IP:            svcIP,
 							TaskID:        taskID,
 						})
+						if err == nil {
+							// 批 6 L1:落库后跑蜜罐静态签名(title/banner;httpx 回写同路径)。
+							t.evaluateHoneypot(id, honeydetect.ServiceView{
+								Port: urlPort(item.URL), Banner: item.Banner, Title: item.PageTitle,
+							})
+						}
 					} else {
 						id, err = t.as.UpsertOtherService(db.UpsertOtherServiceReq{
 							Domain:      item.Domain,
@@ -317,6 +329,12 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 							Auth:        item.Auth,
 							TaskID:      taskID,
 						})
+						if err == nil {
+							// 批 6 L1:落库后跑蜜罐静态签名(port/banner)。
+							t.evaluateHoneypot(id, honeydetect.ServiceView{
+								Port: item.Port, Banner: item.Banner,
+							})
+						}
 					}
 
 				case "endpoint":
@@ -404,10 +422,23 @@ func (t *ToolSet) addCompanyScope() actool.CoreTool {
 			if strings.TrimSpace(a.Company) == "" {
 				return actool.Errorf("company 不能为空"), nil
 			}
-			companyID, _, err := t.cs.UpsertCompany(a.Company, a.Logo)
-			if err != nil {
-				return actool.Errorf("创建/获取公司失败: " + err.Error()), nil
+			// 只允许给【已存在】的公司加范围。
+			//
+			// company_scope 是全局表，不是 task 级 —— 一行 domain 规则会把
+			// 所有任务的该根域资产认领到这家公司，而且每次 recomputeAttribution
+			// 都会全库清空 company_id 再重算。让 agent 能 UpsertCompany（不存在
+			// 就建）等于让 planner 凭空造一家公司、把别人的资产拉进自己的分母，
+			// 多任务的归属还会互相覆盖。
+			//
+			// 要建新公司，请在「资产 → 企业」里人工建，建完 agent 才能往里加范围。
+			existing, _ := t.cs.GetCompanyByName(strings.TrimSpace(a.Company))
+			if existing == nil {
+				return actool.Errorf(fmt.Sprintf(
+					"公司「%s」不存在。add_company_scope 只能给已存在的公司追加范围；"+
+						"新公司请先在「资产 → 企业」里人工创建（company_scope 是全局表，"+
+						"会影响所有任务的资产归属）。", strings.TrimSpace(a.Company))), nil
 			}
+			companyID := existing.ID
 			lines := splitLines(a.Scope)
 			added, skipped, invalid, errMsgs := t.cs.AddScope(companyID, lines, a.Reason)
 			out := map[string]any{
@@ -464,16 +495,41 @@ func (t *ToolSet) addTaskScope() actool.CoreTool {
 				items = []scopeEntry{a.scopeEntry}
 			}
 			var added []map[string]any
+			var pending []map[string]any
 			errs := map[string]string{}
 			for i, e := range items {
-				ts, err := t.as.AddAgentScope(t.taskID, strings.TrimSpace(e.Kind), e.Value, a.Reason, "agent")
+				kind := strings.TrimSpace(e.Kind)
+				val := strings.TrimSpace(e.Value)
+
+				// 分流：归属于现有基线的（同根域子域、基线网段内的 IP）直接写；
+				// 跨域 / 跨网段 的扩展走人工审批。
+				//
+				// 为什么：agent 来源的 scope 行正是 autoScopeAllowed 认定的
+				// 「可信基线」。不分流的话，planner 一句 add_task_scope 就能
+				// 给自己发通行证，归属校验形同虚设（审计报告 P1#1）。
+				if t.as.ScopeBelongsToBase(t.taskID, kind, val) {
+					ts, err := t.as.AddAgentScope(t.taskID, kind, val, a.Reason, "agent")
+					if err != nil {
+						errs[strconv.Itoa(i)] = err.Error()
+						continue
+					}
+					added = append(added, map[string]any{"kind": ts.Kind, "domain": ts.Domain, "net": ts.Net, "value": ts.Value, "company_id": ts.CompanyID})
+					continue
+				}
+				created, err := t.as.UpsertPendingScope(t.taskID, kind, val)
 				if err != nil {
 					errs[strconv.Itoa(i)] = err.Error()
 					continue
 				}
-				added = append(added, map[string]any{"kind": ts.Kind, "domain": ts.Domain, "net": ts.Net, "value": ts.Value, "company_id": ts.CompanyID})
+				pending = append(pending, map[string]any{
+					"kind": kind, "value": val, "new": created,
+					"note": "不在现有范围内，已提交人工审批（任务详情 → 测试范围 → 待授权）。批准后才会生效。",
+				})
 			}
 			out := map[string]any{"added": added}
+			if len(pending) > 0 {
+				out["pending"] = pending
+			}
 			if len(errs) > 0 {
 				out["errors"] = errs
 			}
@@ -646,6 +702,8 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 		// list_findings 保留：报漏洞前先查本任务已确认漏洞，避免重复上报同一漏洞。
 		t.listFindings(),
 		t.addFinding(), t.recordFact(),
+		// confirm_fact：worker 用成熟工具复核了自己被降级的阴性结论后，升级为 confirmed。
+		t.confirmFact(),
 		// asset management (handlers guard nil store internally)。
 		// add_company_scope 不给 worker：定义企业资产范围属规划/主控/Auto 的职责，worker 只执行探索。
 		t.insertAssets(), t.listAssets(),
@@ -657,6 +715,10 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 		t.nodeDetail(),
 		// 以下工具仍【不给】worker，只留给 planner/main（读上下文、跨 work 复盘是规划职责，
 		// worker 只做单条意图的执行与写回）：list_facts / list_companies / list_worker_traces。
+		// 跨靶标知识库（agent/kbtools.go）：开局预查块已自动注入；这里供动手时深挖
+		// （kb_get 取全文会自动记一次复用），验证有效后 kb_add 回填。
+		t.kbSearch(), t.kbGet(), t.kbAdd(),
+		t.cveSearch(),
 	}
 }
 
@@ -668,6 +730,12 @@ func (t *ToolSet) MainAgentTools() []actool.CoreTool {
 		t.getWorkerOutput(), t.getWorkerTrace(), t.searchAllWorkerTraces(), t.addHint(), t.addIntent(),
 		// steer_work：人可对某条正在运行的意图(work)实时注入纠偏指令（不打断、不丢进展）。
 		t.steerWorkTool(),
+		// kill_work：人可立即终止某条正在运行的意图(work)。描述经 DecorateTool 改写,
+		// 明确与 steer_work(不打断)/cancel_intent(只作废 open) 的边界;handler 不变,
+		// engine 回调带 killed_by_mainagent 具名原因(server 接线)。
+		DecorateTool(t.killWorkTool(), "【立即终止】一条正在运行(running)的意图(work):worker 被立刻叫停,意图标记为 stopped、不再自动重领。用于人判断方向跑偏/已无继续价值时止损。与 steer_work 的区别:steer_work 不打断、只注入纠偏指令;与 cancel_intent 的区别:cancel_intent 只作废【未开始(open)】的意图,kill_work 终止【正在运行】的。先用 get_worker_output 看看它在干嘛再决定。", nil),
+		// cancel_intent：人可作废 frontier 里未开始(open)的积压意图(原因挂图留痕)。
+		t.cancelIntentTool(),
 		// set_goals：人可在运行时给本任务补一个新的最终目标（规划者据此重判是否达成）。
 		t.setGoals(),
 		// set_constraints：人可在运行时给本任务补/改操作约束（allow/deny），约束 planner/worker 的探索边界。
@@ -678,6 +746,9 @@ func (t *ToolSet) MainAgentTools() []actool.CoreTool {
 		t.addTaskScope(),
 		// list_untested_assets：按需查本任务范围内未测资产(类型+分页)，自行决定补测。
 		t.listUntestedAssets(),
+		// 跨靶标知识库（agent/kbtools.go）：人可检索/取全文（自动记复用），验证有效后回填。
+		t.kbSearch(), t.kbGet(), t.kbAdd(),
+		t.cveSearch(),
 	}
 }
 

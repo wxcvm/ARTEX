@@ -1,11 +1,14 @@
 package server
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Autumn-27/artex/goaltext"
 	"log"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -15,11 +18,14 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/agent"
+	"github.com/Autumn-27/artex/config"
 	pgdb "github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/enrich"
 	"github.com/Autumn-27/artex/guard"
+	"github.com/Autumn-27/artex/honeydetect"
 	"github.com/Autumn-27/artex/intercept"
 	"github.com/Autumn-27/artex/traffic"
+	"github.com/Autumn-27/artex/tunnel"
 	actool "github.com/Autumn-27/norma/tool"
 )
 
@@ -32,6 +38,8 @@ type Task struct {
 	Name         string `json:"name"` // 可选任务名称;空=未命名
 	CategoryID   *int64 `json:"category_id,omitempty"`
 	CategoryName string `json:"category_name,omitempty"`
+	Remark       string `json:"remark,omitempty"`       // 操作员备注
+	WorkerCount  int    `json:"worker_count,omitempty"` // 0=跟随全局
 	PinnedAt     int64  `json:"pinned_at,omitempty"`
 	Description  string `json:"description"`
 	Goal         string `json:"goal"`
@@ -92,6 +100,8 @@ type taskLifecycleState struct {
 	CompanyIDs    []int64
 	CategoryID    *int64
 	CategoryName  string
+	Remark        string
+	WorkerCount   int
 }
 
 func (t *Task) lifecycleSnapshot() taskLifecycleState {
@@ -119,6 +129,8 @@ func (t *Task) lifecycleSnapshotLocked() taskLifecycleState {
 		CompanyIDs:    append([]int64(nil), t.CompanyIDs...),
 		CategoryID:    cloneInt64Ptr(t.CategoryID),
 		CategoryName:  t.CategoryName,
+		Remark:        t.Remark,
+		WorkerCount:   t.WorkerCount,
 	}
 }
 
@@ -222,6 +234,14 @@ type Manager struct {
 	traffic     *traffic.Traffic       // process-wide recording proxy (may be nil)
 	enrich      *enrich.Engine         // engine-side asset auto-completion (DNS/HTTP)
 	interceptor *intercept.Interceptor // user-configured tool-call interception rules
+	// egress 是批 5 B2 出口审查的进程级敏感指纹集合(见 guard/egress.go):每任务
+	// 的 Guard 都引用这同一份(taskFromPG/agentGuard 装配),server 在启动与 LLM
+	// profile 变更时向它注册指纹,一次注册对全部任务生效。
+	egress *guard.EgressGuard
+	// banHandler 是 IP 代理池的封禁回调（见 guard/ban.go）。server 在代理池
+	// 启用时注入，nil 表示不检测。与 egress 一样是进程级共享：
+	// 每个 task 的 Guard 都引用这同一个回调，切一次节点对所有任务生效。
+	banHandler guard.BanHandler
 
 	companyMu sync.Mutex // serializes task/company-scope commits with live handle registration
 	// taskStateMu preserves commit order between PostgreSQL lifecycle writes and
@@ -245,6 +265,9 @@ type Manager struct {
 	// capture is on it becomes the MITM's upstream; when capture is off it is
 	// injected into agent bash env / WebFetch directly. See ProxyAddr.
 	globalProxy string
+	// taskProxy 期 3b 按任务 MITM 实例管理器(见 taskproxy.go);nil = 关闭
+	// (ARTEX_TASK_PROXY=off 或端口池非法)。worker 流量经任务实例 → 任务隧道。
+	taskProxy *taskProxyManager
 }
 
 // Settings keys the UI toggles at runtime.
@@ -259,9 +282,15 @@ const (
 	// settingGlobalProxy is the global egress proxy for all target traffic
 	// (http/https/socks5). Empty = direct. Distinct from web_search_proxy (which
 	// only routes the search backend) and the per-profile LLM proxy.
-	settingGlobalProxy = "global_proxy"
-	settingWorkers     = "workers"
-	settingLLMRecord   = "llm_record"
+	settingGlobalProxy  = "global_proxy"
+	settingShowEgressIP = "show_egress_ip" // 顶栏常驻出口 IP
+	settingWorkers      = "workers"
+	settingLLMRecord    = "llm_record"
+	// settingLLMRecordsRetentionDays 是 llm_records 的按天保留期:默认 30 天,
+	// 0 = 不清理。见 startLLMRecordsRetention 的每日清理。
+	settingLLMRecordsRetentionDays = "llm_records_retention_days"
+	// defaultLLMRecordsRetentionDays is the retention when the setting is unset.
+	defaultLLMRecordsRetentionDays = 30
 	// LLM 轮询(故障转移)。默认关闭——开启后走「全局激活配置」的 agent 在当前配置
 	// 不可用(余额不足/key 失效/限流/服务异常)时自动切到下一个配置。
 	// settingLLMPoolBindFallback 仅在轮询开启时有意义:默认关闭,即 agent/任务显式
@@ -271,10 +300,6 @@ const (
 	// 任务并发上限:开关 + 上限数。默认关闭;开启后默认上限 5(见 defaultConcurrencyLimit)。
 	settingConcurrencyOn    = "task_concurrency_enabled"
 	settingConcurrencyLimit = "task_concurrency_limit"
-	// 实验功能:noa 模型驱动上下文压缩(norma v0.4.0)。默认关闭——开启后平台接入的四类
-	// agent(planner/worker/主 agent/对话)由 noa 接管上下文压缩,取代内置 compaction。
-	// 每 run 读一次,切换只影响之后启动的 run。
-	settingNoaCompaction = "noa_compaction"
 	// defaultWebSearchBackend is used when web search is on but no backend was picked.
 	defaultWebSearchBackend = "ddgs"
 	// deepSeekWebSearchBackend borrows the active LLM profile instead of its own
@@ -285,6 +310,15 @@ const (
 	// defaultConcurrencyLimit is the simultaneous-running-task cap when the feature
 	// is enabled but no explicit limit was saved.
 	defaultConcurrencyLimit = 5
+	// settingTarpitFetchBudget 是批 5 B3 tarpit 熔断的每 host 抓取预算(默认 40,
+	// 见 guard.defaultTarpitFetchBudget);settingWebUAPool 是批 5 B4 的客户端 UA 池
+	// (JSON 字符串数组,空则用 agent.DefaultUAPool)。
+	settingTarpitFetchBudget = "tarpit_fetch_budget"
+	settingWebUAPool         = "web_ua_pool"
+	// settingNoaCompaction 是实验功能开关:开启后平台接入的四类 agent(规划者/执行者/
+	// 主 agent/对话)由 noa 接管上下文压缩,取代内置 compaction。每 run 读一次,切换只
+	// 影响之后启动的 run。
+	settingNoaCompaction = "noa_compaction"
 )
 
 // ConcurrencyLimit returns whether the simultaneous-running-task cap is enabled and
@@ -339,9 +373,51 @@ func (m *Manager) SetWorkers(n int) error {
 // Enrich returns the asset auto-completion engine (may be nil if init failed).
 func (m *Manager) Enrich() *enrich.Engine { return m.enrich }
 
+// llmRecordsRetentionDays reads settings.llm_records_retention_days (default 30,
+// 0 = keep forever). Unset/unparseable/negative → default.
+func (m *Manager) llmRecordsRetentionDays() int {
+	v, ok, err := m.pg.GetSetting(settingLLMRecordsRetentionDays)
+	if err != nil || !ok {
+		return defaultLLMRecordsRetentionDays
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || n < 0 {
+		return defaultLLMRecordsRetentionDays
+	}
+	return n
+}
+
+// startLLMRecordsRetention runs the llm_records retention cleanup once at startup
+// (idempotent — expired rows may predate the setting) and then every 24h, same
+// pattern as the other Manager-start background loops. Retention 0 disables it.
+func (m *Manager) startLLMRecordsRetention() {
+	clean := func() {
+		days := m.llmRecordsRetentionDays()
+		if days <= 0 {
+			return
+		}
+		n, err := m.pg.DeleteLLMRecordsBefore(time.Now().Add(-time.Duration(days) * 24 * time.Hour))
+		if err != nil {
+			log.Printf("[llmrec] retention cleanup: %v", err)
+		} else if n > 0 {
+			log.Printf("[llmrec] retention cleanup: deleted %d records older than %d days", n, days)
+		}
+	}
+	clean()
+	go func() {
+		t := time.NewTicker(24 * time.Hour)
+		defer t.Stop()
+		for range t.C {
+			clean()
+		}
+	}()
+}
+
 // NewManager connects to PostgreSQL and, if proxyAddr is non-empty, starts the
 // traffic-recording proxy. PostgreSQL is required (it is the single data source).
 func NewManager(dir, proxyAddr string) (*Manager, error) {
+	// 代理日志单独落盘，避免和主日志混在一起刷屏（见 trafficlog.go）。
+	initTrafficLog(dir)
 	// Resolve the data dir to an ABSOLUTE path up front. Every data path derives
 	// from it — notably the MITM CA cert, whose path is injected into worker shells
 	// (SSL_CERT_FILE/CURL_CA_BUNDLE) and read by WebFetch. A relative path (the
@@ -354,6 +430,9 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
+	// 批 6 L1 蜜罐静态签名库:装配 dataDir 下的签名文件绝对路径(存在则优先并按
+	// mtime 热更新,便于不落盘发版地运营签名库;缺失时引擎回落包内嵌签名库,不空载)。
+	honeydetect.SetSignaturesPath(filepath.Join(dir, "signatures", "honeypot.json"))
 	dsn, source, err := pgdb.DSN()
 	if err != nil {
 		return nil, err
@@ -367,13 +446,42 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 		pg.Close()
 		return nil, fmt.Errorf("recover finding retests: %w", err)
 	}
+	if err := pg.RecoverFindingChecks(); err != nil {
+		pg.Close()
+		return nil, fmt.Errorf("recover finding checks: %w", err)
+	}
 	if err := pg.EnsureLLMRecordsTable(); err != nil {
 		log.Printf("[llmrec] create table: %v", err)
 	}
 	if err := pg.EnsureLLMUsageTable(); err != nil {
 		log.Printf("[llmusage] create table: %v", err)
 	}
-	m := &Manager{dir: dir, pg: pg, assets: pg.Assets(), tasks: map[string]*Task{}, interceptor: intercept.New(pg)}
+	// 破甲第三层：拒答样本表 + 注入 sink。表建不出来只降级（样本不落库），
+	// 不影响破甲前两层工作。
+	if err := pg.EnsureRefusalSamplesTable(); err != nil {
+		log.Printf("[armor] create refusal_samples: %v", err)
+	} else {
+		agent.InstallRefusalSink(&pgRefusalSink{pg: pg})
+		log.Printf("[armor] 拒答样本落库已启用")
+	}
+	if err := pg.EnsureGoaltextRulesTable(); err != nil {
+		log.Printf("[armor] create goaltext_rules: %v", err)
+	} else if pairs, err := pg.EnabledGoaltextRules(); err != nil {
+		log.Printf("[armor] load goaltext_rules: %v", err)
+	} else {
+		rs := make([]goaltext.Rule, 0, len(pairs))
+		for _, p := range pairs {
+			rs = append(rs, goaltext.Rule{From: p[0], To: p[1]})
+		}
+		goaltext.SetExtraRules(rs)
+		log.Printf("[armor] 扩展规则已加载: %d 条（词表总计 %d）", len(rs), goaltext.BuiltinRuleCount()+len(rs))
+	}
+	m := &Manager{dir: dir, pg: pg, assets: pg.Assets(), tasks: map[string]*Task{}, interceptor: intercept.New(pg), egress: guard.NewEgressGuard()}
+	m.startLLMRecordsRetention()
+	// 任务流量保留期清理：默认关闭（0 天），部署者设了天数才会自动删
+	// 已结束任务的抓包索引。见 cleanup_retention.go 的安全边界。
+	m.startTrafficRetention()
+	m.startPortAudit() // F13 台账外监听端口审计(仅 Linux;只观测不处置)
 	if proxyAddr != "" {
 		tr, err := traffic.Open(filepath.Join(dir, "traffic"), proxyAddr)
 		if err != nil {
@@ -400,7 +508,7 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 		if tr != nil {
 			m.traffic = tr
 			go func() {
-				log.Printf("[traffic] recording proxy on %s (set HTTP_PROXY=%s + trust _ca CA)", proxyAddr, tr.ProxyAddr())
+				log.Printf("[traffic] recording proxy on %s (set HTTP_PROXY=%s + trust _ca CA; 口令见 data/traffic/_auth, 不打日志)", proxyAddr, tr.ProxyAddrRedacted())
 				if err := tr.Start(); err != nil {
 					log.Printf("[traffic] proxy stopped: %v", err)
 				}
@@ -431,15 +539,24 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	// Global egress proxy (default: direct). When capture is on, feed it to the
 	// MITM as its upstream so recorded traffic exits through it; when capture is
 	// off, ProxyAddr hands it to agents directly (bash env / WebFetch).
-	if v, ok, _ := pg.GetSetting(settingGlobalProxy); ok {
-		m.globalProxy = strings.TrimSpace(v)
-	}
+	// 红队 VPS：登记为 SOCKS5 的那台（勾了「出口优先」的优先）压过手填的 global_proxy
+	// —— 台账里能测出口 IP、能一键切换，比记一串 URL 强。
+	m.globalProxy = m.effectiveEgressProxy()
 	if m.traffic != nil {
 		if err := m.traffic.SetUpstreamProxy(m.globalProxy); err != nil {
 			log.Printf("[proxy] 全局代理 %q 无效，已忽略: %v", m.globalProxy, err)
 		}
 	}
 	m.enrich = enrich.New(m.assets, m.ProxyAddr, 4)
+	// 期 3b:按任务懒建 MITM(worker 流量 → 任务实例 → 任务隧道 socks → 内网,
+	// 留痕链不断)。ARTEX_TASK_PROXY=off 关闭;端口池 ARTEX_TASK_PROXY_PORT_RANGE。
+	if config.TaskProxyEnabled() {
+		if pmin, pmax, err := tunnel.ParsePortRange(config.TaskProxyPortRange()); err != nil {
+			log.Printf("[taskproxy] 端口池非法,按任务 MITM 关闭: %v", err)
+		} else {
+			m.taskProxy = newTaskProxyManager(dir, pgdb.NewTunnelStore(pg), m.GlobalProxy, pmin, pmax)
+		}
+	}
 	// Reconcile the seeded browser MCP with the persisted capture state, so a
 	// restart with capture already on keeps Playwright routed through the proxy.
 	m.syncBrowserMCPProxy()
@@ -492,19 +609,6 @@ func (m *Manager) SetLLMRecordEnabled(on bool) error {
 	return nil
 }
 
-// NoaCompactionEnabled reports whether the experimental noa context-compression
-// mechanism is on (默认关；settings.noa_compaction). Read per agent run via the
-// injected resolver, so a toggle takes effect on the next run without rebuild.
-func (m *Manager) NoaCompactionEnabled() bool {
-	return m.pg.GetBool(settingNoaCompaction, false)
-}
-
-// SetNoaCompaction persists the noa toggle. Effective on the next agent run —
-// the resolver reads it per run, so no rebuild is needed.
-func (m *Manager) SetNoaCompaction(on bool) error {
-	return m.pg.SetBool(settingNoaCompaction, on)
-}
-
 // LLMPoolEnabled reports whether LLM failover ("轮询") is on (默认关；
 // settings.llm_pool_enabled). Read when the provider chain is built (applyLLM),
 // so a change requires a rebuild — putSettings does that.
@@ -513,6 +617,22 @@ func (m *Manager) LLMPoolEnabled() bool {
 		return false
 	}
 	return m.pg.GetBool(settingLLMPoolOn, false)
+}
+
+// NoaCompactionEnabled reports whether the experimental noa context-compression
+// mechanism is on (默认关；settings.noa_compaction). Read per agent run via the
+// injected resolver, so a toggle takes effect on the next run without rebuild.
+func (m *Manager) NoaCompactionEnabled() bool {
+	if m.pg == nil {
+		return false
+	}
+	return m.pg.GetBool(settingNoaCompaction, false)
+}
+
+// SetNoaCompaction persists the noa toggle. Effective on the next agent run —
+// the resolver reads it per run, so no rebuild is needed.
+func (m *Manager) SetNoaCompaction(on bool) error {
+	return m.pg.SetBool(settingNoaCompaction, on)
 }
 
 // SetLLMPoolEnabled persists the failover toggle. Callers rebuild agents
@@ -634,9 +754,18 @@ const browserMCPName = "browser"
 
 // syncBrowserMCPProxy reconciles the seeded browser MCP's proxy args + CA env with
 // the current traffic-capture state: capture on → route Playwright through the
-// recording proxy (--proxy-server) and trust its MITM CA (NODE_EXTRA_CA_CERTS);
-// capture off → strip both. Idempotent, and a no-op if the user deleted/renamed the
-// MCP. Must be called WITHOUT m.mu held (ProxyAddr/ProxyCACert take the lock).
+// recording proxy and trust its MITM CA (NODE_EXTRA_CA_CERTS); capture off →
+// strip both. Idempotent, and a no-op if the user deleted/renamed the MCP.
+// Must be called WITHOUT m.mu held (ProxyAddr/ProxyCACert take the lock).
+//
+// When the proxy URL carries credentials (F2-1 proxy auth), they cannot go
+// through --proxy-server: playwright-mcp forwards that flag verbatim to
+// Chromium, which ignores userinfo in proxy URLs, and Playwright only answers
+// the 407 challenge from launchOptions.proxy.username/password. Those fields
+// exist only in the playwright-mcp JSON config file, so a managed config
+// (browserMCPProxyConfigPath, 0600 — it holds the password) is written and
+// attached via --config. CLI args keep precedence over the config file, so the
+// user's own flags (--headless etc.) still apply.
 func (m *Manager) syncBrowserMCPProxy() {
 	servers, err := m.pg.ListMCP()
 	if err != nil {
@@ -657,14 +786,41 @@ func (m *Manager) syncBrowserMCPProxy() {
 	proxy := m.ProxyAddr()  // "" when capture off
 	cert := m.ProxyCACert() // "" when capture off
 
-	args := stripProxyArgs(decodeStrSlice(srv.Args))
+	raw := decodeStrSlice(srv.Args)
+	args := stripProxyArgs(raw)
+	cfgPath := m.browserMCPProxyConfigPath()
+	args = stripManagedProxyConfig(args, cfgPath)
 	env := decodeStrMap(srv.Env)
 	delete(env, "NODE_EXTRA_CA_CERTS")
 	if proxy != "" {
-		args = append(args, "--proxy-server", proxy)
+		if u, perr := url.Parse(proxy); perr == nil && u.User != nil {
+			user := u.User.Username()
+			pass, _ := u.User.Password()
+			u.User = nil
+			switch {
+			case hasForeignProxyConfig(raw, cfgPath):
+				// A user-supplied --config would be fully overridden by ours
+				// (commander keeps the last occurrence). Rather than silently
+				// dropping their settings, leave the proxy unattached and warn.
+				log.Printf("[mcp] browser MCP 自带 --config，无法注入代理认证凭据；浏览器流量将不经过录制代理。请在其 config 的 browser.launchOptions.proxy 中配置 server=%s 及 username/password（口令见 data/traffic/_auth）", u.String())
+			default:
+				if err := writeBrowserMCPProxyConfig(cfgPath, u.String(), user, pass); err != nil {
+					log.Printf("[mcp] browser 代理同步: 写代理 config 失败: %v", err)
+				} else {
+					args = append(args, "--config", cfgPath)
+				}
+			}
+		} else {
+			args = append(args, "--proxy-server", proxy)
+		}
 		if cert != "" {
 			env["NODE_EXTRA_CA_CERTS"] = cert
 		}
+	}
+	// The managed config holds the proxy password; delete it once the args no
+	// longer reference it (capture off, or auth switched off).
+	if !referencesConfig(args, cfgPath) {
+		_ = os.Remove(cfgPath)
 	}
 	srv.Args = encodeJSON(args)
 	srv.Env = encodeJSON(env)
@@ -673,7 +829,7 @@ func (m *Manager) syncBrowserMCPProxy() {
 		return
 	}
 	if proxy != "" {
-		log.Printf("[mcp] browser MCP 已挂捕获代理 %s (CA %s)", proxy, cert)
+		log.Printf("[mcp] browser MCP 已挂捕获代理 %s (CA %s)", redactURL(proxy), cert)
 	} else {
 		log.Printf("[mcp] browser MCP 已移除捕获代理配置")
 	}
@@ -696,6 +852,96 @@ func stripProxyArgs(args []string) []string {
 		out = append(out, a)
 	}
 	return out
+}
+
+// browserMCPProxyConfigPath is the playwright-mcp JSON config ARTEX manages to
+// carry proxy credentials (F2-1). It lives next to the data store and is
+// written 0600 because it contains the proxy password.
+func (m *Manager) browserMCPProxyConfigPath() string {
+	return filepath.Join(m.dir, "browser-mcp-proxy.json")
+}
+
+// writeBrowserMCPProxyConfig persists the minimal playwright-mcp config that
+// routes the browser through a credentialed proxy. CLI args keep precedence
+// over a config file, so this only needs the proxy block.
+func writeBrowserMCPProxyConfig(path, server, username, password string) error {
+	cfg := map[string]any{
+		"browser": map[string]any{
+			"launchOptions": map[string]any{
+				"proxy": map[string]string{
+					"server":   server,
+					"username": username,
+					"password": password,
+				},
+			},
+		},
+	}
+	raw, err := json.Marshal(cfg)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		return err
+	}
+	_ = os.Chmod(path, 0o600) // umask backstop
+	return nil
+}
+
+// stripManagedProxyConfig removes a previously injected "--config <path>"
+// (both "--flag val" and "--flag=val" forms) so it can be re-added cleanly.
+// Only OUR path is stripped — a user-supplied --config is left untouched.
+func stripManagedProxyConfig(args []string, cfgPath string) []string {
+	out := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--config" && i+1 < len(args) && args[i+1] == cfgPath {
+			i++ // skip our value too
+			continue
+		}
+		if args[i] == "--config="+cfgPath {
+			continue
+		}
+		out = append(out, args[i])
+	}
+	return out
+}
+
+// hasForeignProxyConfig reports whether the args carry a --config that is not
+// the ARTEX-managed one.
+func hasForeignProxyConfig(args []string, cfgPath string) bool {
+	for i, a := range args {
+		if a == "--config" && i+1 < len(args) && args[i+1] != cfgPath {
+			return true
+		}
+		if strings.HasPrefix(a, "--config=") && a != "--config="+cfgPath {
+			return true
+		}
+	}
+	return false
+}
+
+// referencesConfig reports whether the args still attach the managed config.
+func referencesConfig(args []string, cfgPath string) bool {
+	for i, a := range args {
+		if a == "--config" && i+1 < len(args) && args[i+1] == cfgPath {
+			return true
+		}
+		if a == "--config="+cfgPath {
+			return true
+		}
+	}
+	return false
+}
+
+// redactURL masks the password in a proxy URL for logging.
+func redactURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.User == nil {
+		return raw
+	}
+	if _, ok := u.User.Password(); ok {
+		u.User = url.UserPassword(u.User.Username(), "****")
+	}
+	return u.String()
 }
 
 func decodeStrSlice(raw json.RawMessage) []string {
@@ -773,6 +1019,40 @@ func (m *Manager) GlobalProxy() string {
 	return m.globalProxy
 }
 
+// TaskProxyForTask is the worker's per-task proxy resolver (期 3b): when capture
+// is on and the task-proxy feature is enabled it lazily builds/returns the task's
+// own MITM instance (addr + CA); "" → the worker falls back to the global
+// SetProxy value. Runs on its own short-timeout context so a cancelled worker
+// run can't abort instance creation halfway.
+func (m *Manager) TaskProxyForTask(taskID int64) (addr, caCert string) {
+	if m.taskProxy == nil || !m.TrafficEnabled() {
+		return "", ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	return m.taskProxy.ForTask(ctx, taskID)
+}
+
+// RefreshTaskProxy re-resolves one task's MITM upstream after a tunnel state
+// change (tunnel.Manager.OnStateChange). No-op when the feature is off or the
+// task has no live instance (lazy-build semantics).
+func (m *Manager) RefreshTaskProxy(taskID int64) {
+	if m.taskProxy == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	m.taskProxy.Refresh(ctx, taskID)
+}
+
+// CloseTaskProxy destroys a task's MITM instance (task deleted/archived). The
+// recorded tree (incl. CA dir) stays on disk — evidence is not instance lifetime.
+func (m *Manager) CloseTaskProxy(taskID int64) {
+	if m.taskProxy != nil {
+		m.taskProxy.CloseTask(taskID)
+	}
+}
+
 // SetGlobalProxy validates, persists and applies the global egress proxy
 // (http/https/socks5, optional user:pass; empty = direct). It updates the MITM's
 // upstream immediately; callers must rebuild agents (applyLLM) afterwards so the
@@ -795,14 +1075,77 @@ func (m *Manager) SetGlobalProxy(raw string) error {
 			return err
 		}
 	}
+	// 无隧道任务的 MITM 实例以全局代理为回落上游——全局代理变了它们一起换。
+	if m.taskProxy != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		m.taskProxy.RefreshAll(ctx)
+		cancel()
+	}
 	// Keep the browser MCP's egress in sync with the new global proxy too.
 	m.syncBrowserMCPProxy()
 	return nil
 }
 
+// effectiveEgressProxy 算出当前该用的全局出口：登记的 SOCKS5（出口优先的那台，否则第一台
+// 启用的）优先；没有可用 SOCKS5 才回落到 settings.global_proxy。
+func (m *Manager) effectiveEgressProxy() string {
+	if m != nil && m.pg != nil {
+		if v, ok := m.pg.PreferredEgressVPS(); ok && v != nil {
+			if u := vpsEgressURL(v); u != "" {
+				return u
+			}
+		}
+	}
+	if m == nil || m.pg == nil {
+		return ""
+	}
+	v, _, _ := m.pg.GetSetting(settingGlobalProxy)
+	return strings.TrimSpace(v)
+}
+
+// ApplyEgressProxy 重算全局出口并即时下推（MITM 上游 / 任务 MITM 实例 / 浏览器 MCP 出口），
+// 走的是与 SetGlobalProxy 同一条路径；区别是【不写 settings】—— VPS 派生的出口不该被持久化
+// 成 global_proxy，否则以后取消登记会留下一个幽灵代理。
+func (m *Manager) ApplyEgressProxy() {
+	if m == nil {
+		return
+	}
+	eff := m.effectiveEgressProxy()
+	m.mu.Lock()
+	prev := m.globalProxy
+	m.globalProxy = eff
+	m.mu.Unlock()
+	if prev == eff {
+		return
+	}
+	if m.traffic != nil {
+		if err := m.traffic.SetUpstreamProxy(eff); err != nil {
+			log.Printf("[proxy] VPS 出口 %q 无效，已忽略: %v", eff, err)
+		}
+	}
+	if m.taskProxy != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		m.taskProxy.RefreshAll(ctx)
+		cancel()
+	}
+	m.syncBrowserMCPProxy()
+	log.Printf("[vps] 全局出口已切换为 %s", orDirect(eff))
+}
+
+// orDirect 打日志用：空串写成 <直连>。
+func orDirect(s string) string {
+	if strings.TrimSpace(s) == "" {
+		return "<直连>"
+	}
+	return s
+}
+
 func (m *Manager) Close() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.taskProxy != nil {
+		m.taskProxy.Close()
+	}
 	if m.traffic != nil {
 		m.traffic.Close()
 	}
@@ -828,11 +1171,45 @@ func unixNanoOrZero(t *time.Time) int64 {
 	return t.UnixNano()
 }
 
-func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Interceptor) *Task {
+// newTarpitConfig 装配批 5 B3 tarpit 熔断:预算读 settings 键 tarpit_fetch_budget
+// (每次调用现读,改设置即时生效;非法/<=0 由 guard 回落默认 40);熔断回调写一条
+// hint 节点进探索图——planner 每轮 graph overview 必读 hints(与停滞检测/P0 巡检
+// 的 hint 同一通道),提示停派该 host 方向。
+func newTarpitConfig(pg *pgdb.DB, store *pgdb.ExplorationStore) guard.TarpitConfig {
+	return guard.TarpitConfig{
+		Budget: func() int {
+			v, _, err := pg.GetSetting(settingTarpitFetchBudget)
+			if err != nil {
+				return 0 // 读取失败 → guard 回落默认预算
+			}
+			n, _ := strconv.Atoi(strings.TrimSpace(v))
+			return n
+		},
+		Hint: func(host string, count int) {
+			if store == nil {
+				return
+			}
+			if _, err := store.AddNode(pgdb.KindHint, map[string]any{
+				"text": fmt.Sprintf("【tarpit 熔断】host %s 的抓取调用已达 %d 次,超过预算,疑似 tarpit 迷宫(Nepenthes/AI Labyrinth 类反爬虫陷阱)。请停止向该 host 派发抓取/爬虫类意图,改走其他侦察面;平台侧已对该 host 转为 warn 放行计数。", host, count),
+				"kind": "tarpit", "host": host, "count": count,
+			}, 0, "active", "guard", nil); err != nil {
+				log.Printf("[guard][tarpit] 写 hint 失败: %v", err)
+			}
+		},
+	}
+}
+
+func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Interceptor, pg *pgdb.DB, eg *guard.EgressGuard, ban guard.BanHandler) *Task {
+	g := guard.NewWithInterceptor(ic)
+	g.SetRoE(newRoEConfig(pg))              // RoE 范围强制(F5):worker 的 Bash/HTTP 目标与 task_scope 比对
+	g.SetEgress(eg)                         // 批 5 B2 出口审查:进程级共享指纹集合
+	g.SetTarpit(newTarpitConfig(pg, store)) // 批 5 B3 tarpit 熔断(每任务计数,重启清零)
+	g.SetBanHandler(ban)                    // IP 代理池:目标按 IP 封了自动换节点
 	return &Task{
 		ID: strconv.FormatInt(pt.ID, 10), ExpID: pt.ExplorationID,
 		Name:       pt.Name,
 		CategoryID: cloneInt64Ptr(pt.CategoryID), CategoryName: pt.CategoryName,
+		Remark: pt.Remark, WorkerCount: pt.WorkerCount,
 		PinnedAt:    unixOrZero(pt.PinnedAt),
 		Description: pt.Description, Goal: pt.Goal, CreatedAt: pt.CreatedAt.Unix(), Paused: pt.Paused, Queued: pt.Queued,
 		QueuedAt: unixNanoOrZero(pt.QueuedAt), QueueMode: pt.QueueMode,
@@ -846,7 +1223,7 @@ func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Inter
 		TimeoutSeconds: pt.TimeoutSeconds, PlanHeartbeatSeconds: pt.PlanHeartbeatSeconds,
 		CoverageEnabled: pt.CoverageEnabled,
 		FirstRunAt:      unixOrZero(pt.FirstRunAt), DeadlineAt: unixOrZero(pt.DeadlineAt),
-		Store: store, Guard: guard.NewWithInterceptor(ic), notify: make(chan struct{}, 1),
+		Store: store, Guard: g, notify: make(chan struct{}, 1),
 	}
 }
 
@@ -897,7 +1274,7 @@ func (m *Manager) CreateTaskWithOptions(description, goal string, opts pgdb.Task
 	if err != nil {
 		return nil, err
 	}
-	t := taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor)
+	t := taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor, m.pg, m.egress, m.banHandler)
 	m.mu.Lock()
 	m.tasks[t.ID] = t
 	m.active = t.ID
@@ -1096,7 +1473,7 @@ func (m *Manager) LoadExisting() []*Task {
 		if _, ok := m.tasks[id]; ok {
 			continue
 		}
-		t := taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor)
+		t := taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor, m.pg, m.egress, m.banHandler)
 		m.tasks[id] = t
 		loaded = append(loaded, t)
 	}

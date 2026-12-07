@@ -174,7 +174,7 @@ func (s *taskArchiveFileStage) applyMoves() error {
 		if err := os.MkdirAll(filepath.Dir(destination), archiveDirMode); err != nil {
 			return err
 		}
-		if err := os.Rename(move.Source, destination); err != nil {
+		if err := movePath(move.Source, destination); err != nil {
 			return fmt.Errorf("stage task archive path %s: %w", move.Source, err)
 		}
 	}
@@ -206,7 +206,7 @@ func (s *taskArchiveFileStage) rollback() error {
 			errs = append(errs, err)
 			continue
 		}
-		if err := os.Rename(staged, move.Source); err != nil {
+		if err := movePath(staged, move.Source); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -267,7 +267,7 @@ func installTaskArchiveFiles(dataDir, extractedDir, taskID string, archiveID int
 			_ = stage.rollback()
 			return nil, err
 		}
-		if err := os.Rename(move.Source, move.Destination); err != nil {
+		if err := movePath(move.Source, move.Destination); err != nil {
 			_ = stage.rollback()
 			return nil, err
 		}
@@ -299,7 +299,7 @@ func (s *taskArchiveRestoreFiles) rollback() error {
 			errs = append(errs, err)
 			continue
 		}
-		if err := os.Rename(move.Destination, move.Source); err != nil {
+		if err := movePath(move.Destination, move.Source); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -492,7 +492,7 @@ func recoverTaskArchiveDeletePackages(dataDir string, pg *pgdb.DB) error {
 			errs = append(errs, err)
 			continue
 		}
-		if err := os.Rename(staged, original); err != nil {
+		if err := movePath(staged, original); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -511,7 +511,7 @@ func stageTaskArchivePackageDelete(archivePath string, archiveID int64) (string,
 	} else if !os.IsNotExist(err) {
 		return staged, false, err
 	}
-	if err := os.Rename(archivePath, staged); err == nil {
+	if err := movePath(archivePath, staged); err == nil {
 		return staged, true, nil
 	} else if !os.IsNotExist(err) {
 		return staged, false, err

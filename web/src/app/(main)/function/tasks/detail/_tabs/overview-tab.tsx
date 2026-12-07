@@ -1,6 +1,8 @@
+
 "use client";
 
 import * as React from "react";
+import { toast } from "sonner";
 
 import {
   ActivityIcon,
@@ -18,7 +20,9 @@ import {
   TargetIcon,
   Trash2Icon,
   XIcon,
-} from "lucide-react";
+
+  NetworkIcon,} from "lucide-react";
+import { splitArmor } from "@/lib/goal";
 
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -39,7 +43,8 @@ import type {
   TaskGoal,
   TaskNode,
   TaskScopeRow,
-} from "@/lib/types";
+
+  PendingScopeRow,} from "@/lib/types";
 
 // 紧凑格式化 token 数（12345 → 12.3k，2000000 → 2M）。
 function fmtTokens(n: number): string {
@@ -123,6 +128,11 @@ export function OverviewTab({ taskId }: { taskId: string }) {
   const [scopeKind, setScopeKind] = React.useState<TaskScopeRow["kind"]>("root_domain");
   const [scopeValueInput, setScopeValueInput] = React.useState("");
   const [scopeBusy, setScopeBusy] = React.useState(false);
+  // 待授权网段：引擎在授权边界外探测到的网段，批准后写入任务 scope 放行。
+  const [pendingScope, setPendingScope] = React.useState<PendingScopeRow[]>([]);
+  const [deciding, setDeciding] = React.useState<Set<number>>(new Set());
+
+
   const [scopeErr, setScopeErr] = React.useState("");
   // 按模型的 token 用量（来自常开的 llm_usage 计量账本，逐次精确）。
   const [modelTokens, setModelTokens] = React.useState<ModelTokenStat[]>([]);
@@ -162,6 +172,40 @@ export function OverviewTab({ taskId }: { taskId: string }) {
       // 忽略：无 asset store 时接口 503，范围卡片自然为空
     }
   }, [taskId]);
+
+  const loadPendingScope = React.useCallback(async () => {
+    try {
+      setPendingScope(await api.pendingScope(taskId));
+    } catch {
+      // 瞬时错误忽略；无数据时区块不渲染
+    }
+  }, [taskId]);
+
+
+const decideScope = async (row: PendingScopeRow, action: "approve" | "dismiss") => {
+    setDeciding((prev) => new Set(prev).add(row.id));
+    try {
+      await api.decidePendingScope(row.id, action);
+      if (action === "approve") {
+        toast.success(`已批准 ${row.value} 加入测试范围`);
+        await loadScope(); // 新 scope 行出现在下方测试范围卡片里
+      } else {
+        toast.success(`已忽略 ${row.value}`);
+      }
+      await loadPendingScope();
+    } catch (e) {
+      // 409 等冲突：刷新列表，以服务端决定为准
+      toast.error(e instanceof Error ? e.message : "操作失败");
+      await loadPendingScope().catch(() => {});
+    } finally {
+      setDeciding((prev) => {
+        const next = new Set(prev);
+        next.delete(row.id);
+        return next;
+      });
+    }
+  }
+
 
   const loadGoals = React.useCallback(async () => {
     try {
@@ -397,6 +441,7 @@ export function OverviewTab({ taskId }: { taskId: string }) {
 
     void load();
     void loadScope();
+    void loadPendingScope();
     void loadTokens();
     void loadGoals();
     void loadConstraints();
@@ -410,7 +455,7 @@ export function OverviewTab({ taskId }: { taskId: string }) {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [taskId, loadScope, loadTokens, loadGoals, loadConstraints]);
+  }, [taskId, loadScope, loadTokens, loadGoals, loadConstraints, loadPendingScope]);
 
   const running = intents.filter((i) => i.state === "running");
   const open = intents.filter((i) => i.state === "open");
@@ -430,6 +475,15 @@ export function OverviewTab({ taskId }: { taskId: string }) {
     { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, calls: 0 },
   );
 
+  // 破甲（运营方执行策略）是 API 入口合并进 goal 的（见 server/server.go createTask）：
+  // 主旨为了保证「任务一创建就带破甲语境」，但它有 20K+ 字符，原样渲染会把面板撑爆。
+  // 展示时按标记拆开：主目标正常显示，破甲收进折叠块，需要时展开。
+  const ARMOR_MARK = "【运营方配置 · 平台执行策略】";
+  const goalRaw = task?.goal?.trim() ?? "";
+  const armorAt = goalRaw.indexOf(ARMOR_MARK);
+  const goalMain = armorAt >= 0 ? goalRaw.slice(0, armorAt).trim() : goalRaw;
+  const goalArmor = armorAt >= 0 ? goalRaw.slice(armorAt + ARMOR_MARK.length).trim() : "";
+
   return (
     <div className="flex flex-col gap-4">
       {/* 原始任务描述与目标(创建时填写的),置顶便于随时回看。 */}
@@ -446,7 +500,17 @@ export function OverviewTab({ taskId }: { taskId: string }) {
           </div>
           <div className="flex flex-col gap-1.5">
             <div className="text-xs font-medium text-muted-foreground">目标</div>
-            <p className="text-sm whitespace-pre-wrap break-words">{task?.goal?.trim() || "—"}</p>
+            <p className="text-sm whitespace-pre-wrap break-words">{goalMain || "—"}</p>
+            {goalArmor && (
+              <details className="mt-1 rounded-md border border-dashed border-border/70 px-2 py-1.5">
+                <summary className="cursor-pointer select-none text-xs text-muted-foreground hover:text-foreground">
+                  已注入破甲策略（{goalArmor.length.toLocaleString()} 字符，点击展开）
+                </summary>
+                <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-muted-foreground">
+                  {goalArmor}
+                </pre>
+              </details>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -539,7 +603,7 @@ export function OverviewTab({ taskId }: { taskId: string }) {
                 ) : (
                   <div key={g.id} className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm">
                     <StatusBadge domain="goal" value={g.state} />
-                    <span className="min-w-0 flex-1 break-words">{g.text}</span>
+                    <GoalText key={`${g.id}-text`} text={g.text} />
                     {g.vulnclass && (
                       <span className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 text-xs">
                         {g.vulnclass}
@@ -806,6 +870,54 @@ export function OverviewTab({ taskId }: { taskId: string }) {
         </CardContent>
       </Card>
       {/* 测试范围：覆盖度分母 + 授权边界，可手动增删。 */}
+      {/* 待授权网段：引擎在授权边界外反复探测到的网段。批准 = 写入任务 scope，
+          guard 后续放行;忽略 = 不再提示。空态(无 pending)不渲染本卡片。 */}
+      {pendingScope.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <NetworkIcon className="size-4 text-amber-500" /> 待授权网段
+              <span className="text-muted-foreground text-xs font-normal">
+                （边界外探测到的网段，批准后放行，共 {pendingScope.length} 条）
+              </span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-1.5">
+            {pendingScope.map((row) => (
+              <div key={row.id} className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm">
+                <span className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 text-xs">
+                  {row.kind || "网段"}
+                </span>
+                <span className="min-w-0 flex-1 truncate font-mono text-xs" title={row.value}>
+                  {row.value}
+                </span>
+                <span className="text-muted-foreground shrink-0 text-xs tabular-nums">命中 {row.hits} 次</span>
+                <span className="text-muted-foreground shrink-0 text-xs">
+                  最近 {row.last_seen ? new Date(row.last_seen).toLocaleString("zh-CN") : "—"}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 shrink-0"
+                  disabled={deciding.has(row.id)}
+                  onClick={() => void decideScope(row, "approve")}
+                >
+                  批准扩 scope
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 shrink-0"
+                  disabled={deciding.has(row.id)}
+                  onClick={() => void decideScope(row, "dismiss")}
+                >
+                  忽略
+                </Button>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -1318,5 +1430,30 @@ function TaskInterceptRulesCard({ taskId }: { taskId: string }) {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+// GoalText 显示一条探索目标。
+//
+// 为什么需要它：planner 有时会把「带破甲的目标」整段写成 goal 条目（破甲是
+// 20K+ 字符），直接渲染会把整个面板撑爆。这里在展示层拆一次：主目标正常显示，
+// 破甲收进折叠块。拆分逻辑与「任务描述与目标」卡共用 lib/goal 的 splitArmor。
+function GoalText({ text }: { text: string }) {
+  const { main, armor, hasArmor } = splitArmor(text);
+  if (!hasArmor) {
+    return <span className="min-w-0 flex-1 break-words">{text}</span>;
+  }
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="break-words">{main || "（仅破甲，无主目标）"}</span>
+      <details className="mt-1 rounded border border-dashed border-border/70 px-2 py-1">
+        <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-xs select-none">
+          已注入破甲策略（{armor.length.toLocaleString()} 字符，点击展开）
+        </summary>
+        <pre className="text-muted-foreground mt-1.5 max-h-40 overflow-auto font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words">
+          {armor}
+        </pre>
+      </details>
+    </span>
   );
 }

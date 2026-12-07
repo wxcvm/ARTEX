@@ -342,6 +342,10 @@ func TestCompanyScopeAttribution(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpsertCompany: %v", err)
 	}
+	// 必须删掉本轮建的公司：它带着 198.51.100.0/24 与 scopetest<uniq>.com 的 scope，
+	// 留着就会在下一轮里先于新公司匹配到同一批资产（归属断言于是失败），
+	// 同时把测试库越堆越脏。company_scope 行随公司级联删除。
+	t.Cleanup(func() { _ = cs.DeleteCompany(cid) })
 
 	// a pre-existing asset (inserted BEFORE any scope) — must be back-filled.
 	preID, err := as.UpsertSubdomain(UpsertSubdomainReq{Domain: sub})

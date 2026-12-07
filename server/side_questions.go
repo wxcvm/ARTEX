@@ -114,7 +114,8 @@ func (s *Server) flushSideSnapshots() {
 		}
 		s.side.mu.Unlock()
 		if err != nil && !errors.Is(err, db.ErrSideParentGone) {
-			log.Printf("[btw] checkpoint persistence: %v", err)
+			// 带上 session key：定位是哪个父（会话/任务/意图）的检查点存不下。
+			log.Printf("[btw] checkpoint persistence %s: %v", key, err)
 		}
 	}
 }

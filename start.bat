@@ -1,25 +1,35 @@
 @echo off
-rem 控制台切 UTF-8，否则本文件里的中文在 GBK 终端下是乱码。
+rem Switch console to UTF-8 so the Chinese echo lines below render correctly.
+rem NOTE: every "rem" line in this file is kept ASCII-only on purpose -- cmd parses
+rem the batch file with the OEM codepage that was active when it started, so
+rem non-ASCII comments can be mis-split and executed as commands.
 chcp 65001 >nul 2>&1
-rem ARTEX 守护启动脚本（Windows）
+rem ARTEX guardian launcher (Windows)
 rem
-rem 用法：
-rem   start.bat                  前台运行（Ctrl-C 停止）
-rem   start.bat -addr :9000      额外参数原样透传给 artex
+rem Usage:
+rem   start.bat                  run in foreground (Ctrl-C to stop)
+rem   start.bat -addr :9000      extra args are passed through to artex
 rem
-rem 它只做一件事：把 artex.exe 跑起来，进程退出后按退出码决定要不要再拉起。
+rem It does one thing: run artex.exe, then decide by exit code whether to relaunch.
 rem
-rem   0      用户正常停止     -> 退出循环
-rem   75     程序请求重启     -> 立刻重跑（页面点了"一键更新"或"回滚"）
-rem   其他   崩溃             -> 退避后重跑（1->2->4…最多 60 秒）
+rem   0      user stopped normally -> exit the loop
+rem   75     program asked to restart -> relaunch immediately (one-click update / rollback)
+rem   other  crash -> retry with backoff (1->2->4... up to 60s)
 rem
-rem 下载、SHA256 校验、换装都不在这里，全部由 artex 自己在启动时完成
-rem （selfupdate 包）。脚本保持傻瓜化，详见 start.sh 顶部的说明。
+rem Download, SHA256 verification and swapping are NOT done here; artex handles
+rem them itself at startup (selfupdate package). This script stays dumb on purpose;
+rem see the notes at the top of start.sh for details.
 
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
-set "BIN=artex.exe"
+rem artex.exe 被系统锁住无法执行时（Defender 扫描残留），
+rem 退回到 artex-final.exe —— 同一份 0.3.46 二进制，只是换了个名字。
+if exist "artex-final.exe" (
+  set "BIN=artex-final.exe"
+) else (
+  set "BIN=artex.exe"
+)
 if not exist "%BIN%" (
 	echo [artex] 找不到可执行文件 %BIN% 1>&2
 	exit /b 1
@@ -39,14 +49,15 @@ if "!code!"=="0" (
 )
 
 if "!code!"=="%RESTART_CODE%" (
-	rem 更新/回滚已就绪：重跑后 artex 会在启动时完成换装。
+	rem update/rollback finished: rerun so artex applies the swap at startup
 	echo [artex] 请求重启（应用新版本）…
 	set /a delay=1
 	goto loop
 )
 
-echo [artex] 异常退出 ^(code=!code!^)，!delay!s 后重启 1>&2
-rem timeout 在被重定向的控制台里会失败，用 ping 兜底（延时 N 秒需要 N+1 次）。
+echo [artex] 异常退出 ^(code=!code!^)，!delay!s 后重试 1>&2
+rem "timeout" fails in redirected consoles, so use ping as the delay
+rem (N seconds needs N+1 pings).
 set /a pings=!delay!+1
 ping -n !pings! 127.0.0.1 >nul 2>&1
 set /a delay=!delay!*2

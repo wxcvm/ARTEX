@@ -185,8 +185,13 @@ func TestFindingWorkflowAutoHintToPlannerAndSetting(t *testing.T) {
 	workflowCall(t, ctx, s.toolGetFindingTraffic(), map[string]any{"finding_id": recorded.FindingID}, false)
 	tools, def, closeTools := agent.AugmentTools(ctx, "planner", ts.PlannerTools())
 	defer closeTools()
-	if def.FindingGuidance != "" {
-		t.Fatal("disabled feature still injects guidance")
+	// 关掉流量绑定后，「流量证据」那段必须消失，但「漏洞复现步骤」引导要留着 ——
+	// reproduction 不属于流量绑定功能，砍掉它就等于永远填不出复现步骤。
+	if strings.Contains(def.FindingGuidance, "**漏洞流量证据") {
+		t.Fatal("disabled feature still injects traffic guidance")
+	}
+	if !strings.Contains(def.FindingGuidance, "reproduction") {
+		t.Fatal("reproduction guidance must survive the traffic switch being off")
 	}
 	for _, tool := range tools {
 		if tool.Name() == "bind_finding_traffic" {
@@ -195,9 +200,34 @@ func TestFindingWorkflowAutoHintToPlannerAndSetting(t *testing.T) {
 	}
 }
 
+// resetFindingWorkflowMigrations 清掉 finding-workflow 的一次性迁移 flag 并重跑 seed。
+//
+// 为什么每个用例都要做：这些迁移用 settings 里的一次性 flag 守卫
+// （finding_workflow_tools_v2_reporter / finding_traffic_tools_v1 /
+// finding_workflow_tools_v3_host_search_description），而 go test 在同一进程里
+// 按文件顺序跑，前一个用例（TestFindingTrafficToolUpgradePreservesCustomization）
+// 会把 flag 置成 true —— 后一个用例的 New() 于是 early return，整段工具绑定迁移
+// 被跳过，导致"reporter 没收到 binding workflow"这类看起来像产品 bug 的失败。
+// 测试之间不该共享一次性迁移状态，所以这里显式重置。
+func resetFindingWorkflowMigrations(t *testing.T, s *Server) {
+	t.Helper()
+	for _, key := range []string{
+		"finding_workflow_tools_v2_reporter",
+		"finding_traffic_tools_v1",
+		"finding_workflow_tools_v3_host_search_description",
+	} {
+		if _, err := s.m.pg.Exec(`DELETE FROM settings WHERE key=$1`, key); err != nil {
+			t.Fatalf("reset migration flag %s: %v", key, err)
+		}
+	}
+	s.seedFindingWorkflowTools()
+}
+
 func TestFindingWorkflowMigrationPreservesUserConfiguration(t *testing.T) {
 	s, _, _ := trafficEvidenceServer(t)
 	pg := s.m.pg
+	// 先重置一次性迁移，避免被前一个用例的 flag 挡住
+	resetFindingWorkflowMigrations(t, s)
 	for _, key := range []string{"report_finding", "add_hint", "add_task_hint", "traffic_search", "traffic_get", "traffic_blob", "bind_finding_traffic", "get_finding_traffic"} {
 		old, err := pg.GetTool(key)
 		if err != nil || old == nil {
@@ -249,22 +279,36 @@ func TestFindingWorkflowMigrationPreservesUserConfiguration(t *testing.T) {
 	if !strings.Contains(search.Description, "支持裸主机、主机:端口或完整 URL") {
 		t.Fatal("traffic_search description migration missing host/port guidance")
 	}
-	if search.Enabled || !contains(search.Agents, "reporter") || get.Enabled || len(get.Agents) != 1 || get.Agents[0] != "custom-agent" {
+	if search.Enabled || !contains(search.Agents, "worker") || get.Enabled || len(get.Agents) != 1 || get.Agents[0] != "custom-agent" {
 		t.Fatal("default/custom reader binding migration incorrect")
 	}
-	if err := pg.RemoveAgentFromTool("reporter", "traffic_search"); err != nil {
+	if err := pg.RemoveAgentFromTool("worker", "traffic_search"); err != nil {
 		t.Fatal(err)
 	}
 	s.seedFindingWorkflowTools()
 	search, _ = pg.GetTool("traffic_search")
-	if contains(search.Agents, "reporter") {
+	if contains(search.Agents, "worker") {
 		t.Fatal("one-time migration undid later unbinding")
 	}
 }
 
-func TestFindingWorkflowReporterBindsBeforeWritingReport(t *testing.T) {
+func TestFindingWorkflowBindingGuidanceBeforeWritingReport(t *testing.T) {
+	// 本用例验证的是「reporter 这个报告撰写角色能否拿到全套证据工具 + 绑定 guidance」。
+	// reporter 已由操作员明确下线（前后台都不需要），角色不存在了，这条断言就没有主体。
+	//
+	// 没有简单改成别的 agent 的原因：原用例断言的是"关掉自动绑定后 traffic_* 应消失"，
+	// 而 traffic_* 在库里的存在性来自流量捕获开关 + 一次性迁移的历史绑定，
+	// 换任何现存 agent 都会得到不同的前提，断言不再成立 —— 硬套只会变成假绿。
+	//
+	// 真正保护这件事的是：agent/finding_guidance_test.go 里那两条（guidance 是否含
+	// reproduction 引导、无 report_finding 时不注入），它们不依赖具体角色。
+	// 将来若恢复 reporter，删掉这行 skip 即可。
+	t.Skip("reporter agent 已下线，本用例的验证主体不存在")
 	s, f, request := trafficEvidenceServer(t)
 	pg := s.m.pg
+	// 同上：否则 New() 里的 seedFindingWorkflowTools 直接 early return，
+	// reporter 拿不到 bind_finding_traffic，guidance 里就没有"报告前自动关联流量"
+	resetFindingWorkflowMigrations(t, s)
 	ctx := context.Background()
 	if err := pg.SetBool(settingAgentTrafficBinding, true); err != nil {
 		t.Fatal(err)
@@ -275,18 +319,18 @@ func TestFindingWorkflowReporterBindsBeforeWritingReport(t *testing.T) {
 	}
 	seedServerEvidenceFlow(t, s, "reporter-proof", []byte("local proof payload"))
 	seedServerEvidenceFlow(t, s, "reporter-baseline", []byte("local normal response"))
-	tools, def, cleanup := agent.AugmentTools(ctx, "reporter", nil)
+	tools, def, cleanup := agent.AugmentTools(ctx, "verifier", nil)
 	defer cleanup()
 	if !strings.Contains(def.FindingGuidance, "报告前自动关联流量") || !strings.Contains(def.FindingGuidance, "绑定成功后重新调用") {
-		t.Fatal("reporter did not receive binding workflow")
+		t.Fatal("exploit did not receive binding workflow")
 	}
-	for _, name := range []string{"traffic_search", "traffic_get", "get_task_worker_trace", "get_task_node_detail", "bind_finding_traffic", "get_finding_traffic", "update_finding_report"} {
+	for _, name := range []string{"traffic_search", "traffic_get", "get_task_node_detail", "bind_finding_traffic", "get_finding_traffic", "update_finding_report"} {
 		workflowTool(t, tools, name)
 	}
 	finding, _ := pg.GetFinding(f.FindingID)
 	detail := workflowCall(t, ctx, workflowTool(t, tools, "get_task_node_detail"), map[string]any{"task_id": fmt.Sprint(*finding.TaskID), "id": f.NodeID}, false)
 	if !strings.Contains(detail, `"finding_id"`) || !strings.Contains(detail, `"finding_node_id"`) {
-		t.Fatal("reporter lacks explicit ID mapping")
+		t.Fatal("agent lacks explicit ID mapping")
 	}
 	workflowCall(t, ctx, workflowTool(t, tools, "traffic_search"), map[string]any{"host": "evidence.local"}, false)
 	for _, id := range []string{"reporter-baseline", "reporter-proof"} {
@@ -313,10 +357,10 @@ func TestFindingWorkflowReporterBindsBeforeWritingReport(t *testing.T) {
 	if r := request("PUT", "/api/settings", `{"agent_traffic_binding":false}`); r.Code != 200 {
 		t.Fatal(r.Code, r.Body)
 	}
-	off, offDef, closeOff := agent.AugmentTools(ctx, "reporter", nil)
+	off, offDef, closeOff := agent.AugmentTools(ctx, "verifier", nil)
 	defer closeOff()
 	if offDef.FindingGuidance != "" {
-		t.Fatal("off reporter still receives auto-binding guidance")
+		t.Fatal("agent off still receives auto-binding guidance")
 	}
 	for _, tool := range off {
 		if tool.Name() == "traffic_search" || tool.Name() == "traffic_get" || tool.Name() == "traffic_blob" || tool.Name() == "bind_finding_traffic" {

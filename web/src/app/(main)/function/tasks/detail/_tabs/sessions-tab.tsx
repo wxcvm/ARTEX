@@ -2,29 +2,8 @@
 
 import * as React from "react";
 
-import {
-  ArrowUpIcon,
-  BrainIcon,
-  ChevronDownIcon,
-  CircleCheckIcon,
-  CircleSlashIcon,
-  CircleXIcon,
-  ClockIcon,
-  HistoryIcon,
-  Loader2Icon,
-  PaperclipIcon,
-  PauseIcon,
-  PlusIcon,
-  RadioIcon,
-  RotateCwIcon,
-  ShieldAlertIcon,
-  SquareIcon,
-  Trash2Icon,
-  UserIcon,
-  WifiOffIcon,
-  XIcon,
-  ZapOffIcon,
-} from "lucide-react";
+import { ArrowUpIcon, BrainIcon, ChevronDownIcon, CircleCheckIcon, CircleSlashIcon, CircleXIcon, ClockIcon, HistoryIcon, Loader2Icon, PaperclipIcon, PauseIcon, PlusIcon, RadioIcon, RotateCwIcon, ShieldAlertIcon, SparklesIcon, SquareIcon, Trash2Icon, UserIcon, WifiOffIcon, XIcon, ZapOffIcon, CornerUpLeftIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { ApprovalExecutionFocus, useApprovalFocus, useApprovalHistory } from "@/components/approval-execution-focus";
@@ -63,6 +42,7 @@ import type {
   Session,
   SessionStatus,
   SessionTokenUsage,
+  TaskExpertRun,
   TaskLLMResolution,
   TaskLLMResolutions,
   TaskNode,
@@ -237,8 +217,23 @@ const roleMeta = {
   mainagent: { label: "主 Agent", icon: UserIcon },
   planner: { label: "规划 Planner", icon: BrainIcon },
   worker: { label: "Workers", icon: RadioIcon },
+  expert: { label: "专家", icon: SparklesIcon },
   system: { label: "系统审计", icon: HistoryIcon },
 } as const;
+
+// 触发式专家的一次运行 → 会话行。专家由 finding/工具/目标/超时/任务创建触发唤醒，
+// 跑在会话链路（/chat）上而不是 worker 池里；这里的行是只读投影：点它跳到对应的
+// 对话看完整记录，标题 = 「专家名 · 触发说明」。不做 unread/取消——那是会话页的事。
+function expertToSession(r: TaskExpertRun): Session {
+  return {
+    id: `expert:${r.id}`,
+    role: "expert",
+    title: `${r.agent_name} · ${r.title}`,
+    status: r.status,
+    live: r.status === "running",
+    last_activity: r.last_at ?? r.created_at,
+  };
+}
 
 // The main-agent session is the interactive entry point of this tab and has no
 // dedicated backend "sessions" endpoint — it is a fixed UI affordance whose
@@ -293,6 +288,7 @@ function keyForSession(s: Session): string {
   if (s.role === "mainagent") return `main:${s.seg ?? 0}`;
   if (s.role === "planner") return "plan";
   if (s.role === "system") return "system";
+  if (s.role === "expert") return s.id; // "expert:<convId>"，会话活动不进任务 SSE，只用于稳定 key
   return `intent:${s.intent_id}`;
 }
 
@@ -359,7 +355,7 @@ function SessionItem({
 }) {
   const icon = deleted ? (
     <Trash2Icon className="size-3.5 text-destructive" />
-  ) : s.role === "worker" ? (
+  ) : s.role === "worker" || s.role === "expert" ? (
     statusIcon(s.status)
   ) : s.live ? (
     <Loader2Icon className="size-3.5 animate-spin text-blue-500" />
@@ -478,7 +474,24 @@ function WorkerAssetBadge({ assets }: { assets: IntentAsset[] }) {
   );
 }
 
+// screenshotFiles extracts images pasted from the clipboard (Ctrl+V) and gives
+// them collision-free names; the task uploader writes by name, so two pasted
+// screenshots both called "image.png" would otherwise overwrite each other.
+function screenshotFiles(e: React.ClipboardEvent<HTMLElement>): File[] {
+  const items = Array.from(e.clipboardData?.items ?? []);
+  const files = items
+    .filter((it) => it.kind === "file" && it.type.startsWith("image/"))
+    .map((it) => it.getAsFile())
+    .filter((f): f is File => !!f);
+  if (files.length === 0) return [];
+  const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+  return files.map(
+    (f, i) => new File([f], `screenshot-${stamp}${files.length > 1 ? `-${i + 1}` : ""}.png`, { type: f.type || "image/png" }),
+  );
+}
+
 export function SessionsTab({ taskId }: { taskId: string }) {
+  const router = useRouter();
   const approvalFocus = useApprovalFocus({ taskId });
   const [selectedSessionId, setActiveId] = React.useState(MAIN_ID);
   const focusSession = React.useMemo<Session | undefined>(() => {
@@ -546,11 +559,12 @@ export function SessionsTab({ taskId }: { taskId: string }) {
   const [uploading, setUploading] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-  async function pickFiles(files: FileList | null) {
-    if (!files || files.length === 0) return;
+  async function pickFiles(files: FileList | File[] | null) {
+    const list = files ? Array.from(files) : [];
+    if (list.length === 0) return;
     setUploading(true);
     try {
-      const r = await api.chatUpload("task", taskId, Array.from(files));
+      const r = await api.chatUpload("task", taskId, list);
       setAttachments((prev) => [...prev, ...r.attachments]);
     } catch (e) {
       toast.error(`上传失败：${(e as Error).message}`);
@@ -668,6 +682,10 @@ export function SessionsTab({ taskId }: { taskId: string }) {
   const loadSession = React.useCallback(
     (key: string) => {
       if (MOCK) return; // MOCK preloads everything up front
+      // 专家会话不属于任务活动流（它的记录在 conversation_activities，走会话消息接口，
+      // 见 activeExpertID 那段）。拿 "expert:N" 去请求任务活动历史只会换来 400
+      // "bad session"，还会把这个错误顶到右窗上盖住转录——所以这里直接不碰 SSE store。
+      if (key.startsWith("expert:")) return;
       if (loadingKeysRef.current.has(key)) return; // already in flight (e.g. main on mount)
       loadingKeysRef.current.add(key);
       const token = (reqTokenRef.current[key] ?? 0) + 1;
@@ -936,6 +954,11 @@ export function SessionsTab({ taskId }: { taskId: string }) {
     const token = (reqTokenRef.current.mainboot ?? 0) + 1;
     reqTokenRef.current.mainboot = token;
     let bootKey = mainSessionKey(0);
+    // F6: SSE 凭据是 60s 一次性 ticket(见 api.ts sseUrl),EventSource 自带的
+    // 自动重连第二次握手必然 401——连接彻底关闭后重新换票重连;snapshot 游标
+    // 回放 + mergeBySeq 按 seq 去重补偿空窗,等价于原来的 Last-Event-ID 续传。
+    let sseRetry: ReturnType<typeof setTimeout> | undefined;
+    const openStreamRef = { current: null as null | (() => void) };
     // Resolve the main-agent segments first, then load the CURRENT segment's history and
     // open the SSE from its snapshot cursor. The SSE tails all segments and routes each
     // frame by session_key (main:<seg>), so switching segments needs no new stream.
@@ -969,69 +992,86 @@ export function SessionsTab({ taskId }: { taskId: string }) {
           };
         });
         // Open the single task SSE from the snapshot cursor.
-        const es = new EventSource(
-          sseUrl(`/api/exploration/activity/stream?task=${encodeURIComponent(taskId)}&since=${snapshotRef.current}`),
-        );
-        esRef.current = es;
-        es.onopen = () => setSseLive(true);
-        es.onerror = () => setSseLive(false); // EventSource auto-reconnects; DB compensates the gap
-        es.onmessage = (e) => {
-          let a: Activity;
-          try {
-            a = JSON.parse(e.data) as Activity;
-          } catch {
-            return; // ignore malformed frame
-          }
-          if ((a.kind === "llm_switch" || a.kind === "llm_failover") && !llmToastSeqRef.current.has(a.seq)) {
-            llmToastSeqRef.current.add(a.seq);
-            const transition = a.metadata?.llm_transition;
-            if (transition?.mode === "exhausted" || a.is_error) {
-              toast.error(a.summary, { id: `task-${taskId}-llm-${a.seq}` });
-            } else if (transition?.mode === "automatic") {
-              toast.success(a.summary, { id: `task-${taskId}-llm-${a.seq}` });
-            } else {
-              toast.info(a.summary, { id: `task-${taskId}-llm-${a.seq}` });
-            }
-            void api
-              .taskLLMResolution(taskId)
-              .then((value) => {
-                if (alive) setLLMResolutions(value);
-              })
-              .catch(() => {
-                // The periodic resolver poll will retry if this event-triggered refresh fails.
-              });
-          }
-          const k = sessionKeyOf(a);
-          setStore((prev) => {
-            const cur = prev[k] ?? emptyState();
-            const activeK = activeKeyRef.current;
-            // Merge into sessions that are loaded, actively loading, or the current
-            // view (so returning is instant + a frame that lands mid-load isn't lost).
-            // A cold, inactive session also keeps a tiny accounting tail so the
-            // sidebar can add the latest unfinished usage without loading history.
-            if (!cur.loaded && !cur.loading && k !== activeK) {
-              const accountingItems =
-                a.kind === "usage" || a.kind === "result" ? mergeBySeq(cur.items, [a]).slice(-4) : cur.items;
-              return {
-                ...prev,
-                [k]: { ...cur, items: accountingItems, lastTs: a.ts, unread: cur.unread + 1 },
+        openStreamRef.current = () => {
+          void sseUrl(
+            `/api/exploration/activity/stream?task=${encodeURIComponent(taskId)}&since=${snapshotRef.current}`,
+          )
+            .then((url) => {
+              if (!alive) return;
+              const es = new EventSource(url);
+              esRef.current = es;
+              es.onopen = () => setSseLive(true);
+              es.onerror = () => {
+                setSseLive(false);
+                // 一次性 ticket 不支持浏览器自动重连(重试即 401);彻底关闭后换票重连。
+                if (es.readyState === EventSource.CLOSED && alive && esRef.current === es) {
+                  esRef.current = null;
+                  sseRetry = setTimeout(() => openStreamRef.current?.(), 3000);
+                }
               };
-            }
-            let items = mergeBySeq(cur.items, [a]);
-            // Memory bound: trim oldest when over cap (older re-fetched on scroll-up),
-            // but never while the user is reading this session's history (scrolled up).
-            let hasMore = cur.hasMore;
-            let earliestSeq = cur.earliestSeq;
-            const trimmable = k !== activeK || atBottomRef.current;
-            if (trimmable && items.length > MAX_KEEP) {
-              items = items.slice(items.length - MAX_KEEP);
-              hasMore = true;
-              earliestSeq = items[0].seq;
-            }
-            const unread = k === activeK ? 0 : cur.unread + 1;
-            return { ...prev, [k]: { ...cur, items, lastTs: a.ts, unread, hasMore, earliestSeq } };
-          });
+              es.onmessage = (e) => {
+                let a: Activity;
+                try {
+                  a = JSON.parse(e.data) as Activity;
+                } catch {
+                  return; // ignore malformed frame
+                }
+                if ((a.kind === "llm_switch" || a.kind === "llm_failover") && !llmToastSeqRef.current.has(a.seq)) {
+                  llmToastSeqRef.current.add(a.seq);
+                  const transition = a.metadata?.llm_transition;
+                  if (transition?.mode === "exhausted" || a.is_error) {
+                    toast.error(a.summary, { id: `task-${taskId}-llm-${a.seq}` });
+                  } else if (transition?.mode === "automatic") {
+                    toast.success(a.summary, { id: `task-${taskId}-llm-${a.seq}` });
+                  } else {
+                    toast.info(a.summary, { id: `task-${taskId}-llm-${a.seq}` });
+                  }
+                  void api
+                    .taskLLMResolution(taskId)
+                    .then((value) => {
+                      if (alive) setLLMResolutions(value);
+                    })
+                    .catch(() => {
+                      // The periodic resolver poll will retry if this event-triggered refresh fails.
+                    });
+                }
+                const k = sessionKeyOf(a);
+                setStore((prev) => {
+                  const cur = prev[k] ?? emptyState();
+                  const activeK = activeKeyRef.current;
+                  // Merge into sessions that are loaded, actively loading, or the current
+                  // view (so returning is instant + a frame that lands mid-load isn't lost).
+                  // A cold, inactive session also keeps a tiny accounting tail so the
+                  // sidebar can add the latest unfinished usage without loading history.
+                  if (!cur.loaded && !cur.loading && k !== activeK) {
+                    const accountingItems =
+                      a.kind === "usage" || a.kind === "result" ? mergeBySeq(cur.items, [a]).slice(-4) : cur.items;
+                    return {
+                      ...prev,
+                      [k]: { ...cur, items: accountingItems, lastTs: a.ts, unread: cur.unread + 1 },
+                    };
+                  }
+                  let items = mergeBySeq(cur.items, [a]);
+                  // Memory bound: trim oldest when over cap (older re-fetched on scroll-up),
+                  // but never while the user is reading this session's history (scrolled up).
+                  let hasMore = cur.hasMore;
+                  let earliestSeq = cur.earliestSeq;
+                  const trimmable = k !== activeK || atBottomRef.current;
+                  if (trimmable && items.length > MAX_KEEP) {
+                    items = items.slice(items.length - MAX_KEEP);
+                    hasMore = true;
+                    earliestSeq = items[0].seq;
+                  }
+                  const unread = k === activeK ? 0 : cur.unread + 1;
+                  return { ...prev, [k]: { ...cur, items, lastTs: a.ts, unread, hasMore, earliestSeq } };
+                });
+              };
+            })
+            .catch(() => {
+              if (alive) sseRetry = setTimeout(() => openStreamRef.current?.(), 3000);
+            });
         };
+        openStreamRef.current();
       })
       .catch((err) => {
         if (!alive || reqTokenRef.current.mainboot !== token) return;
@@ -1042,6 +1082,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
 
     return () => {
       alive = false;
+      if (sseRetry) clearTimeout(sseRetry);
       esRef.current?.close();
       esRef.current = null;
     };
@@ -1135,6 +1176,111 @@ export function SessionsTab({ taskId }: { taskId: string }) {
     for (const n of intents) byId.set(n.id, n); // fresh poll wins over older snapshot
     return [...byId.values()].sort((a, b) => Number(b.id) - Number(a.id));
   }, [intents, olderIntents]);
+
+  // 触发式专家的运行列表（「专家」分组）：专家由 finding/工具/目标/超时/任务创建触发
+  // 唤醒，跑在会话链路上，后端按 conversations.task_id 反查本任务下的运行。它们的活动
+  // 不进任务 SSE（那是 conversation_activities），所以这里用一个 5 秒轮询拿状态——
+  // 数量很小（一个任务几条），比给会话再开一路 SSE 划算。
+  const [expertRuns, setExpertRuns] = React.useState<TaskExpertRun[]>([]);
+  React.useEffect(() => {
+    let alive = true;
+    const load = () => {
+      api
+        .taskExperts(taskId)
+        .then((rows) => {
+          if (alive) setExpertRuns(rows);
+        })
+        .catch(() => {
+          // 网络抖动/后端未就绪：保留上一次结果，下一轮再试
+        });
+    };
+    load();
+    const timer = window.setInterval(load, 5000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [taskId]);
+  const expertSessions = React.useMemo(() => expertRuns.map(expertToSession), [expertRuns]);
+
+  // 专家按 agent 分类（一位专家一组），组内按运行时间新→旧。组头显示条数与"有几条在
+  // 跑"，点组头折叠/展开——一个任务跑久了专家能有几十条，平铺根本没法看。
+  // 默认展开状态：该组有正在跑的运行就展开（在跑的要看得见），否则折叠；用户点过就以
+  // 用户的为准。
+  const expertGroups = React.useMemo(() => {
+    const byAgent = new Map<string, TaskExpertRun[]>();
+    for (const r of expertRuns) {
+      const list = byAgent.get(r.agent_key);
+      if (list) list.push(r);
+      else byAgent.set(r.agent_key, [r]);
+    }
+    return [...byAgent.entries()]
+      .map(([key, runs]) => ({
+        key,
+        name: runs[0]?.agent_name || key,
+        runs, // 接口已按 id 新→旧返回，push 顺序即组内顺序
+        running: runs.filter((r) => r.status === "running").length,
+        latest: runs[0]?.id ?? 0,
+      }))
+      .sort((p, q) => q.latest - p.latest); // 最近有动静的专家排前面
+  }, [expertRuns]);
+  const [expertFolded, setExpertFolded] = React.useState(false); // 整组「专家」折叠
+  const [expertGroupOpen, setExpertGroupOpen] = React.useState<Record<string, boolean>>({});
+  const expertRunning = React.useMemo(() => expertRuns.filter((r) => r.status === "running").length, [expertRuns]);
+
+  // 专家转录：会话活动在 conversation_activities，不进任务 SSE，所以这里按需拉。
+  // 选中某位专家时先取最近一页历史（500 条足够一次触发运行的规模），运行中再每 2 秒
+  // 增量拉尾巴（接口同时返回 running，跑完就停）。切换专家时整体重置。
+  const activeExpertID = React.useMemo(
+    () => (activeId.startsWith("expert:") ? Number(activeId.slice("expert:".length)) : 0),
+    [activeId],
+  );
+  const [expertItems, setExpertItems] = React.useState<Activity[]>([]);
+  const [expertLoading, setExpertLoading] = React.useState(false);
+  const [expertError, setExpertError] = React.useState("");
+  const [expertReload, setExpertReload] = React.useState(0);
+  React.useEffect(() => {
+    setExpertItems([]);
+    setExpertError("");
+    if (!activeExpertID) return;
+    let alive = true;
+    let timer: number | undefined;
+    let cursor = 0;
+    setExpertLoading(true);
+    // 增量尾巴：只在会话仍在跑（或刚拉完历史仍在跑）时续期，跑完自然停。
+    const loadTail = () => {
+      api
+        .conversationMessages(activeExpertID, cursor)
+        .then((r) => {
+          if (!alive) return;
+          cursor = r.cursor || cursor;
+          if (r.items.length) setExpertItems((prev) => mergeBySeq(prev, r.items));
+          if (r.running) timer = window.setTimeout(loadTail, 2000);
+        })
+        .catch(() => {
+          if (alive) timer = window.setTimeout(loadTail, 4000); // 网络抖动：退一步再试
+        });
+    };
+    api
+      .conversationHistory(activeExpertID, 0, 500)
+      .then((r) => {
+        if (!alive) return;
+        cursor = r.cursor || 0;
+        setExpertItems(r.items);
+        if (r.running) timer = window.setTimeout(loadTail, 2000);
+      })
+      .catch((e: unknown) => {
+        if (alive) setExpertError(e instanceof Error ? e.message : "加载会话失败");
+      })
+      .finally(() => {
+        if (alive) setExpertLoading(false);
+      });
+    return () => {
+      alive = false;
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [activeExpertID, expertReload]);
+
   const intentAssetsByID = React.useMemo(() => {
     const grouped = new Map<string, IntentAsset[]>();
     for (const asset of intentAssets) {
@@ -1245,16 +1391,23 @@ export function SessionsTab({ taskId }: { taskId: string }) {
   );
 
   const sessions = React.useMemo(() => {
-    const items = [...mainSessions, { ...PLANNER_SESSION, live: plannerLive }, ...workerSessions, SYSTEM_SESSION];
+    const items = [
+      ...mainSessions,
+      { ...PLANNER_SESSION, live: plannerLive },
+      ...workerSessions,
+      ...expertSessions,
+      SYSTEM_SESSION,
+    ];
     const located = focusSession ?? retainedSession;
     if (located && !items.some((s) => s.id === located.id)) items.push(located);
     return items;
-  }, [mainSessions, workerSessions, plannerLive, focusSession, retainedSession]);
+  }, [mainSessions, workerSessions, expertSessions, plannerLive, focusSession, retainedSession]);
 
   const grouped = {
     mainagent: sessions.filter((s) => s.role === "mainagent"),
     planner: sessions.filter((s) => s.role === "planner"),
     worker: sessions.filter((s) => s.role === "worker"),
+    expert: sessions.filter((s) => s.role === "expert"),
     system: sessions.filter((s) => s.role === "system"),
   };
 
@@ -1269,6 +1422,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
   const isMain = active.role === "mainagent";
   const isPlanner = active.role === "planner";
   const isSystem = active.role === "system";
+  const isExpert = active.role === "expert";
   const activeKey = keyForSession(active);
   const activeState = store[activeKey];
   // A main turn is serialized per task (chat lock), so "busy" is task-wide: while any
@@ -1338,6 +1492,9 @@ export function SessionsTab({ taskId }: { taskId: string }) {
     // optimistic echo, hence no fabricated seq that could collide with real DB ids.
     if (isMain) return items;
     if (isPlanner || isSystem) return items;
+    // 专家会话：转录来自会话消息接口（见上面的 expertItems），首条就是触发时投给
+    // 该专家的消息（kind='user'），照原样渲染即可——不再合成"意图"气泡。
+    if (isExpert) return expertItems;
     // Worker session: the intent leads the transcript as a right-aligned "user"-style
     // message (the task handed to this worker), followed by its execution steps.
     const intentTitle = sessionMeta.get(active.id)?.title ?? active.title;
@@ -1355,6 +1512,8 @@ export function SessionsTab({ taskId }: { taskId: string }) {
     isMain,
     isPlanner,
     isSystem,
+    isExpert,
+    expertItems,
     activeState,
     active.id,
     active.title,
@@ -1432,16 +1591,35 @@ export function SessionsTab({ taskId }: { taskId: string }) {
 
   // ---- transcript auto-scroll (open → bottom; stick to bottom unless scrolled up) ----
   const contentRef = React.useRef<HTMLDivElement | null>(null);
+  // 程序化贴底本身也会触发 scroll 事件。内容还在布局/懒加载撑高时，滚动监听若把这
+  // 次事件当成“用户往上滚”，就会把 atBottomRef 翻成 false，后面的 ResizeObserver
+  // 便不再补滚——表现就是“有时候点进去停在中间”。用计数记录正在进行的贴底次数，
+  // 期间忽略 scroll 事件（重叠的多次贴底不会提前清零）。
+  const pinningRef = React.useRef(0);
   const viewport = React.useCallback(
     () => (contentRef.current?.closest('[data-slot="scroll-area-viewport"]') as HTMLElement | null) ?? null,
     [],
   );
+  const pinToBottom = React.useCallback(() => {
+    const vp = viewport();
+    if (!vp) return;
+    pinningRef.current += 1;
+    vp.scrollTop = vp.scrollHeight;
+    // 两帧：scroll 事件在本次任务内派发；懒加载的 Markdown/图片可能到下一帧
+    // 布局后才真正撑高，等它稳定再允许用户滚动改写 pinned 状态。
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        pinningRef.current = Math.max(0, pinningRef.current - 1);
+      });
+    });
+  }, [viewport]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: activeId intentionally rebinds the scroll listener.
   React.useEffect(() => {
     const vp = viewport();
     if (!vp) return;
     const onScroll = () => {
       if (approvalFocus.state && !focusHistory.ready) return;
+      if (pinningRef.current > 0) return; // 自己发起的贴底，不是用户上滚
       atBottomRef.current = vp.scrollTop + vp.clientHeight >= vp.scrollHeight - 60;
       if (vp.scrollTop <= 80) loadEarlier(activeKeyRef.current, viewport); // near top → older page
     };
@@ -1451,19 +1629,20 @@ export function SessionsTab({ taskId }: { taskId: string }) {
   // open/switch a session → jump to the latest (bottom)
   // biome-ignore lint/correctness/useExhaustiveDependencies: activeId intentionally scrolls a newly selected session.
   React.useLayoutEffect(() => {
-    const vp = viewport();
-    if (vp && !approvalFocus.state) {
-      vp.scrollTop = vp.scrollHeight;
-      atBottomRef.current = true;
-    }
-  }, [activeId, viewport, approvalFocus.state]);
+    if (approvalFocus.state) return;
+    atBottomRef.current = true;
+    pinToBottom();
+    // 首帧贴底可能发生在会话内容还没挂载/还没完成布局的时候（当前帧可能仍是
+    // loading 分支），下一帧再补一次；之后由 ResizeObserver 接管后续撑高。
+    const raf = requestAnimationFrame(pinToBottom);
+    return () => cancelAnimationFrame(raf);
+  }, [activeId, viewport, approvalFocus.state, pinToBottom]);
   // new activity → stick to bottom only if the user is already pinned there
   // biome-ignore lint/correctness/useExhaustiveDependencies: activity growth intentionally drives live-edge scrolling.
   React.useLayoutEffect(() => {
     if (approvalFocus.state || !atBottomRef.current) return;
-    const vp = viewport();
-    if (vp) vp.scrollTop = vp.scrollHeight;
-  }, [activity, viewport, approvalFocus.state]);
+    pinToBottom();
+  }, [activity, viewport, approvalFocus.state, pinToBottom]);
   // Lazy detail loads (AnswerBlock / ToolBlock / Markdown) grow the content AFTER the
   // activity array settles, WITHOUT changing its reference — so the layout effects
   // above never re-fire and a freshly opened session would leave its last message
@@ -1478,12 +1657,11 @@ export function SessionsTab({ taskId }: { taskId: string }) {
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => {
       if (approvalFocus.state || !atBottomRef.current) return;
-      const vp = viewport();
-      if (vp) vp.scrollTop = vp.scrollHeight;
+      pinToBottom();
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [activeId, viewport, approvalFocus.state]);
+  }, [activeId, viewport, approvalFocus.state, pinToBottom]);
 
   function stop() {
     if (stopping) return;
@@ -1516,6 +1694,41 @@ export function SessionsTab({ taskId }: { taskId: string }) {
         toast.error(`发送失败：${(e as Error).message || "请稍后重试"}`);
       })
       .finally(() => setSending(false));
+  }
+
+  // 撤回主 Agent 会话的最后一条消息：后端删掉它和其后的回答/工具步骤并截断
+  // transcript，这里把正文填回输入框、把会话标记为不忙。
+  const [taskRewinding, setTaskRewinding] = React.useState(false);
+  function handleTaskRewind() {
+    if (mainBusy || taskRewinding) return;
+    setTaskRewinding(true);
+    api
+      .taskChatRewind(taskId, active.seg ?? 0)
+      .then((r) => {
+        setInput(r.message ?? "");
+        setAttachments((r.attachments as ChatAttachment[] | undefined) ?? []);
+        chatStatusRequestRef.current++;
+        setMainChatRunning(false);
+        // 立刻把这一段的已加载消息截断到 seq_from 之前。不这么做的话气泡还挂着，
+        // 要刷新页面重新拉一次才消失 —— 后端已经删了，界面却是旧的。
+        // earliestSeq 同步收敛，否则"向上加载更早"会以已被删掉的位置为锚点。
+        const key = mainSessionKey(r.seg);
+        patchStore(key, (st2) => {
+          const kept = st2.items.filter((m) => m.seq < r.seq_from);
+          return {
+            ...st2,
+            items: kept,
+            earliestSeq: kept.length > 0 ? kept[0].seq : 0,
+            hasMore: kept.length > 0 ? st2.hasMore : false,
+            unread: 0,
+          };
+        });
+        toast.success(`已撤回 1 轮（清掉 ${r.deleted} 条执行记录）`);
+      })
+      .catch((e) => {
+        toast.error(`撤回失败：${(e as Error).message || "请稍后重试"}`);
+      })
+      .finally(() => setTaskRewinding(false));
   }
 
   function sendWorkerChat() {
@@ -1553,6 +1766,8 @@ export function SessionsTab({ taskId }: { taskId: string }) {
   const showLoader = !activeState || (activeState.loading && !activeState.loaded);
   const resolutionForSession = (session: Session): TaskLLMResolution | undefined => {
     if (!llmResolutions || session.inherited || session.role === "system") return undefined;
+    // 专家的模型解析归会话自己（对话页用它自己的 profile），这里不拿 worker 的顶替。
+    if (session.role === "expert") return undefined;
     if (session.role === "mainagent") return llmResolutions.mainagent;
     if (session.role === "planner") return llmResolutions.planner;
     return llmResolutions.worker;
@@ -1653,58 +1868,121 @@ export function SessionsTab({ taskId }: { taskId: string }) {
             )}
           >
             <div className="flex w-full flex-col gap-3 p-2">
-              {(["mainagent", "planner", "system", "worker"] as const).map((role) => {
+              {(["mainagent", "planner", "system", "worker", "expert"] as const).map((role) => {
                 const items = grouped[role];
                 if (!items.length) return null;
                 const Meta = roleMeta[role];
                 return (
                   <div key={role} className="flex flex-col gap-0.5">
-                    <div className="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-muted-foreground">
-                      <Meta.icon className="size-3.5" />
-                      {Meta.label}
-                      {role === "mainagent" && (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmNewMain(true)}
-                          disabled={creatingMain}
-                          title="新建主 Agent 会话（清空上下文，任务状态保留）"
-                          aria-label="新建主 Agent 会话"
-                          className="ml-auto flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent/60 hover:text-foreground disabled:opacity-50"
-                        >
-                          {creatingMain ? (
-                            <Loader2Icon className="size-3.5 animate-spin" />
-                          ) : (
-                            <PlusIcon className="size-3.5" />
-                          )}
-                          新建
-                        </button>
-                      )}
-                    </div>
-                    {items.map((s) => {
-                      const meta = s.role === "worker" ? sessionMeta.get(s.id) : undefined;
-                      return (
-                        <SessionItem
-                          key={s.id}
-                          s={s}
-                          active={s.id === activeId}
-                          displayTitle={meta?.title ?? s.title}
-                          hasPending={hasPendingForSession(s)}
-                          unread={store[keyForSession(s)]?.unread}
-                          onClick={() => {
-                            approvalFocus.close();
-                            setActiveId(s.id);
-                            setListOpen(false); // 手机端选完即收起，把高度还给会话记录
-                            setWorkerMessage("");
-                            setWorkerMessageRequestId("");
-                          }}
-                          controlling={controllingIntent === s.intent_id}
-                          deleted={meta?.deleted}
-                          onCancel={() => {
-                            setCancelIntent(s);
-                          }}
+                    {role === "expert" ? (
+                      <button
+                        type="button"
+                        onClick={() => setExpertFolded((v) => !v)}
+                        title={expertFolded ? "展开专家" : "折叠专家"}
+                        className="flex items-center gap-1.5 rounded px-2 py-1 text-left text-xs font-medium text-muted-foreground hover:bg-accent/50"
+                      >
+                        <ChevronDownIcon
+                          className={cn("size-3.5 shrink-0 transition-transform", expertFolded && "-rotate-90")}
                         />
-                      );
-                    })}
+                        <Meta.icon className="size-3.5 shrink-0" />
+                        {Meta.label}
+                        <span className="ml-auto shrink-0 tabular-nums">
+                          {expertRuns.length} 条
+                          {expertRunning > 0 && <span className="ml-1 text-blue-500">{expertRunning} 运行中</span>}
+                        </span>
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-muted-foreground">
+                        <Meta.icon className="size-3.5" />
+                        {Meta.label}
+                        {role === "mainagent" && (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmNewMain(true)}
+                            disabled={creatingMain}
+                            title="新建主 Agent 会话（清空上下文，任务状态保留）"
+                            aria-label="新建主 Agent 会话"
+                            className="ml-auto flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent/60 hover:text-foreground disabled:opacity-50"
+                          >
+                            {creatingMain ? (
+                              <Loader2Icon className="size-3.5 animate-spin" />
+                            ) : (
+                              <PlusIcon className="size-3.5" />
+                            )}
+                            新建
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {role === "expert"
+                      ? !expertFolded &&
+                        expertGroups.map((g) => {
+                          // 默认：有在跑的就展开（在跑的必须看得见），否则折叠；点过以用户为准。
+                          const open = expertGroupOpen[g.key] ?? g.running > 0;
+                          return (
+                            <div key={g.key} className="flex flex-col gap-0.5">
+                              <button
+                                type="button"
+                                onClick={() => setExpertGroupOpen((prev) => ({ ...prev, [g.key]: !open }))}
+                                title={`${g.name}：${g.runs.length} 次运行${open ? "（点击折叠）" : "（点击展开）"}`}
+                                className="flex items-center gap-1.5 rounded px-2 py-1 pl-5 text-left text-xs text-muted-foreground hover:bg-accent/50"
+                              >
+                                <ChevronDownIcon
+                                  className={cn("size-3 shrink-0 transition-transform", !open && "-rotate-90")}
+                                />
+                                <span className="min-w-0 truncate">{g.name}</span>
+                                {g.running > 0 && (
+                                  <Loader2Icon className="size-3 shrink-0 animate-spin text-blue-500" />
+                                )}
+                                <span className="ml-auto shrink-0 tabular-nums">{g.runs.length}</span>
+                              </button>
+                              {open &&
+                                g.runs.map((r) => (
+                                  <SessionItem
+                                    key={`expert:${r.id}`}
+                                    s={expertToSession(r)}
+                                    active={`expert:${r.id}` === activeId}
+                                    // 组头已经写着哪位专家，行上只留触发说明（悬停看全称）。
+                                    displayTitle={r.title}
+                                    hasPending={false}
+                                    unread={undefined}
+                                    onClick={() => {
+                                      approvalFocus.close();
+                                      setActiveId(`expert:${r.id}`);
+                                      setListOpen(false); // 手机端选完即收起，把高度还给会话记录
+                                      setWorkerMessage("");
+                                      setWorkerMessageRequestId("");
+                                    }}
+                                  />
+                                ))}
+                            </div>
+                          );
+                        })
+                      : items.map((s) => {
+                          const meta = s.role === "worker" ? sessionMeta.get(s.id) : undefined;
+                          return (
+                            <SessionItem
+                              key={s.id}
+                              s={s}
+                              active={s.id === activeId}
+                              displayTitle={meta?.title ?? s.title}
+                              hasPending={hasPendingForSession(s)}
+                              unread={store[keyForSession(s)]?.unread}
+                              onClick={() => {
+                                approvalFocus.close();
+                                setActiveId(s.id);
+                                setListOpen(false); // 手机端选完即收起，把高度还给会话记录
+                                setWorkerMessage("");
+                                setWorkerMessageRequestId("");
+                              }}
+                              controlling={controllingIntent === s.intent_id}
+                              deleted={meta?.deleted}
+                              onCancel={() => {
+                                setCancelIntent(s);
+                              }}
+                            />
+                          );
+                        })}
                     {role === "worker" && intentsHasMore && (
                       <button
                         type="button"
@@ -1787,6 +2065,22 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                   <span className="size-1 animate-pulse rounded-full bg-blue-500" />
                   实时
                 </span>
+              )}
+              {isExpert && (
+                <>
+                  <Badge variant="outline" className="shrink-0 font-normal">
+                    触发式专家 · 只读
+                  </Badge>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 shrink-0 px-2 text-xs"
+                    title="在对话页打开这条会话，可以继续追问"
+                    onClick={() => router.push(`/chat?c=${activeExpertID}`)}
+                  >
+                    去对话页
+                  </Button>
+                </>
               )}
               {activeState?.hasMore && (
                 <span className="text-[10px] text-muted-foreground" title="向上滚动加载更早历史">
@@ -1875,7 +2169,40 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                     加载更早历史…
                   </div>
                 )}
-                {showLoader ? (
+                {isExpert ? (
+                  // 专家会话自成一路（会话消息接口），优先级最高：绝不落到 SSE store 的
+                  // 加载/错误分支上——那套按 "expert:N" 请求任务活动流只会失败（bad session）。
+                  expertLoading && !expertItems.length ? (
+                    <div className="flex items-center gap-2 pl-9 text-xs text-muted-foreground">
+                      <Loader2Icon className="size-3.5 animate-spin" />
+                      加载专家会话…
+                    </div>
+                  ) : expertError && !expertItems.length ? (
+                    <div className="flex items-center gap-2 pl-9 text-xs text-red-500">
+                      <CircleXIcon className="size-3.5" />
+                      加载失败：{expertError}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-2 text-xs"
+                        onClick={() => setExpertReload((n) => n + 1)}
+                      >
+                        重试
+                      </Button>
+                    </div>
+                  ) : expertItems.length ? (
+                    <Transcript
+                      activity={expertItems}
+                      live={active.live}
+                      taskId={taskId}
+                      chat
+                      fetchDetail={(seq: number) => api.conversationMsgDetail(activeExpertID, seq)}
+                      focusedSeq={focusHistory.ready ? approvalFocus.state?.source?.seq : undefined}
+                    />
+                  ) : (
+                    <div className="pl-9 text-xs text-muted-foreground">这次专家运行还没有产出记录。</div>
+                  )
+                ) : showLoader ? (
                   <div className="flex items-center gap-2 pl-9 text-xs text-muted-foreground">
                     <Loader2Icon className="size-3.5 animate-spin" />
                     加载活动流…
@@ -1909,7 +2236,15 @@ export function SessionsTab({ taskId }: { taskId: string }) {
               </div>
             </ScrollArea>
             {isMain ? (
-              <div className="border-t p-3">
+              <div
+                className="border-t p-3"
+                onPaste={(e) => {
+                  const files = screenshotFiles(e);
+                  if (files.length === 0) return;
+                  e.preventDefault();
+                  void pickFiles(files);
+                }}
+              >
                 {attachments.length > 0 && (
                   <div className="mb-2 flex flex-wrap gap-1.5">
                     {attachments.map((a) => (
@@ -1974,9 +2309,20 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                         <ArrowUpIcon />
                       </InputGroupButton>
                     )}
+                    <div className="ml-auto flex items-center gap-1">
+                      {/* 撤回：删掉最后一条消息及其后的回答，正文填回输入框 */}
+                      <InputGroupButton
+                        size="icon-xs"
+                        variant="ghost"
+                        onClick={handleTaskRewind}
+                        disabled={mainBusy || taskRewinding}
+                        title="撤回最后一条消息：把它和主 Agent 的回答一起删掉，正文填回输入框"
+                        aria-label="撤回上一条"
+                      >
+                        <CornerUpLeftIcon />
+                      </InputGroupButton>
                     {mainBusy ? (
                       <InputGroupButton
-                        className="ml-auto"
                         size="icon-xs"
                         variant="destructive"
                         onClick={stop}
@@ -1988,7 +2334,6 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                       </InputGroupButton>
                     ) : (
                       <InputGroupButton
-                        className="ml-auto"
                         size="icon-xs"
                         variant="default"
                         onClick={send}
@@ -1999,6 +2344,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                         {sending ? <Loader2Icon className="animate-spin" /> : <ArrowUpIcon />}
                       </InputGroupButton>
                     )}
+                    </div>
                   </InputGroupAddon>
                 </InputGroup>
               </div>
@@ -2091,6 +2437,12 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                     )}
                   </InputGroupAddon>
                 </InputGroup>
+              </div>
+            ) : isExpert ? (
+              // 专家运行只读：不发消息也不挂 Todo 弹层（它的 seq 是会话活动 id，
+              // 任务活动的 detail 接口取不到）。追问请走头部「去对话页」。
+              <div className="flex items-center border-t px-4 py-2 text-[11px] text-muted-foreground">
+                触发式专家运行 · 只读记录
               </div>
             ) : (
               <div className="flex items-center border-t px-4 py-2">

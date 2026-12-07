@@ -1,16 +1,18 @@
 // Package guard implements the safety boundary layer (docs §11): an audit log,
-// user-configured intercept-rule evaluation, and Observer/G5 failure attribution.
-// Every tool call passes through the PreToolUse hook before executing.
-// (The RoE authorization-scope mechanism was removed; a replacement may be added
-// later.) Destructive/exfil gating is no longer hard-coded here — it lives in the
-// DB intercept rules (seeded as ordinary [内置] rules, so users can disable or
-// delete them), evaluated via applyIntercept.
+// user-configured intercept-rule evaluation, RoE authorization-scope enforcement
+// (F5, see roe.go — Bash/HTTP 工具的交互目标与任务 task_scope 比对), and
+// Observer/G5 failure attribution. Every tool call passes through the PreToolUse
+// hook before executing. Destructive/exfil gating is no longer hard-coded here —
+// it lives in the DB intercept rules (seeded as ordinary [内置] rules, so users
+// can disable or delete them), evaluated via applyIntercept.
 package guard
 
 import (
 	"context"
 	"encoding/json"
+	"log"
 	"regexp"
+	"strings"
 	"sync"
 	"time"
 
@@ -34,6 +36,14 @@ type Guard struct {
 	attrib      map[string]int // failure attribution counts (Observer / G5)
 	reg         *hook.Registry
 	interceptor *intercept.Interceptor // optional; nil disables user-configured rules
+	roe         RoEConfig              // optional; Scope==nil disables the RoE check
+	egress      *EgressGuard           // optional; 批 5 B2 出口审查(敏感指纹拦截),nil 关闭
+	tarpit      *tarpitState           // optional; 批 5 B3 tarpit 熔断,nil 关闭
+
+	// 封禁检测（IP 代理池第二层，见 ban.go）。banHandler 为 nil 表示
+	// 代理池未启用/未开自动切换，此时只做普通统计。
+	ban        banState
+	banHandler BanHandler
 }
 
 // New creates a Guard without user-configured intercept rules (used for pentest
@@ -45,6 +55,7 @@ func NewWithInterceptor(ic *intercept.Interceptor) *Guard { return newGuard(ic) 
 
 func newGuard(ic *intercept.Interceptor) *Guard {
 	g := &Guard{attrib: map[string]int{}, interceptor: ic}
+	g.ban.cooldown = 20 * time.Second // 封禁触发换 IP 的冷却窗口（见 ban.go）
 	g.reg = hook.NewRegistry().
 		On(hook.PreToolUse, g.preToolUse).
 		On(hook.PostToolUse, g.postToolUse)
@@ -73,9 +84,73 @@ func (g *Guard) preToolUse(ctx context.Context, ev hook.Event) hook.Result {
 		}
 		_ = json.Unmarshal(ev.Input, &in)
 		cmd = in.Text
+	// 会话类工具是"立足点主通道"，危害比 Bash 还大（直接在目标侧执行），
+	// 但之前完全不在这个 switch 里 → cmd 恒空 → checkEgress 拿到空文本、
+	// checkRoE 拿不到 host，两道 gate 双双 return 放行。等于对马通道整体失效。
+	case "session_exec", "session_eval", "session_write":
+		cmd = sessionPayload(ev.Input)
+	}
+	// 批 5 B2 出口审查:出站内容含平台敏感指纹(LLM key/jwt.key/gate 路径/PG 密码/
+	// callback_addr)即 deny,先于一切其他检查(含下方的 allow 审计——命中时命令
+	// 原文本身就可能带秘密,不能落盘)——这类 deny 不走拦截规则,也不被一键放行
+	// 豁免。审计只记 kind,不落指纹/原文。
+	if res, stop := g.checkEgress(ev, cmd); stop {
+		return res
 	}
 	g.record(ev.ToolName, "allow", "", cmd)
+	// RoE 授权范围检查(F5):Bash/HTTP 类工具的交互目标与 task_scope 比对,
+	// 先于用户拦截规则;Out+strict 走 ask,Out+warn 只记审计。
+	if res, stop := g.checkRoE(ctx, ev, cmd); stop {
+		return res
+	}
+	// 批 5 B3 tarpit 熔断:每 host 抓取计数,超预算写一次 hint 提示 planner,
+	// 之后对该 host 仍 warn 放行(不硬 block,防误杀真实大站)。
+	g.checkTarpit(ev)
 	return g.applyIntercept(ctx, ev)
+}
+
+// SetEgress 装配出口审查的敏感指纹集合(server 侧进程内共享一份,见 egress.go)。
+// nil = 关闭。
+func (g *Guard) SetEgress(e *EgressGuard) {
+	g.mu.Lock()
+	g.egress = e
+	g.mu.Unlock()
+}
+
+// checkEgress 是 PreToolUse 第一道:对 Bash 类命令全文与 WebFetch 的 url/body
+// 做敏感指纹检查,命中 → deny("操作包含平台敏感信息,禁止外发")。
+func (g *Guard) checkEgress(ev hook.Event, cmd string) (hook.Result, bool) {
+	g.mu.Lock()
+	e := g.egress
+	g.mu.Unlock()
+	if e == nil {
+		return hook.Result{}, false
+	}
+	var texts []string
+	if cmd != "" {
+		texts = append(texts, cmd)
+	}
+	if ev.ToolName == "WebFetch" {
+		var in struct {
+			URL  string `json:"url"`
+			Body string `json:"body"`
+		}
+		if json.Unmarshal(ev.Input, &in) == nil {
+			texts = append(texts, in.URL, in.Body)
+		}
+	}
+	for _, text := range texts {
+		if text == "" {
+			continue
+		}
+		if kind, hit := e.Check(text); hit {
+			// 审计/日志只记 kind:命令原文可能本身就含敏感信息,不落盘;
+			// block 文案也不带命中内容,防止把指纹回显给模型。
+			log.Printf("[guard][egress] 命中平台敏感指纹(%s),%s 外发已拦截", kind, ev.ToolName)
+			return g.block(ev.ToolName, systemBlockMessage("操作包含平台敏感信息，禁止外发"), ""), true
+		}
+	}
+	return hook.Result{}, false
 }
 
 // applyIntercept evaluates user-configured intercept rules against the tool call.
@@ -159,6 +234,9 @@ func (g *Guard) postToolUse(_ context.Context, ev hook.Event) hook.Result {
 	g.mu.Lock()
 	g.attrib[class]++
 	g.mu.Unlock()
+	// 封禁检测：目标按来源 IP 封了就把代理池切到下一个节点。
+	// 不拦截结果 —— agent 看到 403 自己会重试，那时源 IP 已经变了。
+	g.banCheck(ev)
 	return hook.Result{}
 }
 
@@ -194,4 +272,34 @@ func (g *Guard) Audit() []AuditEntry {
 	out := make([]AuditEntry, len(g.audit))
 	copy(out, g.audit)
 	return out
+}
+
+// sessionPayload 从会话类工具的 input 里抽出所有可能承载"命令/代码/写入内容"
+// 的字段，拼成一段文本喂给出口审查与 RoE。
+//
+// 不用白名单式取单个字段：session_eval 传 code、session_write 传 content、
+// session_exec 传 command，各家实现不一致；漏一个字段就等于对那条通道失明。
+// 这里按字段名收集，命中不到就退化成整个 input 原文。
+func sessionPayload(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var m map[string]json.RawMessage
+	if json.Unmarshal(raw, &m) != nil {
+		return string(raw)
+	}
+	keys := []string{"command", "cmd", "text", "code", "content", "data", "script", "payload", "input"}
+	var parts []string
+	for _, k := range keys {
+		if v, ok := m[k]; ok {
+			var sv string
+			if json.Unmarshal(v, &sv) == nil && strings.TrimSpace(sv) != "" {
+				parts = append(parts, sv)
+			}
+		}
+	}
+	if len(parts) == 0 {
+		return string(raw)
+	}
+	return strings.Join(parts, "\n")
 }

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { useRouter } from "next/navigation";
 
+import { AuthPanel, AuthRain, AuthVisual } from "@/components/auth-visual";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,25 +63,50 @@ export default function SetupPage() {
   return (
     <div className="flex h-dvh">
       {/* Left panel */}
-      <div className="hidden flex-col items-center justify-center bg-primary p-12 text-center lg:flex lg:w-1/3">
-        <div className="relative flex items-center justify-center">
-          <div className="absolute size-80 rounded-full border border-primary-foreground/10" />
-          <div className="absolute size-60 rounded-full border border-primary-foreground/15" />
-          <div className="absolute size-40 rounded-full border border-primary-foreground/20" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="ARTEX" width={160} height={160} className="relative brightness-0 invert" />
-        </div>
-      </div>
+      <AuthPanel>
+        <AuthVisual />
+      </AuthPanel>
 
-      {/* Right panel */}
-      <div className="flex w-full items-center justify-center bg-background p-8 lg:w-2/3">
-        <div className="w-full max-w-md space-y-10 py-24 lg:py-32">
+      {/* Right panel：与左侧同一套深底 */}
+      <div
+        className="relative flex w-full items-center justify-center bg-[#181715] p-8 text-foreground lg:w-2/3"
+        style={
+          {
+            "--background": "#181715",
+            "--foreground": "#faf9f5",
+            "--card": "#252320",
+            "--card-foreground": "#faf9f5",
+            "--popover": "#252320",
+            "--popover-foreground": "#faf9f5",
+            "--muted": "rgba(255,255,255,0.07)",
+            "--muted-foreground": "#a09d96",
+            "--secondary": "rgba(255,255,255,0.09)",
+            "--secondary-foreground": "#faf9f5",
+            "--accent": "rgba(255,255,255,0.11)",
+            "--accent-foreground": "#faf9f5",
+            "--border": "rgba(255,255,255,0.18)",
+            "--input": "rgba(255,255,255,0.20)",
+          } as React.CSSProperties
+        }
+      >
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: [
+              "radial-gradient(circle at 82% 12%, rgba(168,85,247,0.14), transparent 46%)",
+              "radial-gradient(circle at 12% 88%, rgba(56,189,248,0.11), transparent 48%)",
+            ].join(", "),
+          }}
+        />
+        {/* 雾色矩阵雨：中心挖空避开表单，只有四周有 */}
+        <AuthRain variant="mist" className="lg:block" />
+        <div className="relative w-full max-w-md space-y-10 py-24 lg:py-32">
           <div className="space-y-4 text-center">
             <h2 className="text-2xl font-medium tracking-tight">{unavailable ? "无法确认初始化状态" : "初始化密码"}</h2>
             <p className="mx-auto max-w-xl text-muted-foreground">
               {unavailable
                 ? "后端或数据库暂时不可用。为避免覆盖实例上已有的密码，初始化入口已临时关闭——请恢复服务后重试。"
-                : "首次使用 ARTEX，请为账户设置一个登录密码（至少 8 位）"}
+                : "首次使用 王志宇二改菠菜专武 ARTEX，请为账户设置一个登录密码（至少 8 位）"}
             </p>
           </div>
           {unavailable ? (

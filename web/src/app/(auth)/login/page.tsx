@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { AlertTriangle, ShieldCheck } from "lucide-react";
 
+import { AuthPanel, AuthRain, AuthVisual } from "@/components/auth-visual";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -23,6 +24,8 @@ export default function LoginPage() {
   const [agreed, setAgreed] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
   const [readToEnd, setReadToEnd] = useState(false);
+  const [guestMode, setGuestMode] = useState(false);
+  const [guestEnabled, setGuestEnabled] = useState(false);
   const termsBodyRef = useRef<HTMLDivElement>(null);
 
   // 滚动到条款底部（含无需滚动即可完整展示的情况）方可点击「同意」。
@@ -52,8 +55,9 @@ export default function LoginPage() {
     }
     api
       .authStatus()
-      .then(({ initialized }) => {
+      .then(({ initialized, guest_enabled }) => {
         if (!initialized) router.replace("/setup");
+        setGuestEnabled(Boolean(guest_enabled));
       })
       .catch(() => setError("无法连接到后端服务"))
       .finally(() => setChecking(false));
@@ -68,11 +72,18 @@ export default function LoginPage() {
     setLoading(true);
     setError("");
     try {
-      const { token } = await api.login("ARTEX", password);
+      const { token } = await api.login(guestMode ? "guest" : "ARTEX", password);
       auth.setToken(token);
-      window.location.replace("/function/tasks");
-    } catch {
-      setError("用户名或密码错误");
+      window.location.replace(guestMode ? "/function/tasks?guest=1" : "/function/tasks");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      setError(
+        msg.includes("游客入口未开启")
+          ? "游客入口未开启"
+          : guestMode
+            ? "游客密码错误"
+            : "用户名或密码错误",
+      );
     } finally {
       setLoading(false);
     }
@@ -89,27 +100,62 @@ export default function LoginPage() {
   return (
     <div className="flex h-dvh">
       {/* Left panel */}
-      <div className="hidden flex-col items-center justify-center bg-primary p-12 text-center lg:flex lg:w-1/3">
-        <div className="relative flex items-center justify-center">
-          <div className="absolute size-80 rounded-full border border-primary-foreground/10" />
-          <div className="absolute size-60 rounded-full border border-primary-foreground/15" />
-          <div className="absolute size-40 rounded-full border border-primary-foreground/20" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="ARTEX" width={160} height={160} className="relative brightness-0 invert" />
-        </div>
-      </div>
+      <AuthPanel>
+        <AuthVisual />
+      </AuthPanel>
 
-      {/* Right panel */}
-      <div className="flex w-full items-center justify-center bg-background p-8 lg:w-2/3">
-        <div className="w-full max-w-md space-y-10 py-24 lg:py-32">
+      {/* Right panel：与左侧同一套深底，避免一半深一半浅 */}
+      <div
+        className="relative flex w-full items-center justify-center bg-[#181715] p-8 text-foreground lg:w-2/3"
+        style={
+          {
+            // 只覆盖"底色/文字/描边"这几个变量，--primary 仍然留给主题：
+            // 这样 brutalist 是深底红按钮、ops 是深底青按钮，都成立。
+            "--background": "#181715",
+            "--foreground": "#faf9f5",
+            "--card": "#252320",
+            "--card-foreground": "#faf9f5",
+            "--popover": "#252320",
+            "--popover-foreground": "#faf9f5",
+            "--muted": "rgba(255,255,255,0.07)",
+            "--muted-foreground": "#a09d96",
+            "--secondary": "rgba(255,255,255,0.09)",
+            "--secondary-foreground": "#faf9f5",
+            "--accent": "rgba(255,255,255,0.11)",
+            "--accent-foreground": "#faf9f5",
+            "--border": "rgba(255,255,255,0.18)",
+            "--input": "rgba(255,255,255,0.20)",
+          } as React.CSSProperties
+        }
+      >
+        {/* 光晕：左下紫、右上蓝，与左侧互补但更淡 */}
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: [
+              "radial-gradient(circle at 82% 12%, rgba(204,120,92,0.13), transparent 46%)",
+              "radial-gradient(circle at 12% 88%, rgba(232,165,90,0.10), transparent 48%)",
+            ].join(", "),
+          }}
+        />
+        {/* 雾色矩阵雨：中心挖空避开表单，只有四周有 */}
+        <AuthRain variant="mist" className="lg:block" />
+        <div className="relative w-full max-w-md space-y-10 py-24 lg:py-32">
           <div className="space-y-4 text-center">
-            <h2 className="text-2xl font-medium tracking-tight">登录</h2>
-            <p className="mx-auto max-w-xl text-muted-foreground">欢迎回来，请输入密码以继续使用 ARTEX</p>
+            <h2 className="text-2xl font-medium tracking-tight">{guestMode ? "游客查看" : "登录"}</h2>
+            <p className="mx-auto max-w-xl text-muted-foreground">
+              {guestMode ? "只读模式：可浏览任务、资产与报告，不能执行任何操作" : "欢迎使用 王志宇二改菠菜专武 ARTEX"}
+            </p>
           </div>
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="username">用户名</Label>
-              <Input id="username" value="ARTEX" readOnly className="bg-muted text-muted-foreground" />
+              <Input
+                id="username"
+                value={guestMode ? "guest" : "ARTEX"}
+                readOnly
+                className="bg-muted text-muted-foreground"
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="password">密码</Label>
@@ -118,7 +164,7 @@ export default function LoginPage() {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="请输入密码"
+                placeholder={guestMode ? "请输入游客密码" : "请输入密码"}
                 autoFocus
                 autoComplete="current-password"
               />
@@ -143,8 +189,21 @@ export default function LoginPage() {
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
             <Button type="submit" className="w-full" disabled={loading || !password || !agreed}>
-              {loading ? "登录中..." : "登录"}
+              {loading ? "登录中..." : guestMode ? "以游客身份查看" : "登录"}
             </Button>
+            {guestEnabled && (
+              <button
+                type="button"
+                onClick={() => {
+                  setGuestMode((v) => !v);
+                  setPassword("");
+                  setError("");
+                }}
+                className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              >
+                {guestMode ? "返回管理员登录" : "以游客身份只读浏览 →"}
+              </button>
+            )}
           </form>
         </div>
       </div>

@@ -91,7 +91,12 @@ command -v go >/dev/null 2>&1 || die "未检测到 Go（项目需要 Go 1.26 或
 
 ARTEX_GOSUMDB="${ARTEX_GOSUMDB:-sum.golang.org}"
 if [ -z "${ARTEX_BUILD_VERSION:-}" ]; then
-  if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  # 版本号以 VERSION 文件为准（正式版固定写在这里），不再用 git describe——
+  # 仓库里的 commit 描述（0.3.15-3-g...-dirty）不是发布版本，且会带脏标记。
+  if [ -f VERSION ]; then
+    ARTEX_BUILD_VERSION="$(tr -d ' 
+' < VERSION)"
+  elif command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     ARTEX_BUILD_VERSION="$(git describe --tags --always --dirty)"
   else
     ARTEX_BUILD_VERSION="dev"

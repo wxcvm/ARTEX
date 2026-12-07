@@ -2,30 +2,15 @@
 
 import * as React from "react";
 
-import {
-  ArrowUpIcon,
-  Bot,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  ListChecksIcon,
-  Loader2Icon,
-  MoreHorizontalIcon,
-  PaperclipIcon,
-  PencilIcon,
-  PinIcon,
-  PinOffIcon,
-  PlusIcon,
-  Square,
-  Trash2Icon,
-  XIcon,
-  ZapIcon,
-} from "lucide-react";
+import { ArrowUpIcon, Bot, ChevronDownIcon, ChevronRightIcon, ListChecksIcon, Loader2Icon, MoreHorizontalIcon, PaperclipIcon, PencilIcon, PinIcon, PinOffIcon, PlusIcon, Square, Trash2Icon, XIcon, ZapIcon, CornerUpLeftIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { MentionTextarea } from "@/components/mention-textarea";
 import { SideQuestionButton, SideQuestionWorkspace } from "@/components/side-question-workspace";
 import { TodoPopover } from "@/components/todo-popover";
 import { ApprovalExecutionFocus, useApprovalFocus, useApprovalHistory } from "@/components/approval-execution-focus";
+import { ProgressCompass } from "@/components/progress-compass";
+import { RefusalRecover } from "@/components/refusal-recover";
 import { Transcript } from "@/components/transcript";
 import {
   AlertDialog,
@@ -144,6 +129,22 @@ function LiveBadge() {
 
 // Composer is the shared bottom input (textarea grows to a cap, Enter sends,
 // Shift+Enter newlines) — the same affordance across DraftChat and ChatView.
+// screenshotFiles extracts images pasted from the clipboard (Ctrl+V) and gives
+// them collision-free names; the chat uploader writes by name, so two pasted
+// screenshots both called "image.png" would otherwise overwrite each other.
+function screenshotFiles(e: React.ClipboardEvent<HTMLElement>): File[] {
+  const items = Array.from(e.clipboardData?.items ?? []);
+  const files = items
+    .filter((it) => it.kind === "file" && it.type.startsWith("image/"))
+    .map((it) => it.getAsFile())
+    .filter((f): f is File => !!f);
+  if (files.length === 0) return [];
+  const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+  return files.map(
+    (f, i) => new File([f], `screenshot-${stamp}${files.length > 1 ? `-${i + 1}` : ""}.png`, { type: f.type || "image/png" }),
+  );
+}
+
 function Composer({
   value,
   onChange,
@@ -159,6 +160,7 @@ function Composer({
   onRemoveAttachment,
   uploading,
   allowBtw,
+  extraActions,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -175,6 +177,8 @@ function Composer({
   onRemoveAttachment?: (path: string) => void;
   uploading?: boolean;
   allowBtw?: boolean;
+  /** 发送按钮左侧的额外动作（对话页放「撤回」）。 */
+  extraActions?: React.ReactNode;
 }) {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const atts = attachments ?? [];
@@ -185,8 +189,16 @@ function Composer({
     e.preventDefault();
     onSend();
   }
+  // Ctrl+V 粘贴截图：直接当附件上传（发送时随消息一起带给 agent）。
+  function onPaste(e: React.ClipboardEvent<HTMLDivElement>) {
+    if (!onPickFiles) return;
+    const files = screenshotFiles(e);
+    if (files.length === 0) return;
+    e.preventDefault();
+    onPickFiles(files);
+  }
   return (
-    <div className="border-t p-3">
+    <div className="border-t p-3" onPaste={onPaste}>
       {atts.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-1.5">
           {atts.map((a) => (
@@ -254,6 +266,7 @@ function Composer({
             <ArrowUpIcon />
           </Button>
         )}
+        {extraActions ? <div className="shrink-0">{extraActions}</div> : null}
         {running ? (
           // while a run is in flight the send button becomes a stop button —
           // aborts just this session (the trigger queue keeps going).
@@ -744,6 +757,26 @@ function ChatView({
     }
   }
 
+  // 撤回最后一条用户消息：后端删掉它和其后的模型回答，这里把正文与附件填回
+  // 输入框并把消息列表截断到那条之前，效果等同"这条没发过"。
+  const [rewinding, setRewinding] = React.useState(false);
+  async function handleRewind() {
+    if (!conv || running || rewinding) return;
+    setRewinding(true);
+    try {
+      const r = await api.rewindConversation(conv.id);
+      setInput(r.message ?? "");
+      setAttachments((r.attachments as ChatAttachment[] | undefined) ?? []);
+      setMessages((prev) => prev.filter((m) => m.seq < r.seq_from));
+      setRunning(false);
+      toast.success(`已撤回 1 轮（清掉 ${r.deleted} 条执行记录）`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "撤回失败");
+    } finally {
+      setRewinding(false);
+    }
+  }
+
   // stop aborts the in-flight run for this conversation. running flips to false on
   // the next 1s poll once the backend unwinds the agent; the trigger queue is not
   // affected — the agent's next queued fire still starts.
@@ -792,6 +825,20 @@ function ChatView({
 
       <ApprovalExecutionFocus focus={approvalFocus} history={focusHistory} />
 
+      {/* 进度罗盘：从 activity 流的工具名反推当前打到哪一步 */}
+      <div className="px-4 pt-2">
+        <ProgressCompass activities={messages} status={running ? "进行中" : undefined} />
+        <RefusalRecover
+          activities={messages}
+          profiles={profiles}
+          currentProfileId={currentProfileId}
+          running={running}
+          input={input}
+          onSwitchProfile={(id) => void changeProfile(id)}
+          onRewrite={setInput}
+        />
+      </div>
+
       {/* messages */}
       <ScrollArea type="auto" className="min-h-0 min-w-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">
         <div className="min-w-0 max-w-full px-4 py-3" ref={contentRef}>
@@ -824,6 +871,18 @@ function ChatView({
         onPickFiles={pickFiles}
         onRemoveAttachment={(path) => setAttachments((p) => p.filter((x) => x.path !== path))}
         uploading={uploading}
+        extraActions={
+          <button
+            type="button"
+            onClick={handleRewind}
+            disabled={running || rewinding || messages.length === 0}
+            title="撤回最后一条消息：把它和模型的回答一起删掉，正文填回输入框"
+            aria-label="撤回上一条"
+            className="text-muted-foreground hover:text-foreground flex size-8 items-center justify-center rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            <CornerUpLeftIcon className="size-4" />
+          </button>
+        }
       />
       <LLMProfileRow
         profiles={profiles}

@@ -31,7 +31,8 @@ type DBFinding struct {
 	Worker          string
 	AssetIDs        []int64
 	Status          string
-	Report          string // 详细报告(Markdown);仅 GetFinding 填充,列表查询不带
+	Report          string          // 详细报告(Markdown);仅 GetFinding 填充,列表查询不带
+	Reproduction    json.RawMessage // 结构化复现；nil 表示老数据未提供
 	CreatedAt       time.Time
 	TaskDescription string // populated via LEFT JOIN on tasks
 }
@@ -79,7 +80,9 @@ func ValidSeverity(s string) bool {
 // AddFinding inserts a finding into the standalone findings table. taskID and
 // nodeID may be 0 (stored as NULL). name may be "" (frontend falls back to
 // vulnclass). Returns the new finding id.
-func (d *DB) AddFinding(taskID, nodeID int64, vulnclass, name, severity, summary, evidence, worker string, assetIDs []int64) (int64, error) {
+// AddFinding 插入一条漏洞。reproduction 是可变参数：老调用点不传就写 NULL，
+// 新调用点（report_finding 带结构化复现）传进来落 JSONB。
+func (d *DB) AddFinding(taskID, nodeID int64, vulnclass, name, severity, summary, evidence, worker string, assetIDs []int64, reproduction ...json.RawMessage) (int64, error) {
 	aidsJSON, _ := json.Marshal(assetIDs)
 	if assetIDs == nil {
 		aidsJSON = []byte("[]")
@@ -93,9 +96,9 @@ func (d *DB) AddFinding(taskID, nodeID int64, vulnclass, name, severity, summary
 	}
 	var id int64
 	err := d.QueryRow(
-		`INSERT INTO findings (task_id, node_id, vulnclass, name, severity, summary, evidence, worker, asset_ids)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-		tid, nid, vulnclass, name, severity, summary, evidence, worker, string(aidsJSON),
+		`INSERT INTO findings (task_id, node_id, vulnclass, name, severity, summary, evidence, worker, asset_ids, reproduction)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+		tid, nid, vulnclass, name, severity, summary, evidence, worker, string(aidsJSON), reproArg(reproduction),
 	).Scan(&id)
 	return id, err
 }
@@ -105,7 +108,8 @@ func (d *DB) AddFinding(taskID, nodeID int64, vulnclass, name, severity, summary
 const findingSelectCols = `f.id, f.task_id, f.node_id, f.vulnclass, COALESCE(f.name, ''), f.severity, f.summary,
 	       f.evidence, f.worker, f.asset_ids, COALESCE(f.status, 'pending'), f.created_at,
 	       COALESCE(t.description, '') AS task_description, f.evidence_version, f.report_evidence_version,
- (SELECT count(*) FROM finding_traffic_bindings b WHERE b.finding_id=f.id)`
+ (SELECT count(*) FROM finding_traffic_bindings b WHERE b.finding_id=f.id),
+	       f.reproduction`
 
 // scanFindings materializes rows selected via findingSelectCols.
 func scanFindings(rows interface {
@@ -117,11 +121,15 @@ func scanFindings(rows interface {
 	for rows.Next() {
 		f := &DBFinding{}
 		var aidsJSON string
+		var reproJSON []byte
 		if err := rows.Scan(&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
-			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt, &f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount); err != nil {
+			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt, &f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount, &reproJSON); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(aidsJSON), &f.AssetIDs)
+		if len(reproJSON) > 0 {
+			f.Reproduction = json.RawMessage(reproJSON)
+		}
 		out = append(out, f)
 	}
 	return out, rows.Err()
@@ -153,6 +161,7 @@ type FindingFilter struct {
 	Severity  string // high | medium | low
 	Status    string // pending | false_positive | ignored | resolved
 	VulnClass string
+	Surface   string // 攻击面 key（auth/authz/injection/.../other）；空/all = 不筛
 	TaskID    string // 任务 id(字符串形式;空/非法 = 不按任务筛选)
 	Query     string // 名称/类型/摘要/证据/报告正文的模糊检索关键词
 	Sort      string // "severity" | "time"
@@ -187,6 +196,10 @@ func (f FindingFilter) where() (string, []any) {
 	add("severity", f.Severity)
 	add("status", f.Status)
 	add("vulnclass", f.VulnClass)
+	if surface := strings.TrimSpace(f.Surface); surface != "" && surface != "all" {
+		args = append(args, surface)
+		conds = append(conds, surfaceWhereSQL(len(args)))
+	}
 	// task_id 是 bigint 列,按整数比较(不能走上面的文本 add);空/非法值忽略。
 	if f.TaskID == FindingUnassignedTask {
 		conds = append(conds, "(f.task_id IS NULL OR t.id IS NULL)")
@@ -509,12 +522,16 @@ func (d *DB) ListFindingsForExport(f FindingFilter, ids []int64) ([]*DBFinding, 
 	for rows.Next() {
 		f := &DBFinding{}
 		var aidsJSON string
+		var reproJSON []byte
 		if err := rows.Scan(&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
 			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt,
-			&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount, &f.Report); err != nil {
+			&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount, &reproJSON, &f.Report); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(aidsJSON), &f.AssetIDs)
+		if len(reproJSON) > 0 {
+			f.Reproduction = json.RawMessage(reproJSON)
+		}
 		out = append(out, f)
 	}
 	return out, rows.Err()
@@ -524,14 +541,15 @@ func (d *DB) ListFindingsForExport(f FindingFilter, ids []int64) ([]*DBFinding, 
 // and vuln-class filter — computed server-side so it stays exact regardless of
 // pagination.
 type FindingStats struct {
-	Total       int                 `json:"total"`
-	Pending     int                 `json:"pending"`
-	Critical    int                 `json:"critical"`
-	High        int                 `json:"high"`
-	Medium      int                 `json:"medium"`
-	Low         int                 `json:"low"`
-	VulnClasses []string            `json:"vulnclasses"`
-	Tasks       []FindingTaskOption `json:"tasks"` // 有漏洞的任务(供「按任务」下拉)
+	Total       int                   `json:"total"`
+	Pending     int                   `json:"pending"`
+	Critical    int                   `json:"critical"`
+	High        int                   `json:"high"`
+	Medium      int                   `json:"medium"`
+	Low         int                   `json:"low"`
+	VulnClasses []string              `json:"vulnclasses"`
+	Surfaces    []FindingSurfaceCount `json:"surfaces"` // 攻击面聚合（发现页左栏卡片）
+	Tasks       []FindingTaskOption   `json:"tasks"`    // 有漏洞的任务(供「按任务」下拉)
 }
 
 // FindingTaskOption is one entry in the 发现 page's 任务 filter: a task that has at
@@ -560,21 +578,33 @@ func (d *DB) FindingStats() (*FindingStats, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := d.Query(`SELECT DISTINCT vulnclass FROM findings WHERE vulnclass <> '' ORDER BY vulnclass`)
+	// 一次拿到「vulnclass → 条数」，同时派生漏洞类型列表与攻击面聚合。
+	classCounts := map[string]int{}
+	rows, err := d.Query(`SELECT COALESCE(vulnclass, ''), COUNT(*) FROM findings GROUP BY 1`)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	for rows.Next() {
 		var vc string
-		if err := rows.Scan(&vc); err != nil {
+		var n int
+		if err := rows.Scan(&vc, &n); err != nil {
+			rows.Close()
 			return nil, err
 		}
-		st.VulnClasses = append(st.VulnClasses, vc)
+		classCounts[vc] += n
 	}
+	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	for vc := range classCounts {
+		if vc != "" {
+			st.VulnClasses = append(st.VulnClasses, vc)
+		}
+	}
+	sort.Strings(st.VulnClasses)
+	overrides, _ := d.SurfaceOverrides()
+	st.Surfaces = surfaceCounts(classCounts, overrides)
 
 	// 任务下拉:有漏洞的任务,带描述(任务删除后为空,前端回退 id)和条数,最新有漏洞的排前。
 	trows, err := d.Query(`SELECT f.task_id, COALESCE(t.name, ''), COALESCE(t.description, ''), COUNT(*)
@@ -633,13 +663,14 @@ func (d *DB) FindingStats() (*FindingStats, error) {
 func (d *DB) GetFinding(id int64) (*DBFinding, error) {
 	f := &DBFinding{}
 	var aidsJSON string
+	var reproJSON []byte
 	err := d.QueryRow(`SELECT `+findingSelectCols+`, COALESCE(f.report, '')
 		FROM findings f
 		LEFT JOIN tasks t ON f.task_id = t.id
 		WHERE f.id = $1`, id).Scan(
 		&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
 		&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt,
-		&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount, &f.Report)
+		&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount, &reproJSON, &f.Report)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -647,6 +678,9 @@ func (d *DB) GetFinding(id int64) (*DBFinding, error) {
 		return nil, err
 	}
 	_ = json.Unmarshal([]byte(aidsJSON), &f.AssetIDs)
+	if len(reproJSON) > 0 {
+		f.Reproduction = json.RawMessage(reproJSON)
+	}
 	return f, nil
 }
 
@@ -700,6 +734,24 @@ func (d *DB) SetFindingStatus(id int64, status string) (int64, error) {
 		return 0, err
 	}
 	return res.RowsAffected()
+}
+
+// FindingStatusByNodeID returns the triage status of the standalone finding row
+// behind an exploration node ("" when the node has no row — synthetic/legacy
+// nodes). C4: planner 语义按它区分待验证(pending)与已确认(confirmed)漏洞。
+func (d *DB) FindingStatusByNodeID(nodeID int64) (string, error) {
+	var status string
+	err := d.QueryRow(`SELECT COALESCE(status,'pending') FROM findings WHERE node_id=$1`, nodeID).Scan(&status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return status, err
+}
+
+// FindingStatusByNodeID lets callers holding only an AssetStore (e.g. the agent
+// ToolSet) reach the triage status without a raw *DB.
+func (a *AssetStore) FindingStatusByNodeID(nodeID int64) (string, error) {
+	return a.db.FindingStatusByNodeID(nodeID)
 }
 
 // SetFindingReportByNodeID sets the Markdown report on the standalone finding row

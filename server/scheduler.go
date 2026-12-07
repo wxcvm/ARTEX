@@ -7,6 +7,7 @@ import (
 	"log"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Autumn-27/artex/db"
@@ -23,6 +24,11 @@ type Scheduler struct {
 	s    *Server
 	pg   *db.DB
 	tick time.Duration
+
+	// payoutMu/payoutFired 保证「出金链路分析员」同一任务只被资金方向触发一次
+	// （进程内去重；重启后由 finding 水位保证不回放历史）。
+	payoutMu    sync.Mutex
+	payoutFired map[int64]bool
 }
 
 const (
@@ -34,7 +40,7 @@ const (
 )
 
 func newScheduler(s *Server) *Scheduler {
-	return &Scheduler{s: s, pg: s.m.pg, tick: 5 * time.Second}
+	return &Scheduler{s: s, pg: s.m.pg, tick: 5 * time.Second, payoutFired: map[int64]bool{}}
 }
 
 // Run loops until ctx is done, ticking the scheduler. Started once from server New.
@@ -175,6 +181,23 @@ func (sc *Scheduler) fireFindings(triggers []*db.AgentTrigger) {
 		msgCtx := fmt.Sprintf("\n\n【本次由任务发现 finding 触发】\n发现: [%s/%s] %s",
 			e.VulnClass, e.Severity, e.Summary)
 		for _, tr := range want {
+			if tr.AgentKey == payoutAnalystAgentKey {
+				// 出金链路分析员只接「资金方向」：发现内容命中支付/出金类关键词才触发，
+				// 且每个任务只触发一次，避免重复烧 LLM。
+				if !moneyDirection(e.Summary, e.VulnClass, e.TaskDesc, e.TaskGoal) {
+					continue
+				}
+				if !sc.markPayoutFired(e.TaskID) {
+					continue
+				}
+			}
+			if tr.AgentKey == db.FindingVerifierAgentKey {
+				// verifier 走 finding_checks 管线:先建 check 行(pending)再跑会话,
+				// 不经通用触发队列(队列会话无法关联 check 记录)。finding_verify_mode
+				// 开关与 finding_id 反查都在 dispatchFindingVerify 内。
+				sc.s.dispatchFindingVerify(e)
+				continue
+			}
 			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("finding 触发 · task#%d", e.TaskID), tr.FindingMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
 		}
 	}
@@ -371,4 +394,43 @@ func (sc *Scheduler) saveFiredGoalSet(set map[int64]bool) {
 	if err := sc.pg.SetSchedState(schedKeyFiredGoals, string(b)); err != nil {
 		log.Printf("[scheduler] save fired goals failed: %v", err)
 	}
+}
+
+// payoutAnalystAgentKey 是「出金链路分析员」的 agent key（自定义 agent，可被用户删掉）。
+const payoutAnalystAgentKey = "payout_analyst"
+
+// payoutMoneyKeywords 是「资金方向」判定词。刻意只收强指向支付的词，
+// 不放「通道」「订单」「资金」这类在隧道/普通业务语境里也常见的词，避免误触发。
+var payoutMoneyKeywords = []string{
+	"支付", "收款", "出金", "提现", "充值", "结算", "商户", "分账",
+	"代付", "码商", "跑分", "USDT", "虚拟币", "支付链", "回调地址",
+}
+
+// moneyDirection 报告文本里是否出现了资金/支付方向的信号。
+func moneyDirection(parts ...string) bool {
+	for _, p := range parts {
+		if p == "" {
+			continue
+		}
+		for _, kw := range payoutMoneyKeywords {
+			if strings.Contains(p, kw) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// markPayoutFired 标记该任务已触发过出金链路分析；已触发过返回 false。
+func (sc *Scheduler) markPayoutFired(taskID int64) bool {
+	if taskID <= 0 {
+		return false
+	}
+	sc.payoutMu.Lock()
+	defer sc.payoutMu.Unlock()
+	if sc.payoutFired[taskID] {
+		return false
+	}
+	sc.payoutFired[taskID] = true
+	return true
 }

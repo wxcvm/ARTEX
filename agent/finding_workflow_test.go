@@ -32,8 +32,14 @@ func TestFindingWorkflowSharedAssemblyAndSwitch(t *testing.T) {
 			if !strings.HasPrefix(system[0], "USER CUSTOM PROMPT") {
 				t.Fatal("custom prompt replaced")
 			}
-			if strings.Contains(system[0], "traffic_refs") != on {
-				t.Fatalf("%s: guidance ignored switch: %v", role, on)
+			// 流量绑定开关只该控制「流量证据」那段（traffic_refs / TCP / evidence_hint_id）。
+			// 复现步骤（reproduction）是 report_finding 的独立能力，不受这个开关影响 ——
+			// 生产库 agent_traffic_binding=false 时也必须注入，否则 reproduction 永远填不出来。
+			if strings.Contains(system[0], "**漏洞流量证据") != on {
+				t.Fatalf("%s: traffic guidance ignored switch: %v", role, on)
+			}
+			if strings.Contains(system[0], "evidence_hint_id") != on {
+				t.Fatalf("%s: handoff guidance ignored switch: %v", role, on)
 			}
 			if on && (!strings.Contains(system[0], "TCP") || !strings.Contains(system[0], "evidence_hint_id")) {
 				t.Fatal("missing optional/handoff contract")

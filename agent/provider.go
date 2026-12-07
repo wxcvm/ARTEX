@@ -30,10 +30,13 @@ import (
 
 // Config describes the LLM backend resolved from the environment.
 type Config struct {
-	Format  llm.Format
-	BaseURL string
-	APIKey  string
-	Model   string
+	// NoRefusalGuard 跳过破甲重试层。给「兜底模型」用 —— 兜底模型
+	// 自己就是用来接住拒答的，再套一层 refusalGuard 会无限递归。
+	NoRefusalGuard bool
+	Format         llm.Format
+	BaseURL        string
+	APIKey         string
+	Model          string
 	// Proxy routes all LLM requests through the given proxy URL (http/https/socks5,
 	// optionally with user:pass@ credentials). Empty means direct — it does NOT
 	// fall back to the standard *_PROXY environment variables.
@@ -254,7 +257,13 @@ func (c Config) Provider() string {
 // limiter lives on the single provider instance — so planner + all workers +
 // main agent (which share this provider) are bounded by one shared rate limit.
 func (c Config) NewProvider() (llm.Provider, error) {
-	client, err := quotaAwareHTTPClient(c.Proxy, c.SessionHeaderKey)
+	// 限速器与 provider 同生命周期：planner、各 worker、main agent 共用这一个，
+	// 所以是「整进程对该模型的出网速率」而不是每个会话各一份。
+	limiter := &RequestLimiter{}
+	if err := limiter.configure(c.RatePerSecond, c.RatePerMinute); err != nil {
+		return nil, err
+	}
+	client, err := quotaAwareHTTPClientWithLimiter(c.Proxy, c.SessionHeaderKey, limiter)
 	if err != nil {
 		return nil, err
 	}
@@ -280,7 +289,22 @@ func (c Config) NewProvider() (llm.Provider, error) {
 	if c.RatePerSecond > 0 || c.RatePerMinute > 0 {
 		lc.RateLimit = &llm.RateLimit{PerSecond: c.RatePerSecond, PerMinute: c.RatePerMinute}
 	}
-	return llm.NewProvider(lc)
+	prov, err := llm.NewProvider(lc)
+	if err != nil {
+		return nil, err
+	}
+	// 整体墙钟(ARTEX_LLM_CALL_TIMEOUT):单次调用的最上层保险,防连接半开挂死冻住
+	// worker/planner。包在这里(组装处),recorder/pool 都在它之外,归一化错误可被
+	// llm_usage 记录并触发 llmpool 故障转移。0 = 不限,原样返回。
+	// 破甲第二层：拒答嗅探 + 梯度重试。放在墙钟**之外** ——
+	// 重试是对外层的"换一套 system 再来一次"，每次都应该拿到完整的墙钟额度；
+	// 包在墙钟里面会让 4 次尝试共享同一个 deadline，后几次基本属于必超时。
+	inner := wrapCallTimeout(prov, c)
+	if c.NoRefusalGuard {
+		// 兜底模型（本地无反审查）：不套重试层，否则拒答时会自己套自己。
+		return inner, nil
+	}
+	return newRefusalGuard(inner), nil
 }
 
 // IsQuotaExhaustedMessage deliberately recognizes only explicit balance,
@@ -397,7 +421,17 @@ func requestBodySnapshot(req *http.Request) string {
 	return string(b)
 }
 
+// quotaAwareHTTPClient 保留旧签名（测试用），不带限速。
 func quotaAwareHTTPClient(proxy, sessionHeaderKey string) (*http.Client, error) {
+	return quotaAwareHTTPClientWithLimiter(proxy, sessionHeaderKey, nil)
+}
+
+// quotaAwareHTTPClientWithLimiter 在传输链最内层加一层 RoundTrip 限速。
+//
+// 为什么要在 RoundTrip 而不是只靠 SDK 的 RateLimit：SDK 的限速只管「一次调用」，
+// 而一次调用可能因为重试、流式重放变成多次真实 HTTP 请求 —— 那些放大出去的请求
+// 不会被 SDK 计数，实际出网速率会超出配置。挂在 RoundTrip 上，每次真正出网都过闸。
+func quotaAwareHTTPClientWithLimiter(proxy, sessionHeaderKey string, limiter *RequestLimiter) (*http.Client, error) {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	proxy = strings.TrimSpace(proxy)
 	if proxy == "" {
@@ -416,7 +450,11 @@ func quotaAwareHTTPClient(proxy, sessionHeaderKey string) (*http.Client, error) 
 		}
 		transport.Proxy = http.ProxyURL(proxyURL)
 	}
-	return &http.Client{Transport: quotaAwareTransport{base: transport, sessionHeaderKey: strings.TrimSpace(sessionHeaderKey)}}, nil
+	base := http.RoundTripper(transport)
+	if limiter != nil {
+		base = rateLimitedTransport{base: base, limiter: limiter}
+	}
+	return &http.Client{Transport: quotaAwareTransport{base: base, sessionHeaderKey: strings.TrimSpace(sessionHeaderKey)}}, nil
 }
 
 // logTestConnection prints the raw HTTP status code(s) and response body of a

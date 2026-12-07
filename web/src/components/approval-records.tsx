@@ -10,6 +10,7 @@ import {
   ClipboardListIcon,
   CopyIcon,
   RefreshCwIcon,
+  Trash2Icon,
   ShieldAlertIcon,
   XIcon,
 } from "lucide-react";
@@ -655,6 +656,7 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
   const [total, setTotal] = React.useState(0);
   const [filter, setFilter] = React.useState<InterceptApprovalFilter>({});
   const [loading, setLoading] = React.useState(true);
+  const [clearing, setClearing] = React.useState(false);
   const [refreshing, setRefreshing] = React.useState(false);
   const [error, setError] = React.useState("");
   const [pendingError, setPendingError] = React.useState("");
@@ -784,10 +786,34 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
           <h1 className="font-semibold text-xl">{title}</h1>
           {pending.length ? <Badge variant="secondary">{pending.length} 待审批</Badge> : null}
         </div>
-        <Button variant="outline" size="sm" onClick={() => void load(true)} disabled={loading || refreshing}>
+        <div className="flex items-center gap-2">        <Button variant="outline" size="sm" onClick={() => void load(true)} disabled={loading || refreshing}>
           <RefreshCwIcon data-icon="inline-start" className={cn(refreshing && "animate-spin")} />
           刷新
         </Button>
+        {/* 清空审批记录：只删已决的，待审批会被后端保留。 */}
+        <Button
+          variant="outline"
+          size="sm"
+          className="text-destructive hover:text-destructive"
+          disabled={loading || clearing}
+          onClick={async () => {
+            if (!window.confirm("确定清空审批记录？\n\n只删除已裁决的记录，待审批会保留。此操作不可撤销。")) return;
+            setClearing(true);
+            try {
+              const res = await api.interceptClearHistory();
+              toast.success(`已清空 ${res.deleted} 条审批记录`);
+              await load(true);
+            } catch (e) {
+              toast.error("清空失败：" + (e as Error).message);
+            } finally {
+              setClearing(false);
+            }
+          }}
+        >
+          <Trash2Icon data-icon="inline-start" />
+          {clearing ? "清空中…" : "清空记录"}
+        </Button>
+        </div>
       </div>
       <p className="text-muted-foreground text-sm">展开记录查看工具请求和审批裁决，以及当时的上下文与执行结果。</p>
       <FieldGroup className="flex-row flex-wrap items-end gap-3" aria-label="审批记录筛选">

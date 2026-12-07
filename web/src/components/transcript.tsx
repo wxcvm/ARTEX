@@ -184,7 +184,7 @@ function toolInputText(tool: string, raw: string): string {
 // InterceptCard renders an inline intercept_request approval card. The pending_id
 // is extracted from the summary (format: "工具 X 请求审批 (#N)") so buttons are
 // available immediately without waiting for the detail load.
-function InterceptCard({
+function InterceptCardImpl({
   step,
   getDetail,
 }: {
@@ -351,7 +351,7 @@ function InterceptCard({
 // ToolBlock renders ONE tool call: the command and its result bound into a single
 // row (collapsed shows the command + a status/result preview; expand shows the
 // full input AND output together). Lazy-loads both details on expand.
-function ToolBlock({
+function ToolBlockImpl({
   group,
   getDetail,
   showWorker,
@@ -481,7 +481,7 @@ function ToolBlock({
 
 // MessageBlock renders a coalesced agent message (merged streaming text/thinking/
 // result fragments into one block) so the conversation reads as messages, not rows.
-function MessageBlock({
+function MessageBlockImpl({
   group,
   getDetail,
   showWorker,
@@ -579,7 +579,7 @@ function parseUserBody(body: string): { text: string; attachments: MsgAttachment
   return { text: body, attachments: [] };
 }
 
-function UserRow({ step, intent, getDetail }: { step: Activity; intent?: boolean; getDetail: (seq: number) => Promise<string> }) {
+function UserRowImpl({ step, intent, getDetail }: { step: Activity; intent?: boolean; getDetail: (seq: number) => Promise<string> }) {
   const Icon = intent ? CrosshairIcon : UserIcon;
   const [ref, inView] = useInView();
   // Optimistic echoes carry their detail inline; persisted rows lazy-load it on scroll.
@@ -636,7 +636,7 @@ function UserRow({ step, intent, getDetail }: { step: Activity; intent?: boolean
 // AnswerBlock renders the agent's FINAL answer (kind="result") in full — never
 // collapsed. The summary is a truncated first line, so the full text is pulled
 // from the detail and shown inline.
-function AnswerBlock({ step, getDetail }: { step: Activity; getDetail: (seq: number) => Promise<string> }) {
+function AnswerBlockImpl({ step, getDetail }: { step: Activity; getDetail: (seq: number) => Promise<string> }) {
   const [ref, inView] = useInView();
   const [full, setFull] = React.useState<string | null>(null);
   React.useEffect(() => {
@@ -773,3 +773,44 @@ export function Transcript({
     </div>
   );
 }
+
+// ── memo 化导出 ──────────────────────────────────────────────────────────────
+// 比较策略：groupSteps 每次重建 Group 对象，浅比较永远为 false，所以按「同一把 key +
+// 步骤数 + 末元素引用」判断。activity 由 SSE 追加产生（旧元素引用稳定），因此流式时
+// 只有真正在变化的最后一块会重渲染，历史块集体跳过。
+// Group 是联合类型：tool 块用 use/result，message/answer 块用 steps。
+// 统一用宽松访问比较「这一块的内容引用有没有变」。
+function groupUnchanged(a: { group: unknown }, b: { group: unknown }) {
+  const ga = a.group as Record<string, unknown>;
+  const gb = b.group as Record<string, unknown>;
+  if (ga.key !== gb.key) return false;
+
+  // tool 块：工具有调用（use）和结果（result）两段，流式时依次出现
+  if ("use" in ga || "result" in ga) {
+    return ga.use === gb.use && ga.result === gb.result;
+  }
+  // message / answer 块：比步骤序列
+  const sa = (ga.steps as unknown[] | undefined) ?? [];
+  const sb = (gb.steps as unknown[] | undefined) ?? [];
+  if (sa.length !== sb.length) return false;
+  if (sa.length === 0) return true;
+  return sa[sa.length - 1] === sb[sb.length - 1];
+}
+function stepUnchanged(a: { step: unknown }, b: { step: unknown }) {
+  return a.step === b.step;
+}
+
+export const ToolBlock = React.memo(
+  ToolBlockImpl,
+  (a, b) => groupUnchanged(a, b) && a.showWorker === b.showWorker && a.focused === b.focused,
+);
+export const MessageBlock = React.memo(
+  MessageBlockImpl,
+  (a, b) => groupUnchanged(a, b) && a.showWorker === b.showWorker,
+);
+export const UserRow = React.memo(
+  UserRowImpl,
+  (a, b) => stepUnchanged(a, b) && a.intent === b.intent,
+);
+export const AnswerBlock = React.memo(AnswerBlockImpl, stepUnchanged);
+export const InterceptCard = React.memo(InterceptCardImpl, stepUnchanged);

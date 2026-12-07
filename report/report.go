@@ -22,25 +22,27 @@ type Input struct {
 }
 
 type findingView struct {
-	VulnClass string
-	Name      string
-	Severity  string
-	Summary   string
-	PoC       string
+	VulnClass    string
+	Name         string
+	Severity     string
+	Summary      string
+	PoC          string
+	Reproduction db.Reproduction // 结构化复现；零值=节点 payload 里没有
 }
 
 func parseFinding(n *db.Node) findingView {
 	var p struct {
-		VulnClass string `json:"vulnclass"`
-		Name      string `json:"name"`
-		Severity  string `json:"severity"`
-		Summary   string `json:"summary"`
-		Evidence  struct {
+		VulnClass    string          `json:"vulnclass"`
+		Name         string          `json:"name"`
+		Severity     string          `json:"severity"`
+		Reproduction db.Reproduction `json:"reproduction"`
+		Summary      string          `json:"summary"`
+		Evidence     struct {
 			PoC string `json:"poc"`
 		} `json:"evidence"`
 	}
 	_ = json.Unmarshal(n.Payload, &p)
-	return findingView{p.VulnClass, p.Name, p.Severity, p.Summary, p.Evidence.PoC}
+	return findingView{p.VulnClass, p.Name, p.Severity, p.Summary, p.Evidence.PoC, p.Reproduction}
 }
 
 var sevRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3, "": 4}
@@ -49,7 +51,7 @@ var sevRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3, ""
 func Markdown(in Input) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# 渗透测试报告 — %s\n\n", nz(in.Title, "未命名任务"))
-	fmt.Fprintf(&b, "- **任务目标**：%s\n", nz(in.Goal, "（未指定）"))
+	fmt.Fprintf(&b, "- **任务目标**：%s\n", nz(splitArmorGoal(in.Goal), "（未指定）"))
 	fmt.Fprintf(&b, "- **生成时间**：%s\n\n", in.GeneratedAt.Format("2006-01-02 15:04:05"))
 
 	// summary
@@ -85,6 +87,9 @@ func Markdown(in Input) string {
 			if f.PoC != "" {
 				fmt.Fprintf(&b, "**PoC / 证据：**\n\n```\n%s\n```\n\n", f.PoC)
 			}
+			if len(f.Reproduction.Steps) > 0 {
+				b.WriteString(reproductionSection(f.Reproduction))
+			}
 		}
 	}
 
@@ -96,4 +101,19 @@ func nz(s, d string) string {
 		return d
 	}
 	return s
+}
+
+// armorMark 是「API 入口把破甲合并进 goal」时写入的标记（见 server/server.go）。
+const armorMark = "【运营方配置 · 平台执行策略】"
+
+// splitArmorGoal 把合并进 goal 的破甲正文剥掉，只留真正的任务目标。
+//
+// 破甲写进 goal 是为了让 planner / worker 一创建就带语境；报告是给人看的，
+// 20K 的提示词塞进「任务目标」一行里没法读。拆掉之后报告干净，任务定义里
+// 那份破甲仍然在（agent 读的是原始 goal，不是报告）。
+func splitArmorGoal(goal string) string {
+	if i := strings.Index(goal, armorMark); i >= 0 {
+		return strings.TrimSpace(goal[:i])
+	}
+	return strings.TrimSpace(goal)
 }

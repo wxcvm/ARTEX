@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { toast } from "sonner";
-import { PlayIcon, PlusIcon, RotateCcwIcon, SaveIcon, SearchIcon, Trash2Icon } from "lucide-react";
+import { BugIcon, PlayIcon, PlusIcon, RotateCcwIcon, SaveIcon, SearchIcon, Trash2Icon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -366,6 +366,12 @@ function ToolGridCard({ tool, onClick }: { tool: Tool; onClick: () => void }) {
 export default function ToolsPage() {
   const [tools, setTools] = React.useState<Tool[]>([]);
   const [agents, setAgents] = React.useState<Agent[]>([]);
+  // nuclei 模板库摘要：模板是 14035 个 yaml 的外部数据，界面上原本完全看不见 ——
+  // 用户装完不知道模板在不在、有没有配到 nuclei 的 config。
+  const [nuclei, setNuclei] = React.useState<Awaited<ReturnType<typeof api.nucleiTemplates>> | null>(null);
+  React.useEffect(() => {
+    api.nucleiTemplates().then(setNuclei).catch(() => setNuclei(null));
+  }, []);
   const [captureOn, setCaptureOn] = React.useState(false);
   const [selectedKey, setSelectedKey] = React.useState<string | null>(null);
   const [customEdit, setCustomEdit] = React.useState<Tool | "new" | null>(null);
@@ -400,6 +406,7 @@ export default function ToolsPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
+      {nuclei && <NucleiTemplatesCard st={nuclei} />}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">工具</h1>
@@ -839,5 +846,84 @@ function CustomToolDialog({
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+
+/** nuclei 模板库摘要卡片。
+ *
+ * 三种状态一眼能分：
+ *   ok           模板在，nuclei 的 config 也指过来了 → 装完就能扫
+ *   unconfigured 模板在，但 config 没指向它 → 跑 nuclei 会说找不到模板
+ *   missing      目录都没有
+ *
+ * 数据由后端 /api/tools/nuclei-templates 提供，60 秒缓存（扫 14k 文件不便宜）。
+ */
+function NucleiTemplatesCard({
+  st,
+}: {
+  st: {
+    ready: "ok" | "unconfigured" | "missing";
+    total: number;
+    bytes: number;
+    dir: string;
+    config_path: string;
+    config_ok: boolean;
+    updated_at: string;
+    groups: { name: string; count: number }[];
+  };
+}) {
+  const badge =
+    st.ready === "ok"
+      ? { text: "已就绪", cls: "border-emerald-500/40 text-emerald-500" }
+      : st.ready === "unconfigured"
+        ? { text: "未配置", cls: "border-amber-500/40 text-amber-500" }
+        : { text: "缺失", cls: "border-red-500/40 text-red-500" };
+
+  const mb = (st.bytes / 1048576).toFixed(1);
+
+  return (
+    <div className="rounded-lg border border-border/60 bg-muted/20 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <BugIcon className="size-4 text-primary" />
+        <span className="text-sm font-medium">nuclei 模板库</span>
+        <Badge variant="outline" className={badge.cls}>
+          {badge.text}
+        </Badge>
+        {st.ready !== "missing" && (
+          <span className="text-muted-foreground text-xs">
+            {st.total.toLocaleString()} 个模板 · {mb} MB
+            {st.updated_at && ` · 更新于 ${st.updated_at}`}
+          </span>
+        )}
+      </div>
+
+      {st.ready === "missing" ? (
+        <p className="text-muted-foreground mt-2 text-xs">
+          包里没有 <code className="font-mono">nuclei-templates</code> 目录。
+          缺它 nuclei 扫不出东西 —— 放进包根目录后重启 ARTEX 即可。
+        </p>
+      ) : (
+        <>
+          {st.ready === "unconfigured" && (
+            <p className="mt-2 text-xs text-amber-500">
+              nuclei 的 config 没指向这个目录，它会去别处找模板。重启 ARTEX 会自动写一份；
+              只想手工改就编辑 <code className="font-mono">{st.config_path}</code>，
+              在 <code className="font-mono">templates:</code> 下加一行{" "}
+              <code className="font-mono">- {st.dir}</code>。
+            </p>
+          )}
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+            {st.groups.map((g) => (
+              <span key={g.name} className="text-muted-foreground">
+                <span className="font-mono">{g.name}</span>
+                <span className="ml-1 text-foreground">{g.count.toLocaleString()}</span>
+              </span>
+            ))}
+          </div>
+          <p className="text-muted-foreground mt-1.5 font-mono text-[11px] break-all">{st.dir}</p>
+        </>
+      )}
+    </div>
   );
 }

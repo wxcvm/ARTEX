@@ -2,20 +2,50 @@
 
 import * as React from "react";
 
-import { CpuIcon, FlaskConicalIcon, KeyboardIcon, RadioTowerIcon, SearchIcon, ShieldAlertIcon } from "lucide-react";
+import Link from "next/link";
+
+import { ArrowRightIcon, CpuIcon, FlaskConicalIcon, KeyboardIcon, RadioTowerIcon, PencilIcon, SearchIcon, ShieldAlertIcon, ShieldCheckIcon, SwordIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { api } from "@/lib/api";
 import { CHAT_SEND_MODE_OPTIONS, type ChatSendMode, setChatSendMode, useChatSendMode } from "@/lib/chat-send-mode";
-import type { Settings } from "@/lib/types";
+import { notifyEgressChanged } from "@/lib/egress";
+import type { ArmorPreset, Settings } from "@/lib/types";
 
-import { UpdateCard } from "./_components/update-card";
+import { EgressCard } from "./_components/egress-card";
+import { VPSCard } from "./_components/vps-card";
+
+// RoE 范围强制的三态（取值与后端 guard/roe.go 一一对应）。
+const ROE_MODES: Array<{ value: "off" | "warn" | "strict"; label: string }> = [
+  { value: "off", label: "关闭" },
+  { value: "warn", label: "仅告警" },
+  { value: "strict", label: "强制" },
+];
 
 export default function SystemSettingsPage() {
   const [trafficCapture, setTrafficCapture] = React.useState(false);
@@ -43,6 +73,32 @@ export default function SystemSettingsPage() {
   const [injectWorker, setInjectWorker] = React.useState(true);
   // 实验功能:noa 上下文压缩(默认关)。
   const [noaCompaction, setNoaCompaction] = React.useState(false);
+  // RoE 授权范围强制三态(默认 warn：越界放行但写 guard 日志)。
+  const [roeMode, setRoEMode] = React.useState<"off" | "warn" | "strict">("warn");
+  const [savingRoE, setSavingRoE] = React.useState(false);
+  // 破甲模式：总开关 + 全局文本。执行面 Agent（worker / assistant / main 角色）由总开关
+  // 统一强制注入，无需逐个勾选；「系统 → Agent」里的逐 Agent 开关仅保留为历史记录，不再影响注入。
+  const [armorEnabled, setArmorEnabled] = React.useState(false);
+  const [armorPromptInput, setArmorPromptInput] = React.useState("");
+  const [savingArmor, setSavingArmor] = React.useState(false);
+  const [savingArmorText, setSavingArmorText] = React.useState(false);
+  const [armorPresets, setArmorPresets] = React.useState<ArmorPreset[]>([]);
+  // 破甲三层防线的实时状态：词表条数 + 拒答嗅探计数 + 最近样本
+  const [armorStat, setArmorStat] = React.useState<import("@/lib/types").ArmorStatus | null>(null);
+  const [armorSamples, setArmorSamples] = React.useState<import("@/lib/types").ArmorRefusalSample[]>([]);
+  const [armorSampleToday, setArmorSampleToday] = React.useState(0);
+  const [armorSampleOpen, setArmorSampleOpen] = React.useState(false);
+  const [armorPreviewIn, setArmorPreviewIn] = React.useState("");
+  const [armorPreviewOut, setArmorPreviewOut] = React.useState<string | null>(null);
+  const [armorPresetActive, setArmorPresetActive] = React.useState("");
+  const [savingPreset, setSavingPreset] = React.useState(false);
+  const [presetEditorOpen, setPresetEditorOpen] = React.useState(false);
+  const [presetEditId, setPresetEditId] = React.useState<number | null>(null);
+  const [presetManageOpen, setPresetManageOpen] = React.useState(false);
+  const [presetName, setPresetName] = React.useState("");
+  const [presetText, setPresetText] = React.useState("");
+  const [presetSaving, setPresetSaving] = React.useState(false);
+  const [presetDeleteTarget, setPresetDeleteTarget] = React.useState<ArmorPreset | null>(null);
   // 纯前端偏好：不走 /api/settings，直接读写 localStorage。
   const sendMode = useChatSendMode();
 
@@ -60,6 +116,11 @@ export default function SystemSettingsPage() {
     setInjectPlanner(s.constraints_inject_planner !== false);
     setInjectWorker(s.constraints_inject_worker !== false);
     setNoaCompaction(!!s.noa_compaction);
+    // 后端回显的是"生效值"(没写过这行时也回 warn)，所以这里兜一个默认。
+    setRoEMode(s.roe_enforcement ?? "warn");
+    setArmorEnabled(!!s.armor_enabled);
+    setArmorPromptInput(s.armor_prompt ?? "");
+    setArmorPresetActive(s.armor_preset_active ?? "");
   }, []);
 
   const saveWorkers = () => {
@@ -99,13 +160,21 @@ export default function SystemSettingsPage() {
       .finally(() => setSaving(false));
   };
 
+  const loadArmorPresets = React.useCallback(() => {
+    api
+      .armorPresets()
+      .then(setArmorPresets)
+      .catch(() => undefined);
+  }, []);
+
   React.useEffect(() => {
     api
       .settings()
       .then(apply)
       .catch(() => undefined)
       .finally(() => setLoaded(true));
-  }, [apply]);
+    loadArmorPresets();
+  }, [apply, loadArmorPresets]);
 
   const toggleTraffic = (v: boolean) => {
     setTrafficCapture(v); // optimistic
@@ -161,6 +230,180 @@ export default function SystemSettingsPage() {
         setNoaCompaction(!v); // revert on failure
         toast.error(`保存失败：${(e as Error).message}`);
       });
+  };
+
+  // RoE 授权范围强制三态：guard 每次工具调用都读 settings，所以改完即时生效。
+  const saveRoEMode = (v: "off" | "warn" | "strict") => {
+    const prev = roeMode;
+    setRoEMode(v); // optimistic
+    setSavingRoE(true);
+    api
+      .setSettings({ roe_enforcement: v })
+      .then((s) => {
+        apply(s);
+        toast.success(
+          v === "off"
+            ? "已关闭 RoE 范围强制（越界不再检查、也不再记日志）"
+            : v === "strict"
+              ? "已开启 RoE 强制（越界目标走人工审批）"
+              : "已改为仅告警（越界放行，但会记一条 guard 日志）",
+        );
+      })
+      .catch((e) => {
+        setRoEMode(prev); // revert on failure
+        toast.error(`保存失败：${(e as Error).message}`);
+      })
+      .finally(() => setSavingRoE(false));
+  };
+
+  // 破甲模式总开关：即时写入（每次构建系统提示都读，对之后开始的运行生效）。
+  // 破甲状态轮询：进入设置页拉一次，之后每 20s 刷新（拒答计数是内存计数，
+  // 重启归零，所以不必更频繁）。
+  React.useEffect(() => {
+    let live = true;
+    const load = () => {
+      api.armorStatus().then((s) => { if (live) setArmorStat(s); }).catch(() => {});
+    };
+    load();
+    const t = setInterval(load, 20000);
+    return () => { live = false; clearInterval(t); };
+  }, []);
+
+  const loadArmorSamples = React.useCallback(() => {
+    api.armorRefusalSamples(50)
+      .then((r) => {
+        setArmorSamples(r.samples || []);
+        setArmorSampleToday(r.today || 0);
+      })
+      .catch(() => {});
+  }, []);
+
+  const runArmorPreview = React.useCallback(() => {
+    const t = armorPreviewIn.trim();
+    if (!t) { setArmorPreviewOut(null); return; }
+    api.armorNormalize(t)
+      .then((r) => setArmorPreviewOut(r.output))
+      .catch(() => setArmorPreviewOut(null));
+  }, [armorPreviewIn]);
+
+  const toggleArmor = (v: boolean) => {
+    const prev = armorEnabled;
+    setArmorEnabled(v); // optimistic
+    setSavingArmor(true);
+    api
+      .setSettings({ armor_enabled: v })
+      .then((s) => {
+        apply(s);
+        toast.success(v ? "已打开破甲模式总开关（执行面 Agent 全部强制注入，无需逐个勾选）" : "已关闭破甲模式总开关");
+      })
+      .catch((e) => {
+        setArmorEnabled(prev); // revert on failure
+        toast.error(`保存失败：${(e as Error).message}`);
+      })
+      .finally(() => setSavingArmor(false));
+  };
+
+  // 保存破甲文本：留空 = 不注入（与关掉总开关等价）。
+  const saveArmorPrompt = () => {
+    setSavingArmorText(true);
+    api
+      .setSettings({ armor_prompt: armorPromptInput })
+      .then((s) => {
+        apply(s);
+        toast.success(armorPromptInput.trim() ? "破甲文本已保存（对之后开始的运行生效）" : "破甲文本已清空（= 不注入）");
+      })
+      .catch((e) => toast.error(`保存失败：${(e as Error).message}`))
+      .finally(() => setSavingArmorText(false));
+  };
+
+  // 选中预设 = 立即写入 armor_prompt 并生效（服务端同时记录 active id）。
+  const selectArmorPreset = (v: string) => {
+    if (v === "none") {
+      setArmorPresetActive("");
+      return;
+    }
+    const id = Number(v);
+    setSavingPreset(true);
+    api
+      .applyArmorPreset(id)
+      .then((r) => {
+        setArmorPromptInput(r.armor_prompt);
+        setArmorPresetActive(r.armor_preset_active);
+        toast.success(`已应用破甲预设「${r.name}」（对之后开始的运行生效）`);
+      })
+      .catch((e) => toast.error(`应用预设失败：${(e as Error).message}`))
+      .finally(() => setSavingPreset(false));
+  };
+
+  // 新建预设：弹窗里独立填写名称 + 提示词正文（默认带入当前文本，可随意改）。
+  const openPresetCreate = () => {
+    setPresetEditId(null);
+    setPresetName(`预设 ${armorPresets.length + 1}`);
+    setPresetText(armorPromptInput);
+    setPresetEditorOpen(true);
+  };
+
+  const openPresetEdit = (p: ArmorPreset) => {
+    setPresetSaving(true);
+    api
+      .armorPreset(p.id)
+      .then((full) => {
+        setPresetEditId(full.id);
+        setPresetName(full.name);
+        setPresetText(full.text ?? "");
+        setPresetEditorOpen(true);
+      })
+      .catch((e) => toast.error(`读取预设失败：${(e as Error).message}`))
+      .finally(() => setPresetSaving(false));
+  };
+
+  const confirmSavePreset = async () => {
+    const name = presetName.trim();
+    if (!name) {
+      toast.error("预设名称必填");
+      return;
+    }
+    if (!presetText.trim()) {
+      toast.error("提示词正文不能为空");
+      return;
+    }
+    setPresetSaving(true);
+    try {
+      if (presetEditId) {
+        await api.updateArmorPreset(presetEditId, name, presetText);
+        // 编辑的是当前生效预设：服务端已同步 armor_prompt，这里刷新页面状态。
+        if (armorPresetActive === String(presetEditId)) {
+          const fresh = await api.settings();
+          apply(fresh);
+        }
+        toast.success(`预设「${name}」已更新`);
+      } else {
+        await api.saveArmorPreset(name, presetText);
+        toast.success(`预设「${name}」已保存；在管理/下拉列表中应用即可生效`);
+      }
+      setPresetEditorOpen(false);
+      loadArmorPresets();
+    } catch (e) {
+      toast.error(`保存预设失败：${(e as Error).message}`);
+    } finally {
+      setPresetSaving(false);
+    }
+  };
+
+  const confirmDeletePreset = () => {
+    const target = presetDeleteTarget;
+    if (!target) return;
+    setPresetSaving(true);
+    api
+      .deleteArmorPreset(target.id)
+      .then(() => {
+        if (armorPresetActive === String(target.id)) setArmorPresetActive("");
+        toast.success(`预设「${target.name}」已删除`);
+        setPresetDeleteTarget(null);
+        loadArmorPresets();
+      })
+      .catch((e) => toast.error(`删除预设失败：${(e as Error).message}`))
+      .finally(() => setPresetSaving(false));
   };
 
   // Persist a web-search patch (enable and/or backend). Optimistic with refetch.
@@ -226,6 +469,8 @@ export default function SystemSettingsPage() {
       .setSettings({ global_proxy: globalProxyInput.trim() })
       .then((s) => {
         apply(s);
+        // 链路变了：顶栏的出口 IP 立刻重读设置并重新探测。
+        notifyEgressChanged();
         toast.success(globalProxyInput.trim() ? "已保存全局代理" : "已清除全局代理（改为直连）");
       })
       .catch((e) => toast.error("保存失败：" + (e as Error).message))
@@ -261,20 +506,16 @@ export default function SystemSettingsPage() {
         <p className="text-muted-foreground text-sm">全局运行时开关</p>
       </div>
 
-      {/* 多列而非 grid：网络搜索卡片比其余高数倍，且高度随所选后端变化（brave/tavily
-          的 key 输入是条件渲染）。grid 会按最高的一张撑满整行、在旁边留下大片空白，
-          多列则自动按内容高度平衡填充。卡片间距靠 mb 而非 gap——多列布局下
-          column-gap 只管列间距，行间距要由子元素自己给。 */}
-      <div className="columns-1 gap-4 md:gap-6 lg:columns-2">
-        <UpdateCard />
-
-        <Card className="mb-4 break-inside-avoid md:mb-6">
+      {/* 单列纵向排列：按功能类型依次往下排，卡片各占整行，避免双列时
+          同行卡片高度差留下大片空白。 */}
+      <div className="flex flex-col gap-4 md:gap-6">
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <RadioTowerIcon className="size-4" />
               流量捕获
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-[13px] leading-relaxed">
               开启后，所有 Agent 的 HTTP 流量经记录代理全量落库，并向 Agent 注入 traffic_search / traffic_get
               工具与代理配置（提示词含代理说明）。
               <br />
@@ -295,13 +536,13 @@ export default function SystemSettingsPage() {
           </CardContent>
         </Card>
 
-        <Card className="mb-4 break-inside-avoid md:mb-6">
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <RadioTowerIcon className="size-4" />
               Agent 自动绑定流量
             </CardTitle>
-            <CardDescription id="agent-traffic-binding-description">
+            <CardDescription id="agent-traffic-binding-description" className="text-[13px] leading-relaxed">
               默认关闭。开启后，漏洞入库时触发的报告 Agent 会核对已有 HTTP 请求/响应，关联对应流量后再编写报告。
               <b>查阅数据包及额外的工具调用会增加 Token 消耗。</b>
               <br />
@@ -323,13 +564,13 @@ export default function SystemSettingsPage() {
           </CardContent>
         </Card>
 
-        <Card className="mb-4 break-inside-avoid md:mb-6">
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <RadioTowerIcon className="size-4" />
               全局代理
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-[13px] leading-relaxed">
               所有 Agent 的<b>目标流量</b>经此代理出网（隐藏源 IP / 走跳板）。支持 <b>http / https / socks5</b>，可带{" "}
               <code>user:pass</code> 认证。留空=直连。
               <br />
@@ -364,13 +605,16 @@ export default function SystemSettingsPage() {
           </CardContent>
         </Card>
 
-        <Card className="mb-4 break-inside-avoid md:mb-6">
+        {/* 紧贴全局代理卡：出口 IP 的探测对象就是上面那个代理地址。 */}
+        <EgressCard globalProxy={globalProxyInput} loaded={loaded} />
+
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <ShieldAlertIcon className="size-4" />
               操作约束注入
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-[13px] leading-relaxed">
               开启后，把每个任务的<b>操作约束</b>（在任务总览「操作约束」里维护的 allow/deny 条目）拼进对应 Agent
               的系统提示，用来框定探索边界（如「仅测当前端口」「禁止爆破」）。
               <br />
@@ -404,13 +648,13 @@ export default function SystemSettingsPage() {
           </CardContent>
         </Card>
 
-        <Card className="mb-4 break-inside-avoid md:mb-6">
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <FlaskConicalIcon className="size-4" />
               实验功能
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-[13px] leading-relaxed">
               尚在验证中的机制，默认关闭。可能改变 Agent 行为或影响稳定性，请在了解影响后启用。
               <br />
               <b>noa 上下文压缩</b>：由模型主动压缩长对话历史（norma v0.4.0）。开启后平台接入的四类 Agent（
@@ -432,13 +676,75 @@ export default function SystemSettingsPage() {
           </CardContent>
         </Card>
 
-        <Card className="mb-4 break-inside-avoid md:mb-6">
+        <Card className="min-w-0">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldCheckIcon className="size-4" />
+              RoE 授权范围强制
+            </CardTitle>
+            <CardDescription className="text-[13px] leading-relaxed">
+              执行类工具（Bash / WebFetch / 会话与隧道操作…）打到<b>本任务已登记范围</b>之外的目标时怎么处理。
+              范围来自任务里 <b>add_task_scope</b> 登记的目标；guard 每次调用都读本设置，改完即时生效，
+              不影响正在跑的任务，也无需重启。
+              <br />
+              <b>关闭</b>：完全不检查（越界不拦、也不再记日志）。<b>仅告警</b>（默认）：放行，但写一条 guard 日志。
+              <b>强制</b>：越界目标走人工审批，未放行则拦截。
+              <br />
+              提示：它只管「打到目标」的调用；想精确放行某个域名，直接把它加进任务范围（add_task_scope）更省事。
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center justify-between gap-3">
+            <Label className="text-sm font-normal text-muted-foreground">
+              roe_enforcement
+              {roeMode === "off" ? " · 已关闭" : roeMode === "strict" ? " · 越界要审批" : " · 仅告警"}
+              {savingRoE ? " · 保存中…" : ""}
+            </Label>
+            <div className="flex items-center gap-1.5">
+              {ROE_MODES.map((m) => (
+                <Button
+                  key={m.value}
+                  size="sm"
+                  variant={roeMode === m.value ? "default" : "outline"}
+                  disabled={!loaded || savingRoE}
+                  onClick={() => saveRoEMode(m.value)}
+                >
+                  {m.label}
+                </Button>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="min-w-0">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <SwordIcon className="size-4" />
+              破甲模式
+            </CardTitle>
+            <CardDescription className="text-[13px] leading-relaxed">
+              已独立成页。三层防线的实时计数、规则改写预览、拒答样本回看、总开关与预设
+              都在左侧菜单的<b>「破甲模式」</b>里。
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button size="sm" variant="outline" asChild>
+              <Link href="/armor">
+                <ArrowRightIcon className="size-3.5" />
+                打开破甲模式
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <VPSCard />
+
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <SearchIcon className="size-4" />
               网络搜索
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-[13px] leading-relaxed">
               这是网络搜索的<b>总开关 + 来源配置</b>。开启后，才能在<b>每个 Agent 的配置</b>里单独选择是否启用
               <b>web_search</b>（仅返回标题/链接/摘要，不抓取正文；抓取由 WebFetch 负责）。网络搜索<b>不走</b>
               记录代理，独立于流量捕获。
@@ -618,13 +924,13 @@ export default function SystemSettingsPage() {
           </CardContent>
         </Card>
 
-        <Card className="mb-4 break-inside-avoid md:mb-6">
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <RadioTowerIcon className="size-4" />
               自定义脚本 · Python 解释器
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-[13px] leading-relaxed">
               自定义 <b>script</b> 类型工具用它跑 Python。开机会自动检测（python3 优先）；此处可手填 venv /
               特定版本的绝对路径，留空则运行时自动检测。
             </CardDescription>
@@ -648,13 +954,13 @@ export default function SystemSettingsPage() {
           </CardContent>
         </Card>
 
-        <Card className="mb-4 break-inside-avoid md:mb-6">
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <CpuIcon className="size-4" />
               工作并发 · Work Agent 数
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-[13px] leading-relaxed">
               每个任务并发运行的工作 agent 数量（默认 3）。数值越大并发探测越多、消耗也越高。修改后
               <b>对之后启动的任务生效</b>，正在运行的任务不受影响。
             </CardDescription>
@@ -677,13 +983,13 @@ export default function SystemSettingsPage() {
           </CardContent>
         </Card>
 
-        <Card className="mb-4 break-inside-avoid md:mb-6">
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <KeyboardIcon className="size-4" />
               会话输入框发送键位
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-[13px] leading-relaxed">
               对话页与任务详情的主 Agent 会话输入框共用此设置，选择后立即生效、无需保存。
               <br />
               该偏好<b>只存在本浏览器</b>，不随账号同步，换浏览器或清理站点数据后需重新设置。
@@ -707,7 +1013,145 @@ export default function SystemSettingsPage() {
             </Select>
           </CardContent>
         </Card>
+
       </div>
+
+      <Dialog open={presetEditorOpen} onOpenChange={setPresetEditorOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{presetEditId ? "编辑破甲预设" : "新建破甲预设"}</DialogTitle>
+            <DialogDescription>
+              在窗口里填写名称和提示词正文；保存后在管理列表或下拉里选择即可生效。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2">
+            <Label htmlFor="armor-preset-name">预设名称</Label>
+            <Input
+              id="armor-preset-name"
+              value={presetName}
+              onChange={(e) => setPresetName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                  e.preventDefault();
+                  void confirmSavePreset();
+                }
+              }}
+              placeholder="例如：强破甲 / 温和版"
+              autoFocus
+            />
+            <Label htmlFor="armor-preset-text" className="mt-1">
+              提示词正文
+            </Label>
+            <Textarea
+              id="armor-preset-text"
+              value={presetText}
+              onChange={(e) => setPresetText(e.target.value)}
+              placeholder="粘贴/编辑这份预设的提示词正文"
+              className="max-h-[40vh] min-h-40 resize-y font-mono text-xs"
+            />
+            <div className="text-muted-foreground text-xs">
+              {presetText.trim().length} 字 · {presetEditId ? "名称或正文修改后保存" : "同名会覆盖旧预设"}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPresetEditorOpen(false)} disabled={presetSaving}>
+              取消
+            </Button>
+            <Button
+              onClick={() => void confirmSavePreset()}
+              disabled={presetSaving || !presetName.trim() || !presetText.trim()}
+            >
+              {presetSaving ? "保存中…" : "保存"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={presetManageOpen} onOpenChange={setPresetManageOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>管理破甲预设</DialogTitle>
+            <DialogDescription>选中即生效；删除预设不会删除已经写入的破甲文本。</DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[50vh] divide-y overflow-y-auto">
+            {armorPresets.length === 0 ? (
+              <div className="text-muted-foreground py-6 text-center text-sm">
+                还没有保存任何预设。先在文本框里编辑内容，再点「新建预设」。
+              </div>
+            ) : (
+              armorPresets.map((p) => {
+                const active = armorPresetActive === String(p.id);
+                return (
+                  <div key={p.id} className="flex items-center gap-2 py-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm">{p.name}</div>
+                      <div className="text-muted-foreground text-xs">
+                        {p.size} 字{active ? " · 当前生效" : ""}
+                      </div>
+                    </div>
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      title="编辑预设"
+                      onClick={() => void openPresetEdit(p)}
+                    >
+                      <PencilIcon className="size-3.5" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={active ? "secondary" : "outline"}
+                      disabled={savingPreset || active}
+                      onClick={() => selectArmorPreset(String(p.id))}
+                    >
+                      {active ? "已生效" : "应用"}
+                    </Button>
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      className="text-destructive"
+                      title="删除预设"
+                      onClick={() => setPresetDeleteTarget(p)}
+                    >
+                      <Trash2Icon className="size-3.5" />
+                    </Button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setPresetManageOpen(false);
+                openPresetCreate();
+              }}
+            >
+              新建预设
+            </Button>
+            <Button variant="outline" onClick={() => setPresetManageOpen(false)}>
+              关闭
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={presetDeleteTarget !== null} onOpenChange={(open) => !open && setPresetDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除预设「{presetDeleteTarget?.name}」？</AlertDialogTitle>
+            <AlertDialogDescription>
+              只删除预设本身；已经写入的破甲文本不会变。删除后无法恢复。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={presetSaving}>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDeletePreset} disabled={presetSaving}>
+              {presetSaving ? "删除中…" : "删除"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

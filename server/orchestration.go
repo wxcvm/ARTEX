@@ -40,7 +40,17 @@ func jsonResult(v any) (actool.Result, error) {
 func (s *Server) hostTools() ([]actool.CoreTool, map[string][]string) {
 	tools := append(s.m.HostTools(), s.orchestrationTools()...)
 	tools = append(tools, s.findingRetestTools()...)
-	tools = append(tools, s.platformTools()...) // 平台操作工具(建改 skill/工具/MCP，给 Auto 用)
+	tools = append(tools, s.findingCheckTools()...) // 反证验证(verifier)host 工具
+	tools = append(tools, s.platformTools()...)     // 平台操作工具(建改 skill/工具/MCP，给 Auto 用)
+	if s.stage != nil {
+		tools = append(tools, s.stageShareTool()) // 受管文件投递(F13),默认绑 worker
+	}
+	tools = append(tools, s.sessionTools()...)    // 立足点会话工具(期 1a),默认绑 worker
+	tools = append(tools, s.credentialTools()...) // 凭据工具(期 2),默认绑 worker
+	tools = append(tools, s.tunnelTools()...)     // 隧道四件套(期 3a),默认绑 worker
+	tools = append(tools, s.reverseTools()...)    // 反弹监听(期 5),默认绑 worker
+	tools = append(tools, s.c2Tools()...)         // 内置 C2 会话/任务工具
+	tools = append(tools, s.proxyPoolTools()...)  // IP 代理池控制(agent 自主决定是否自动换 IP)
 	custom, err := s.customTools()
 	if err != nil {
 		log.Printf("[custom-tool] 加载失败: %v", err)
@@ -78,6 +88,8 @@ func (s *Server) orchestrationTools() []actool.CoreTool {
 		s.toolUpdateFindingReport(),
 		s.toolGetFindingTraffic(),
 		s.toolBindFindingTraffic(),
+		// 红队 VPS：在登记的跳板/监听宿主上执行命令（私钥平台托管，不进模型上下文）。
+		s.toolVPSExec(),
 	}
 }
 
@@ -199,7 +211,8 @@ func (s *Server) toolListTasks() actool.CoreTool {
 				} else if end > t.CreatedAt {
 					dur = end - t.CreatedAt
 				}
-				row := map[string]any{"id": t.ID, "description": t.Description, "goal": t.Goal, "status": status, "run_seconds": dur}
+				// 编排页是列表视图，goal 只当摘要显示；破甲段在这里也必须切掉。
+				row := map[string]any{"id": t.ID, "description": t.Description, "goal": goalForDisplay(t.Goal, 160), "status": status, "run_seconds": dur}
 				if t.ParentRef != "" {
 					row["parent_ref"] = t.ParentRef
 				}
@@ -251,7 +264,7 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 			"plan_heartbeat_seconds": map[string]any{"type": "integer", "description": "可选：planner 心跳触发间隔(秒)。距上轮规划结束/任务开始满该值且期间无触发 → 触发一轮规划(兜底死锁 + 唤醒去监督飞行中的 worker)。留空或 0 = 默认 600(10min)；"},
 			"seed_first_intent":      map[string]any{"type": "boolean", "description": "可选：对于简单任务可开启，创建时直接下发一条种子意图(内容=描述+目标)让 worker 免等首轮 planner 直接开跑测试；默认 false(走标准先规划再执行)。"},
 		}, "description", "goal"),
-		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
+		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
 				Description          string          `json:"description"`
 				Goal                 string          `json:"goal"`
@@ -305,7 +318,30 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 			if pin != nil {
 				llmIDs = []int64{*pin}
 			}
-			t, err := s.m.CreateTaskWithOptions(a.Description, a.Goal, db.TaskCreateOptions{
+			// 破甲不再写进 goal：改由各 Agent 在装配系统提示时按自己的开关注入
+			// （见 agent/armor.go armorBlock）。写进 goal 是任务级的，会让「逐 Agent
+			// 开关」形同虚设，且与系统提示里的那份重复。
+			spawnGoal := a.Goal
+			// 任务名自动生成：开关打开时先让模型起名，失败就留空（前端会回落到描述）。
+			// 放在建任务之前（同步）而不是之后异步，是因为名字是建任务时的入参。
+			taskName := ""
+			if s.autoTitleEnabled(db.SettingTaskAutoTitle) {
+				if ctx.Err() == nil {
+					if active, aerr := s.m.pg.ActiveProfile(); aerr == nil && active != nil {
+						if prov, _, ok := s.providerForProfile(active.ID); ok && prov != nil {
+							titleCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+							if generated, terr := agent.GenerateAutoTitle(titleCtx, prov, a.Description+"\n"+a.Goal); terr == nil && autoTitleIsUsable(generated) {
+								taskName = generated
+							} else if terr != nil {
+								log.Printf("[auto-title] task title generation failed: %v", terr)
+							}
+							cancel()
+						}
+					}
+				}
+			}
+			t, err := s.m.CreateTaskWithOptions(a.Description, spawnGoal, db.TaskCreateOptions{
+				Name:                 taskName,
 				SourceTaskIDs:        sourceIDs,
 				LLMProfileIDs:        llmIDs,
 				TimeoutSeconds:       a.TimeoutSeconds,
@@ -493,16 +529,49 @@ func (s *Server) seedOrchestrationTools() {
 	s.seedCompanyScopeRebind()
 	s.seedWorkerReadToolsUnbind() // list_facts/list_companies/list_worker_traces 从 worker 默认解绑(一次性)
 	s.seedWorkerReadbackRebind()  // 修复旧迁移误删：把 search_all_worker_traces/get_worker_trace/node_detail 补绑回 worker(一次性)
+	s.seedVPSToolBinding()        // 红队 VPS：vps_exec 绑定 worker / worker.intranet / pentest(一次性)
 	s.seedAutoReportFindingBinding()
+	s.seedExploitAgent()   // 「漏洞利用」agent：提示词 + 利用链工具绑定 + finding 触发器(一次性)
+	s.seedCloudAgent()     // 「云安全接管」agent：提示词 + 云路径工具绑定 + 凭据落库触发器(一次性)
+	s.seedAVEvasionAgent() // 「免杀」agent：提示词 + 载荷改造工具绑定 + 生成 webshell 触发器(一次性)
+	// 逆向分析员已下线：它挂着「按需拉起」的名头但主流程没有拉起它的工具，
+	// 实际一次都没跑过（历史 0 条会话）。常规客户端逆向由 worker 的 apk-recon
+	// + chains-app/chains-rev 承担，不再单设岗位。
+	// s.seedReverserAgent()
+	// 「出金链路分析员」（payout_analyst）已停用：前端入口已删，后端也不再 seed。
+	// 保留 seedPayoutAnalystAgent / seedPayoutAnalystTrigger 两个函数不删 ——
+	// 已装实例的 DB 里可能还有这个 agent 与它的触发器，删函数会让那些数据
+	// 变成孤儿；这里只是不再对新安装创建它们。
+	//
+	// 要彻底清掉某个实例上的残留：
+	//   DELETE FROM agents WHERE key='payout_analyst';
+	//   DELETE FROM agent_triggers WHERE agent_key='payout_analyst';
+	//
+	// s.seedPayoutAnalystAgent()
+	// s.seedPayoutAnalystTrigger()
+	s.seedKBCuratorAgent()      // 「入库员」agent：对话里手动点名，把投喂材料整理成 KB 条目
+	s.fixKBCuratorToolBinding() // 老库里 kb_search 的 agents 不含入库员，补一次
+	// 代码审计员已下线：历史 0 次会话，零独有技能（chains-web / chains-app worker 也有），
+	// 方法论由 worker 的 code-audit 技能覆盖，不再单设岗位。
+	// s.seedCodeAuditorAgent()
 	s.unbindGoalMetDefault()
-	s.reseedGoalsPrompt()             // goals 提示词加入「抽操作约束」步 → 旧库追加一版新默认(一次性)
-	s.reseedMainAgentPrompt()         // mainagent 提示词加入「目标达成后 add_intent 反问是否建目标」(一次性)
-	s.reseedPlannerPrompt()           // planner 提示词:重写「0 意图」正当理由 + 加量化验收核对(一次性)
-	s.reseedWorkerPrompt()            // worker 提示词:加否定结论证据门槛(一次性)
-	s.seedReporterAgent()             // 预置「报告撰写」agent + 工具绑定 + finding 触发器(一次性)
-	s.upgradeReporterTriggerMessage() // 老库补迁移:让 reporter 回传 evidence_version(一次性)
-	s.seedFindingTrafficTools()       // 增加可选证据参数及只读证据工具，保留用户配置
+	s.reseedGoalsPrompt()        // goals 提示词加入「抽操作约束」步 → 旧库追加一版新默认(一次性)
+	s.reseedMainAgentPrompt()    // mainagent 提示词加入「目标达成后 add_intent 反问是否建目标」(一次性)
+	s.reseedPlannerPrompt()      // planner 提示词:重写「0 意图」正当理由 + 加量化验收核对(一次性)
+	s.reseedWorkerPrompt()       // worker 提示词:加否定结论证据门槛(一次性)
+	s.reseedExploitPrompt()      // exploit 提示词:纠正漏洞状态口径(ARTEX 无 exploited 状态,状态由验证/复测管)(一次性)
+	s.reseedExploitShellPrompt() // exploit 提示词:自研马/标准马 + 上传方式 + safe_mode 用 session_eval(一次性)
+	// 「报告撰写」(reporter) agent 由操作员明确下线：前后台都不需要这个角色。
+	// 保留 seedReporterAgent / upgradeReporterTriggerMessage 的实现以备回滚，只是不再调用。
+	// 下线后：report_finding 仍由 worker/planner/mainagent 直接调用，
+	// 「报告前自动关联流量」的 guidance 改挂在这些实际存在的 agent 上（见 finding_workflow.go）。
+	// s.seedReporterAgent()
+	// s.upgradeReporterTriggerMessage()
+	s.seedFindingTrafficTools() // 增加可选证据参数及只读证据工具，保留用户配置
 	s.seedFindingWorkflowTools()
+	s.cleanDeadIntranetBindings()    // worker.intranet 只是提示词变体，清掉永不生效的工具/技能绑定
+	s.cleanDanglingAgentBindings()   // 清掉 tools.agents 里指向已不存在 agent 的 key（reporter 已下线等）
+	s.cleanDanglingSkillVisibility() // 清掉指向不存在技能文件的遗留绑定
 	// 注：pentest 的默认工具绑定无需迁移——BuiltinToolSeeds 在全新初始化时就把
 	// list_assets/insert_assets/report_finding/list_findings/list_companies 连同
 	// pentest 一起 seed 好了（项目尚无旧库，不做迁移）。
@@ -684,6 +753,55 @@ func (s *Server) reseedWorkerPrompt() {
 	log.Printf("[prompts] worker 提示词已追加新默认版本(查上下文段收敛为 list_assets/list_findings,去掉 list_facts/node_detail/asset_neighbors,一次性)")
 }
 
+// reseedExploitPrompt 修正 exploit 提示词里的漏洞状态口径:该 agent 从 DSH 移植时
+// 照抄了原平台的「confirmed / exploited」状态词,而 ARTEX 的 report_finding 根本没有
+// status 参数、词表里也没有 exploited —— 状态由「漏洞验证」会话(confirmed/false_positive)、
+// 「漏洞复测」会话或人工写。不改会让它替平台宣称一个页面上不存在的状态。
+// 与其它 reseed 同款:flag 守卫,直接落一版新默认(旧版本留在 agent_prompts 历史里)。
+func (s *Server) reseedExploitPrompt() {
+	const flag = "exploit_prompt_status_wording_v1"
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	defer func() { _ = s.m.pg.SetSetting(flag, "true") }()
+	a, err := s.m.pg.GetAgentByKey("exploit")
+	if err != nil || a == nil {
+		return // 全新库尚未建 agent 行时,seedExploitAgent 会直接 seed 最新默认,无需此迁移
+	}
+	tmpl := agent.ExploitDefaultPrompt
+	if cur, err := s.m.pg.CurrentPrompt(a.ID); err == nil && cur == tmpl {
+		return // 已经是新默认,不必再追加重复版本
+	}
+	if _, err := s.m.pg.ResetPromptToDefault(a.ID, tmpl); err != nil {
+		log.Printf("[prompts] exploit 提示词重刷为新默认失败: %v", err)
+		return
+	}
+	log.Printf("[prompts] exploit 提示词已追加新默认版本(漏洞状态口径改为 ARTEX 真口径:状态由验证/复测/人工管,一次性)")
+}
+
+// reseedExploitShellPrompt 把仍在使用旧默认（含“冰蝎 / 哥斯拉形态”“自研马连不上”）
+// 的 exploit 提示词刷成新默认。只迁移未修改过的旧默认，用户自定义的正文不动。
+func (s *Server) reseedExploitShellPrompt() {
+	const flag = "exploit_prompt_shell_wording_v1"
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	defer func() { _ = s.m.pg.SetSetting(flag, "true") }()
+	a, err := s.m.pg.GetAgentByKey("exploit")
+	if err != nil || a == nil {
+		return
+	}
+	cur, err := s.m.pg.CurrentPrompt(a.ID)
+	if err != nil || !strings.Contains(cur, "冰蝎 / 哥斯拉形态") {
+		return // 已经是新默认或用户改过，不动
+	}
+	if _, err := s.m.pg.ResetPromptToDefault(a.ID, agent.ExploitDefaultPrompt); err != nil {
+		log.Printf("[prompts] exploit 马/上传措辞重刷失败: %v", err)
+		return
+	}
+	log.Printf("[prompts] exploit 提示词已刷新（自研马/标准马、上传方式、safe_mode→session_eval）")
+}
+
 // reporterToolCallMessage 必须无条件要求先读一次 get_finding_traffic 再写报告。
 // 该工具是只读的、「不依赖捕获开关」,自动绑定关不关都能读到人工绑定的证据。若这里
 // 写成「启用自动绑定才读」,默认关闭配置下 reporter 就不会传 evidence_version,
@@ -848,13 +966,13 @@ func (s *Server) seedCompanyScopeRebind() {
 	_ = s.m.pg.SetSetting(flag, "true")
 }
 
-// seedWorkerReadToolsUnbind strips the read-context tools off worker's default
-// binding ONCE on existing DBs (guarded by a settings flag): a worker executes one
-// intent and writes back — reading facts/companies and listing all workers' traces is
-// a planning/main concern, not the executor's. Fresh DBs already lack these via
-// WorkerTools(); this only backfills old rows without overriding a user who
-// deliberately re-binds worker. Each RemoveAgentFromTool is per-tool +
-// membership-guarded, so planner/mainagent bindings of the same tool are untouched.
+// seedWorkerReadToolsUnbind strips the read-context / cross-work tools off worker's
+// default binding ONCE on existing DBs (guarded by a settings flag): a worker executes
+// one intent and writes back — reading facts/nodes/companies and pulling other workers'
+// traces is a planning/main concern, not the executor's. Fresh DBs already lack these via
+// WorkerTools(); this only backfills old rows without overriding a user who deliberately
+// re-binds worker. Each RemoveAgentFromTool is per-tool + membership-guarded, so
+// planner/mainagent bindings of the same tool are untouched.
 //
 // NOTE: search_all_worker_traces / get_worker_trace / node_detail are intentionally NOT
 // unbound — worker owns them for cross-work look-back + node drill-down (see WorkerTools).
@@ -876,7 +994,7 @@ func (s *Server) seedWorkerReadToolsUnbind() {
 	_ = s.m.pg.SetSetting(flag, "true")
 }
 
-// seedWorkerReadbackRebind re-binds the cross-work look-back / drill-down tools onto
+// seedWorkerReadbackRebind re-binds the cross-work look-back + drill-down tools to
 // worker ONCE (guarded by a settings flag): an earlier seedWorkerReadToolsUnbind wrongly
 // stripped search_all_worker_traces / get_worker_trace / node_detail from worker after
 // they had been added to WorkerTools(), so any DB that ran that migration lost them.

@@ -155,6 +155,18 @@ func (s *Server) pgDeleteTask(w http.ResponseWriter, r *http.Request) {
 	// Main-agent runs use a separate context from planner/workers. Cancel it, then
 	// wait until both execution domains have returned before removing transcripts.
 	s.cancelTaskChat(id, agent.AbortTaskDeleted)
+
+	// 关键：先让 Engine 停掉 planner/worker 的常驻 loop，再等静默。
+	//
+	// 原来这里只 cancelTaskChat（只停主 agent），而 Pause 留下的 planner/worker
+	// loop 是 "idle but alive"（engine.go 的 paused 注释原话）—— 它们不会自己
+	// 退出。于是 waitTaskQuiescent 一直等不到静默，10 秒超时后报
+	// 「任务仍有运行中的 Agent，删除已取消」。
+	//
+	// 表现就是：任务暂停了，但删不掉。AbortDelete 之前只在失败回滚
+	// (abortTaskDelete) 里调，删除主流程从来没停过 loop。
+	s.engine.AbortDelete(id, false)
+
 	drainCtx, cancelDrain := context.WithTimeout(r.Context(), taskDeleteDrainTimeout)
 	defer cancelDrain()
 	if err := s.waitTaskQuiescent(drainCtx, id); err != nil {
@@ -166,6 +178,8 @@ func (s *Server) pgDeleteTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusConflict, err.Error())
 		return
 	}
+	// 先取任务名下的专家/验证会话 id：任务行删除后 conversations.task_id 会被 FK 置 NULL。
+	taskConvs := s.collectTaskConversations(id)
 	result, err := s.m.DeleteTask(id, opts)
 	if err != nil {
 		var committed *taskDeleteCommittedError
@@ -176,6 +190,7 @@ func (s *Server) pgDeleteTask(w http.ResponseWriter, r *http.Request) {
 			s.taskAgentMu.Lock()
 			delete(s.taskAgents, id)
 			s.taskAgentMu.Unlock()
+			s.purgeConversations(taskConvs, id)
 			deleted = true
 			writeCommittedTaskDelete(w, result, err)
 			return
@@ -191,6 +206,7 @@ func (s *Server) pgDeleteTask(w http.ResponseWriter, r *http.Request) {
 	delete(s.taskAgents, id)
 	s.taskAgentMu.Unlock()
 	deleted = true
+	s.purgeConversations(taskConvs, id)
 	writeJSON(w, 200, result)
 }
 
@@ -230,12 +246,34 @@ func (s *Server) pgListAgents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dtos := agentDTOs(ags)
+	// 破甲模式是逐 Agent 的开关，存在 settings 里（armor.agent.<key>），这里回填给 UI。
+	for i := range dtos {
+		dtos[i].Armor = s.m.ArmorAgentEnabled(dtos[i].Key)
+	}
 	// overlay per-agent binding counts (mcp/skill by id, tools by key) — best-effort.
 	if mcp, skill, tools, err := pg.AgentBindingCounts(); err == nil {
 		for i := range dtos {
 			dtos[i].McpCount = mcp[ags[i].ID]
 			dtos[i].SkillCount = skill[ags[i].ID]
 			dtos[i].ToolCount = tools[ags[i].Key]
+		}
+		// worker.intranet 是提示词变体，运行时工具/技能/MCP 都跟随 worker；
+		// 卡片上展示 worker 的真实数量，避免一排 0 被误读成“没绑”。
+		var worker *AgentDTO
+		for i := range dtos {
+			if dtos[i].Key == "worker" {
+				worker = &dtos[i]
+				break
+			}
+		}
+		if worker != nil {
+			for i := range dtos {
+				if dtos[i].Key == "worker.intranet" {
+					dtos[i].McpCount = worker.McpCount
+					dtos[i].SkillCount = worker.SkillCount
+					dtos[i].ToolCount = worker.ToolCount
+				}
+			}
 		}
 	}
 	writeJSON(w, 200, map[string]any{"agents": dtos})
@@ -367,6 +405,8 @@ func (s *Server) pgSaveAgentConfig(w http.ResponseWriter, r *http.Request) {
 		TriggerRunMode     *string `json:"trigger_run_mode"`
 		TriggerMergeMode   *string `json:"trigger_merge_mode"`
 		TriggerMaxParallel *int    `json:"trigger_max_parallel"`
+		// 破甲模式开关（逐 Agent）。总开关与文本在 /api/settings。
+		Armor *bool `json:"armor"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, err.Error())
@@ -390,6 +430,12 @@ func (s *Server) pgSaveAgentConfig(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		profileChanged = true
+	}
+	if req.Armor != nil {
+		if err := s.m.SetArmorAgent(a.Key, *req.Armor); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
 	}
 	if req.MaxTurns != nil {
 		mt := *req.MaxTurns
@@ -491,8 +537,10 @@ func (s *Server) pgGetAgent(w http.ResponseWriter, r *http.Request) {
 			"id": p.ID, "name": p.Name, "model": p.Model, "is_default": p.IsDefault,
 		})
 	}
+	dto := agentDTO(a)
+	dto.Armor = s.m.ArmorAgentEnabled(a.Key) // 破甲开关存在 settings 里，这里回填给编辑器
 	writeJSON(w, 200, map[string]any{
-		"agent": agentDTO(a), "prompt": cur, "variables": vars, "versions": vers,
+		"agent": dto, "prompt": cur, "variables": vars, "versions": vers,
 		"visibility":   map[string]any{"mcp": mcp, "skill": sk},
 		"llm_profiles": llmProfiles, // 可绑定的 LLM 配置候选
 
@@ -964,6 +1012,12 @@ type skillFileNode struct {
 	Compatibility string   `json:"compatibility,omitempty"`
 	MCPs          []string `json:"mcps,omitempty"`
 	Files         []string `json:"files"`
+	// Category resolution (skill_category.go): effective value + where it came
+	// from (page|skillmd|inferred|"") + a non-enum SKILL.md value reported for
+	// the UI error badge.
+	Category        string `json:"category,omitempty"`
+	CategorySource  string `json:"category_source,omitempty"`
+	CategoryInvalid string `json:"category_invalid,omitempty"`
 	// Usage ledger (db/skill_usage.go). Calls is 0 and LastUsed nil for a skill that
 	// was never invoked — the ledger only has rows for skills agents actually loaded.
 	Calls    int        `json:"calls"`
@@ -976,8 +1030,12 @@ func (s *Server) fsListSkills(w http.ResponseWriter, r *http.Request) {
 	_ = os.MkdirAll(s.skillDir, 0o755)
 	allReg, _ := skill.LoadDir(s.skillDir)
 	metaByDir := map[string]skill.Skill{}
+	metaByName := map[string]skill.Skill{}
 	if allReg != nil {
 		for _, sk := range allReg.List() {
+			if sk.Name != "" {
+				metaByName[sk.Name] = sk
+			}
 			if sk.Dir != "" {
 				metaByDir[filepath.Base(sk.Dir)] = sk
 			}
@@ -992,7 +1050,7 @@ func (s *Server) fsListSkills(w http.ResponseWriter, r *http.Request) {
 	// zero rather than failing the skill list itself.
 	statBySkill := map[string]db.SkillStat{}
 	if s.m.pg != nil {
-		stats, err := s.m.pg.SkillStats()
+		stats, err := retryDB(s.m.pg.SkillStats)
 		if err != nil {
 			log.Printf("[skills] 读取调用统计失败: %v", err)
 		}
@@ -1000,29 +1058,60 @@ func (s *Server) fsListSkills(w http.ResponseWriter, r *http.Request) {
 			statBySkill[st.Skill] = st
 		}
 	}
+	// Category sidecar (best-effort, same rationale as usage stats).
+	catBySkill := map[string]db.SkillCategoryRow{}
+	if s.m.pg != nil {
+		cats, err := retryDB(s.m.pg.SkillCategories)
+		if err != nil {
+			log.Printf("[skills] 读取分类 sidecar 失败: %v", err)
+		}
+		catBySkill = cats
+	}
 	nodes := []skillFileNode{}
 	for _, e := range entries {
-		if !e.IsDir() {
+		// 两种技能形态：目录 + SKILL.md，或单个 skills/<name>.md。
+		isFile := !e.IsDir() && strings.HasSuffix(e.Name(), ".md")
+		if !e.IsDir() && !isFile {
 			continue
 		}
-		dirName := e.Name()
-		node := skillFileNode{Name: dirName, Agents: []string{}}
-		if st, ok := statBySkill[dirName]; ok {
+		name := e.Name()
+		mdPath := filepath.Join(s.skillDir, name, "SKILL.md")
+		if isFile {
+			name = strings.TrimSuffix(name, ".md")
+			mdPath = filepath.Join(s.skillDir, e.Name())
+		}
+		node := skillFileNode{Name: name, Agents: []string{}}
+		if st, ok := statBySkill[name]; ok {
 			node.Calls, node.Tasks, node.Agents, node.LastUsed = st.Calls, st.Tasks, st.Agents, st.LastUsed
 		}
-		if meta, ok := metaByDir[dirName]; ok {
+		if meta, ok := metaByName[name]; ok {
+			node.Description = meta.Description
+			node.License = meta.License
+			node.Compatibility = meta.Compatibility
+			node.MCPs = meta.MCPs
+		} else if meta, ok := metaByDir[name]; ok {
 			node.Description = meta.Description
 			node.License = meta.License
 			node.Compatibility = meta.Compatibility
 			node.MCPs = meta.MCPs
 		}
-		node.Files, _ = walkSkillFiles(filepath.Join(s.skillDir, dirName))
+		// Category: page sidecar > SKILL.md field > inferred sidecar (see
+		// skill_category.go). SKILL.md 的非法枚举值原样上报，供 UI 标错误。
+		md, _ := os.ReadFile(mdPath)
+		side := catBySkill[name]
+		node.Category, node.CategorySource, node.CategoryInvalid =
+			skillCategoryEffective(side.Category, side.Source, skillCategoryFromFrontmatter(md))
+		if isFile {
+			node.Files = []string{e.Name()}
+		} else {
+			node.Files, _ = walkSkillFiles(filepath.Join(s.skillDir, name))
+		}
 		if node.Files == nil {
 			node.Files = []string{}
 		}
 		nodes = append(nodes, node)
 	}
-	writeJSON(w, 200, map[string]any{"skills": nodes})
+	writeJSON(w, 200, map[string]any{"skills": nodes, "categories": skillCategories})
 }
 
 // fsSkillUsage returns one skill's recent invocations, newest first (detail panel).
@@ -1134,6 +1223,9 @@ func (s *Server) fsCreateSkill(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
+	// 新技能：导入时各跑一次——分类关键词推断 + 全文索引刷新。
+	s.inferAndSaveSkillCategory(body.Name, body.Description)
+	s.scheduleSkillDocsRefresh(body.Name)
 	writeJSON(w, 201, map[string]any{"name": body.Name})
 }
 
@@ -1438,6 +1530,13 @@ func (s *Server) fsUploadSkill(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "安装失败："+err.Error())
 		return
 	}
+	// 新导入：导入时各跑一次——分类关键词推断 + 全文索引刷新。
+	desc := ""
+	if md, err := os.ReadFile(filepath.Join(skillPath, "SKILL.md")); err == nil {
+		desc = skillFrontmatterMap(md)["description"]
+	}
+	s.inferAndSaveSkillCategory(name, desc)
+	s.scheduleSkillDocsRefresh(name)
 	writeJSON(w, 201, map[string]any{"name": name, "files": entries})
 }
 
@@ -1469,6 +1568,13 @@ func (s *Server) fsDeleteSkill(w http.ResponseWriter, r *http.Request) {
 	if err := os.RemoveAll(filepath.Join(s.skillDir, name)); err != nil {
 		writeErr(w, 500, err.Error())
 		return
+	}
+	// 清掉该技能的 sidecar 分类与全文索引（best-effort，失败只告警）。
+	if err := pg.DeleteSkillCategory(name); err != nil {
+		log.Printf("[skills] 清理分类失败 %s: %v", name, err)
+	}
+	if err := pg.DeleteSkillDocsForSkill(name); err != nil {
+		log.Printf("[skills] 清理索引失败 %s: %v", name, err)
 	}
 	writeJSON(w, 200, map[string]any{"deleted": name})
 }
@@ -1532,8 +1638,11 @@ func skillRelPath(file string) (string, string) {
 	}
 	// 4. Normalize and final safety re-check after Clean.
 	//    filepath.Clean removes redundant separators and resolves single dots.
-	clean := filepath.Clean(file)
-	if clean == "." || filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") {
+	//    但它在 Windows 上会把 '/' 换成 '\' —— 技能内相对路径是展示、上传、
+	//    打包共用的 portable 形式（skill_docs.go 同样 ToSlash），泄漏 '\'
+	//    会让前端的文件树与上传路径对不上，所以统一回成 '/'。
+	clean := filepath.ToSlash(filepath.Clean(file))
+	if clean == "." || path.IsAbs(clean) || strings.HasPrefix(clean, "..") {
 		return "", "invalid path"
 	}
 	return clean, ""
@@ -1554,6 +1663,9 @@ func walkSkillFiles(root string) ([]string, error) {
 		if relErr != nil || rel == "." {
 			return nil
 		}
+		// 与 skillRelPath / skill_docs 同一口径：相对路径一律回 '/'，
+		// 否则 Windows 上列出来的 "scripts\run.py" 和上传用的 "scripts/run.py" 对不上。
+		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
 			entries = append(entries, rel+"/")
 		} else {
@@ -1642,6 +1754,8 @@ func (s *Server) fsWriteFile(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
+	// 文件变更 → 定向刷新该技能的全文索引（后台，不阻塞响应）。
+	s.scheduleSkillDocsRefresh(name)
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
@@ -1695,6 +1809,8 @@ func (s *Server) fsDeletePath(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
+	// 文件删除 → 定向刷新该技能的全文索引（后台）。
+	s.scheduleSkillDocsRefresh(name)
 	writeJSON(w, 200, map[string]any{"deleted": file})
 }
 

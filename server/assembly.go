@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log"
 	"path/filepath"
@@ -41,8 +42,13 @@ func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]actool.Cor
 			if allReg, err := skill.LoadDir(skillDir); err == nil && allReg != nil {
 				reg = skill.NewRegistry()
 				for _, s := range allReg.List() {
-					// match by directory name (Base of Dir), not by skill display Name
-					if s.Dir != "" && nameSet[filepath.Base(s.Dir)] {
+					// 目录式技能按目录名匹配；单文件技能（skills/xxx.md）的 Dir 是
+					// skills 根目录，Base(Dir) 永远是 "skills"，只能按技能名匹配。
+					base := ""
+					if s.Dir != "" {
+						base = filepath.Base(s.Dir)
+					}
+					if nameSet[base] || nameSet[s.Name] {
 						reg.Add(s)
 					}
 				}
@@ -83,15 +89,29 @@ func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]actool.Cor
 				if !directVisible && !skillGated {
 					continue // neither directly visible nor referenced by a visible skill
 				}
-				cl, err := connectMCP(ctx, m)
+				cl, err := connectMCPWithRetry(ctx, m)
 				if err != nil {
-					log.Printf("[mcp] %s 连接失败: %v", m.Name, err)
+					// 装配被取消（暂停任务、删任务、会话/运行中断）不是 MCP 的故障：
+					// 每个 server 都刷一条红色「连接失败」会把取消误报成故障。
+					if ctx.Err() != nil || errors.Is(err, context.Canceled) {
+						continue
+					}
+					// 真正的连不上：只说清影响（该 server 的工具本次不加载），
+					// 并点明下次装配会再试，避免被读成「MCP 坏了 / 平台坏了」。
+					log.Printf("[mcp] %s 本次连接失败，该 server 的工具本次不加载（下次装配会重试）: %v", m.Name, err)
 					continue
 				}
 				closers = append(closers, cl)
-				ts, err := cl.Tools(ctx)
+				// tools/list 也限时：握手成功但列表调用卡住的 server 同样会冻住
+				// 这次装配（进而冻住整次 run —— 见 mcpConnectTimeout 的注释）。
+				tctx, tcancel := context.WithTimeout(ctx, mcpConnectTimeout)
+				ts, err := cl.Tools(tctx)
+				tcancel()
 				if err != nil {
-					log.Printf("[mcp] %s tools/list 失败: %v", m.Name, err)
+					if ctx.Err() != nil || errors.Is(err, context.Canceled) {
+						continue
+					}
+					log.Printf("[mcp] %s 本次 tools/list 失败，该 server 的工具本次不加载: %v", m.Name, err)
 					continue
 				}
 				for _, t := range ts {
@@ -177,6 +197,20 @@ func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]actool.Cor
 		}
 		return extra, def, cleanup
 	}
+
+	// 技能预查接线（agent/skills_preflight.go）：把技能根目录交给 agent 包，再给它一个
+	// 「某 agent 可见哪些技能」的查询器——预查只推该 agent 真正能调的技能。
+	// 与 ToolAugment 同一处装配，保证两边的可见性口径永远是同一个数据源。
+	agent.SkillDirForPreflight = skillDir
+	agent.VisibleSkillsForAgent = func(agentKey string) []string {
+		a, err := pg.GetAgentByKey(agentKey)
+		if err != nil || a == nil {
+			return nil
+		}
+		names, _ := pg.AgentSkillNames(a.ID)
+		return names
+	}
+	log.Printf("[skills] 预查已接线: dir=%s", skillDir)
 }
 
 func idSet(ids []int64) map[int64]bool {
@@ -320,9 +354,23 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool) {
 				}
 			}
 		}
+		// 批 5 B4:只有 worker 的 BashEnv 注入了 ARTEX_UA(见 worker.go uaEnv),
+		// UA 纪律说明也只绑 worker 的 Bash 描述,其他 agent 无此变量、不 dangling。
+		if agentKey == "worker" {
+			for i, t := range out {
+				if t.Name() == "Bash" {
+					out[i] = agent.DecorateTool(t, t.Description()+bashUANote, t.InputSchema())
+					break
+				}
+			}
+		}
 		return out
 	}
 }
+
+// bashUANote 是批 5 B4 追加进 worker Bash 描述的 UA 使用纪律(与
+// bashInteractiveShellNote 同一套代码固定追加法,DB 描述覆盖不掉)。
+const bashUANote = "\n\nHTTP 客户端(curl/httpx 等)统一使用 $ARTEX_UA 作为 User-Agent(本任务稳定分配,任务内不要更换);禁止裸 Chrome UA+库 TLS 之外的组合伪装(UA/TLS 指纹失配正是反 AI 蜜罐的触发器);疑似反 AI 陷阱的目标改用 browser MCP 访问。"
 
 func contains(ss []string, v string) bool {
 	for _, s := range ss {

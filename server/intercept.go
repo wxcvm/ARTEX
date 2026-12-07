@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/guard"
 	"github.com/Autumn-27/artex/intercept"
@@ -25,7 +26,112 @@ const judgeWorkerLane = "judge"
 // chatGuard returns a guard wired with the manager's interceptor, used for chat
 // conversations. Called once per applyLLM so a new LLM config always gets a fresh guard.
 func (s *Server) chatGuard() *guard.Guard {
-	return guard.NewWithInterceptor(s.m.interceptor)
+	g := guard.NewWithInterceptor(s.m.interceptor)
+	g.SetBanHandler(s.makeBanHandler()) // 代理池：对话里的 Bash 也检测封禁
+	return g
+}
+
+// settingRoEEnforcement is the settings 键 for the RoE scope-enforcement mode:
+// "off" | "warn"(默认) | "strict". See guard.RoEConfig.
+const settingRoEEnforcement = "roe_enforcement"
+
+// RoE 模式的三态取值。空/未知一律按 warn 处理 —— 与 guard.RoEConfig.mode() 的默认一致。
+const (
+	roeModeOff    = "off"
+	roeModeWarn   = "warn"
+	roeModeStrict = "strict"
+)
+
+// normalizeRoEMode 把任意输入收敛成三态之一（空/未知 → warn）。
+func normalizeRoEMode(v string) string {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case roeModeOff:
+		return roeModeOff
+	case roeModeStrict:
+		return roeModeStrict
+	default:
+		return roeModeWarn
+	}
+}
+
+// roeEnforcementValue 回显当前【生效值】给 UI：库里没写过这行时也必须回 warn，
+// 否则界面上的选择器是空的、看不出实际行为。
+func roeEnforcementValue(pg *db.DB) string {
+	v, _, _ := pg.GetSetting(settingRoEEnforcement)
+	return normalizeRoEMode(v)
+}
+
+// agentGuard returns a fresh guard wired with the manager's interceptor, used
+// for chat conversations and for the planner / main-agent. Each agent build
+// gets its own guard instance so a new LLM config never shares audit state with
+// the old one.
+func (s *Server) agentGuard() *guard.Guard {
+	g := guard.NewWithInterceptor(s.m.interceptor)
+	g.SetRoE(newRoEConfig(s.m.pg))
+	g.SetEgress(s.m.egress)             // 批 5 B2 出口审查:chat/planner/mainagent 同样过敏感指纹拦截
+	g.SetBanHandler(s.makeBanHandler()) // IP 代理池:目标按 IP 封了自动换节点
+	return g
+}
+
+// newRoEConfig builds the guard RoE wiring backed by pg: mode from the
+// roe_enforcement settings 键, scope rules lazily read from task_scope per call
+// (范围随 add_task_scope 即时生效,guard 不缓存)。
+func newRoEConfig(pg *db.DB) guard.RoEConfig {
+	return guard.RoEConfig{
+		Mode: func() string {
+			v, _, _ := pg.GetSetting(settingRoEEnforcement)
+			return v
+		},
+		Scope: func(taskID int64) []guard.ScopeRule {
+			// 用展开版：company 类型的 scope 要展开成该公司名下 domain/net，
+			// 否则 scopeRulesFromRows 会静默跳过，出口守卫一条规则都看不见
+			// （Check 恒 ScopeUnknown → 全放行，连 warn 都没有）。
+			rows, err := pg.Assets().TaskScopeExpanded(taskID)
+			if err != nil {
+				rows, err = pg.Assets().ListTaskScope(taskID)
+			}
+			if err != nil {
+				// 读取失败按未登记范围处理(Unknown → 放行),与覆盖度 fail-open 一致。
+				return nil
+			}
+			return scopeRulesFromRows(rows)
+		},
+		TaskIDOf: func(ctx context.Context) int64 {
+			return agent.RunInfoFrom(ctx).TaskID
+		},
+	}
+}
+
+// scopeRulesFromRows normalizes db task_scope rows into guard scope rules:
+// root_domain/subdomain → domain;ip(/32、/128 网段)与 cidr → cidr;icp 原样;
+// company/keyword 无可匹配的主机值,跳过(keyword 本来就是死规则)。
+func scopeRulesFromRows(rows []db.TaskScope) []guard.ScopeRule {
+	out := make([]guard.ScopeRule, 0, len(rows))
+	for _, r := range rows {
+		switch r.Kind {
+		case "root_domain", "subdomain":
+			if r.Domain != "" {
+				out = append(out, guard.ScopeRule{Kind: "domain", Value: r.Domain})
+			}
+		case "ip", "cidr":
+			if r.Net != "" {
+				out = append(out, guard.ScopeRule{Kind: "cidr", Value: r.Net})
+			}
+		case "icp":
+			if r.Value != "" {
+				out = append(out, guard.ScopeRule{Kind: "icp", Value: r.Value})
+			}
+		case "keyword":
+			// keyword 是提示性自由文本，没法直接比对主机。
+			// 但也不能静默丢掉 —— 丢掉等于 matcher 认为"这个任务没有任何规则"，
+			// 全放行。保留成一条 keyword 规则，让 matcher 知道"有规则但判不了"，
+			// 走 ask 而不是放行。
+			if r.Value != "" {
+				out = append(out, guard.ScopeRule{Kind: "keyword", Value: r.Value})
+			}
+		}
+	}
+	return out
 }
 
 // wireInterceptReviewer installs the LLM fallback judge into the interceptor. The
@@ -66,7 +172,9 @@ func reviewCompletion(ctx context.Context, prov llm.Provider, prompt string, inp
 	if err != nil {
 		return "", err
 	}
-	return streamCollectText(ctx, prov, prompt, string(user))
+	// 整个 ReviewInput(工具参数/历史/任务背景)都含目标侧可控文本,按不可信数据
+	// 包裹后再喂给裁判模型,防止其中的注入文本被当成指令。
+	return streamCollectText(ctx, prov, prompt, agent.WrapUntrustedData("tool-input", string(user)))
 }
 
 // streamCollectText runs a single non-streaming-style completion (thinking off,
@@ -155,6 +263,10 @@ func (s *Server) interceptUpdateRule(w http.ResponseWriter, r *http.Request) {
 	}
 	rule, err := pg.UpdateInterceptRule(id, req.Name, req.MatchTarget, req.MatchType, req.Pattern, req.Action, req.Message, req.Priority, req.Enabled, req.TimeoutEnabled, req.TimeoutSeconds, req.TimeoutAction)
 	if err != nil {
+		if errors.Is(err, db.ErrBuiltinRule) {
+			writeErr(w, 400, err.Error())
+			return
+		}
 		writeErr(w, 500, err.Error())
 		return
 	}
@@ -173,6 +285,10 @@ func (s *Server) interceptDeleteRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := pg.DeleteInterceptRule(id); err != nil {
+		if errors.Is(err, db.ErrBuiltinRule) {
+			writeErr(w, 400, err.Error())
+			return
+		}
 		writeErr(w, 500, err.Error())
 		return
 	}
@@ -198,6 +314,10 @@ func (s *Server) interceptToggleRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := pg.ToggleInterceptRule(id, req.Enabled); err != nil {
+		if errors.Is(err, db.ErrBuiltinRule) {
+			writeErr(w, 400, err.Error())
+			return
+		}
 		writeErr(w, 500, err.Error())
 		return
 	}
@@ -376,6 +496,32 @@ func (s *Server) interceptDecide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+// --- guard auto-allow (一键放行) ---
+
+// guardAutoAllowGet returns the current auto-allow status, including the
+// remaining validity seconds. Expiry is enforced lazily on read.
+func (s *Server) guardAutoAllowGet(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, s.m.interceptor.AutoAllowStatus())
+}
+
+// guardAutoAllowSet enables/disables the one-click auto-allow switch. When
+// enabling, hours 夹逼到 {2,4,8};when disabling, hours is ignored.
+func (s *Server) guardAutoAllowSet(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Enabled bool `json:"enabled"`
+		Hours   int  `json:"hours"`
+	}
+	if err := decode(r, &req); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	if err := s.m.interceptor.SetAutoAllow(req.Enabled, req.Hours); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, s.m.interceptor.AutoAllowStatus())
 }
 
 // --- tool-config (全局工具拦截范围) ---

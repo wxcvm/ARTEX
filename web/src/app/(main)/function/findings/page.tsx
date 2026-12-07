@@ -125,7 +125,17 @@ const EMPTY_STATS: FindingStats = {
   medium: 0,
   low: 0,
   vulnclasses: [],
+  surfaces: [],
   tasks: [],
+};
+
+// 严重度圆点走 --severity-* 令牌（globals.css 全局默认 + neon preset 覆盖为霓虹版），
+// 不再写死调色板，换主题时自动跟随。
+const SEVERITY_DOT: Record<string, string> = {
+  critical: "bg-[var(--severity-critical)]",
+  high: "bg-[var(--severity-high)]",
+  medium: "bg-[var(--severity-medium)]",
+  low: "bg-[var(--severity-low)]",
 };
 
 export default function FindingsPage() {
@@ -133,6 +143,7 @@ export default function FindingsPage() {
   const [severity, setSeverity] = React.useState<"all" | Severity>("all");
   const [status, setStatus] = React.useState<"all" | FindingStatus>("all");
   const [vulnclass, setVulnclass] = React.useState<string>("all");
+  const [surface, setSurface] = React.useState<string>("all");
   const [task, setTask] = React.useState<string>("all");
   const [sort, setSort] = React.useState<"severity" | "time">("severity");
   const [search, setSearch] = React.useState("");
@@ -162,7 +173,12 @@ export default function FindingsPage() {
   const retestRefreshVersion = React.useRef(0);
   const [deepenDescription, setDeepenDescription] = React.useState("");
   const [deepening, setDeepening] = React.useState(false);
-  const filterFingerprint = JSON.stringify([severity, status, vulnclass, task, sort, query]);
+  // 旧的持久化状态可能同时保存了严重度和攻击面；这里保证只有一个是生效的。
+  React.useEffect(() => {
+    if (severity !== "all" && surface !== "all") setSurface("all");
+  }, [severity, surface]);
+
+  const filterFingerprint = JSON.stringify([severity, status, vulnclass, task, sort, query, surface]);
   const activeFilterFingerprint = React.useRef(filterFingerprint);
   activeFilterFingerprint.current = filterFingerprint;
 
@@ -201,6 +217,7 @@ export default function FindingsPage() {
           severity?: unknown;
           status?: unknown;
           vulnclass?: unknown;
+          surface?: unknown;
           task?: unknown;
           sort?: unknown;
         };
@@ -212,6 +229,7 @@ export default function FindingsPage() {
           setStatus(parsed.status as "all" | FindingStatus);
         }
         if (typeof parsed.vulnclass === "string" && parsed.vulnclass) setVulnclass(parsed.vulnclass);
+        if (typeof parsed.surface === "string" && parsed.surface) setSurface(parsed.surface);
         if (typeof parsed.task === "string" && parsed.task) setTask(parsed.task);
         if (parsed.sort === "severity" || parsed.sort === "time") setSort(parsed.sort);
       } catch {
@@ -225,9 +243,9 @@ export default function FindingsPage() {
     if (!preferencesHydrated) return;
     setLocalStorageValue(
       FINDING_LIST_PREFERENCE_KEY,
-      JSON.stringify({ view, severity, status, vulnclass, task, sort }),
+      JSON.stringify({ view, severity, status, vulnclass, surface, task, sort }),
     );
-  }, [preferencesHydrated, severity, sort, status, task, view, vulnclass]);
+  }, [preferencesHydrated, severity, sort, status, surface, task, view, vulnclass]);
 
   React.useEffect(() => {
     const timer = window.setTimeout(() => setQuery(search.trim()), 300);
@@ -286,7 +304,7 @@ export default function FindingsPage() {
       await api.exportFindings({
         format: exportFormat,
         scope: exportScope,
-        filters: { severity, status, vulnclass, task, query, sort },
+        filters: { severity, status, vulnclass, task, query, sort, surface },
         ids: [...selectedIds],
       });
       setExportOpen(false);
@@ -330,6 +348,7 @@ export default function FindingsPage() {
         task,
         query,
         sort,
+        surface,
         assetScope: activeAssetScope ?? undefined,
       });
       if (request !== flatRequest.current || activeFilterFingerprint.current !== requestFilter) return;
@@ -339,7 +358,7 @@ export default function FindingsPage() {
       // Polling keeps the last successful snapshot visible.
       setFlat((current) => ({ ...current, loading: false }));
     }
-  }, [activeAssetScope, filterFingerprint, flatPage, flatPageSize, severity, status, vulnclass, task, query, sort]);
+  }, [activeAssetScope, filterFingerprint, flatPage, flatPageSize, severity, status, vulnclass, task, query, sort, surface]);
 
   // loadAssetTree 取整棵资产树。树不随选中节点变化(否则选一下就塌成一条链),
   // 所以这里不带 assetScope。
@@ -349,7 +368,7 @@ export default function FindingsPage() {
     const request = ++assetTreeRequest.current;
     setAssetTree((current) => ({ ...current, loading: true }));
     try {
-      const result = await api.findingAssetTree({ severity, status, vulnclass, task, query, sort });
+      const result = await api.findingAssetTree({ severity, status, vulnclass, task, query, sort, surface });
       if (request !== assetTreeRequest.current || activeFilterFingerprint.current !== requestFilter) return;
       setAssetTree({
         nodes: result.nodes ?? [],
@@ -364,7 +383,7 @@ export default function FindingsPage() {
       setAssetTree((current) => ({ ...current, loading: false }));
       toast.error(`资产树加载失败：${(e as Error).message}`);
     }
-  }, [filterFingerprint, severity, status, vulnclass, task, query, sort]);
+  }, [filterFingerprint, severity, status, vulnclass, task, query, sort, surface]);
 
   const refreshGroups = React.useCallback(async () => {
     const requestFilter = filterFingerprint;
@@ -380,6 +399,7 @@ export default function FindingsPage() {
         task,
         query,
         sort,
+        surface,
       });
       if (request !== groupsRequest.current || activeFilterFingerprint.current !== requestFilter) return;
       setGroups(result.items);
@@ -388,7 +408,7 @@ export default function FindingsPage() {
     } catch {
       // Polling keeps the last successful snapshot visible.
     }
-  }, [filterFingerprint, page, pageSize, severity, status, vulnclass, task, query, sort]);
+  }, [filterFingerprint, page, pageSize, severity, status, vulnclass, task, query, sort, surface]);
 
   const loadGroup = React.useCallback(
     async (key: string, groupPage: number, groupPageSize: number) => {
@@ -417,6 +437,7 @@ export default function FindingsPage() {
           task: key,
           query,
           sort,
+          surface,
         });
         if (groupRequests.current[key] !== request || activeFilterFingerprint.current !== requestFilter) return;
         setGroupFindings((current) => ({
@@ -751,18 +772,12 @@ export default function FindingsPage() {
     }
   }
 
-  const statCards = [
-    { label: "发现总数", value: stats.total, icon: BugIcon },
-    { label: "待处理", value: stats.pending, tone: "text-amber-500", icon: ClockIcon },
-    { label: "严重", value: stats.critical, tone: "text-rose-600", icon: ShieldAlertIcon },
-    { label: "高危", value: stats.high, tone: "text-red-500", icon: TriangleAlertIcon },
-    { label: "中危", value: stats.medium, tone: "text-amber-500", icon: TriangleAlertIcon },
-    { label: "低危", value: stats.low, tone: "text-slate-500", icon: InfoIcon },
-  ];
+
 
   // 导出弹窗里「当前筛选」的条数:两个视图的筛选一致,只是统计口径来源不同。
   // 平铺与资产视图共用 flat 列表状态,分组视图的口径来自组接口的 finding_total。
   const filteredTotal = view === "grouped" ? total : flat.total;
+  const surfaceTotal = (stats.surfaces ?? []).reduce((sum, item) => sum + item.count, 0);
   const assetPath = React.useMemo(
     () => (view === "asset" ? assetPathOf(assetTree.nodes, assetScope) : []),
     [assetScope, assetTree.nodes, view],
@@ -816,38 +831,125 @@ export default function FindingsPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">发现</h1>
+          <h1 className="text-xl font-semibold tracking-tight">漏洞发现</h1>
           <p className="text-muted-foreground text-sm">跨任务漏洞汇总</p>
         </div>
-        <Tabs value={view} onValueChange={(v) => setView(v as FindingView)}>
-          <TabsList>
-            <TabsTrigger value="flat">全部发现</TabsTrigger>
-            <TabsTrigger value="grouped">按任务分组</TabsTrigger>
-            <TabsTrigger value="asset">按资产</TabsTrigger>
-          </TabsList>
-        </Tabs>
       </div>
-      <div className="flex flex-1 flex-col gap-4 md:gap-6">
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          {statCards.map((stat) => {
-            const StatIcon = stat.icon;
-            return (
-              <Card key={stat.label} className="gap-1 py-4">
-                <CardHeader className="px-4">
-                  <CardDescription>{stat.label}</CardDescription>
-                  <CardTitle className={cn("flex items-center gap-2 text-2xl tabular-nums", stat.tone)}>
-                    <StatIcon className="size-5" aria-hidden="true" />
-                    {stat.value}
-                  </CardTitle>
-                </CardHeader>
-              </Card>
-            );
-          })}
-        </div>
+      <div className="flex min-h-0 flex-1 gap-4 md:gap-6">
+        <aside className="w-64 shrink-0 space-y-4 overflow-y-auto">
+          <Card className="gap-0 py-2">
+            <CardHeader className="px-3 py-2">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <span className="h-3.5 w-1 rounded-full bg-rose-500" />
+                严重度
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-1.5 pb-1.5">
+              {(
+                [
+                  ["all", "全部", stats.total],
+                  ["critical", "严重", stats.critical],
+                  ["high", "高危", stats.high],
+                  ["medium", "中危", stats.medium],
+                  ["low", "低危", stats.low],
+                ] as const
+              ).map(([value, label, count]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => {
+                    setSeverity(value);
+                    setSurface("all");
+                    setFlatPage(1);
+                    setPage(1);
+                  }}
+                  className={cn(
+                    "flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-sm transition-colors",
+                    severity === value ? "bg-accent font-medium" : "hover:bg-accent/50",
+                  )}
+                >
+                  <span className="flex items-center gap-2">
+                    {value !== "all" && (
+                      <span className={cn("size-1.5 rounded-full", SEVERITY_DOT[value])} />
+                    )}
+                    {label}
+                  </span>
+                  <span className="tabular-nums text-muted-foreground">{count}</span>
+                </button>
+              ))}
+            </CardContent>
+          </Card>
 
-        <div className="flex flex-wrap items-center gap-2">
+          <Card className="gap-0 py-2">
+            <CardHeader className="flex flex-row items-center justify-between px-3 py-2">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <span className="h-3.5 w-1 rounded-full bg-orange-500" />
+                攻击面
+              </CardTitle>
+              {surface !== "all" && (
+                <button
+                  type="button"
+                  className="text-[11px] text-muted-foreground hover:text-foreground"
+                  onClick={() => {
+                    setSurface("all");
+                    setFlatPage(1);
+                    setPage(1);
+                  }}
+                >
+                  重置
+                </button>
+              )}
+            </CardHeader>
+            <CardContent className="px-1.5 pb-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setSurface("all");
+                  setFlatPage(1);
+                  setPage(1);
+                }}
+                className={cn(
+                  "flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-sm transition-colors",
+                  surface === "all" ? "bg-accent font-medium" : "hover:bg-accent/50",
+                )}
+              >
+                <span>全部攻击面</span>
+                <span className="tabular-nums text-muted-foreground">{surfaceTotal}</span>
+              </button>
+              {(stats.surfaces ?? []).map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => {
+                    setSurface(item.key);
+                    setSeverity("all");
+                    setFlatPage(1);
+                    setPage(1);
+                  }}
+                  className={cn(
+                    "flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-sm transition-colors",
+                    surface === item.key ? "bg-accent font-medium" : "hover:bg-accent/50",
+                  )}
+                >
+                  <span className="min-w-0 truncate">{item.label}</span>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">{item.count}</span>
+                </button>
+              ))}
+            </CardContent>
+          </Card>
+        </aside>
+
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Tabs value={view} onValueChange={(v) => setView(v as FindingView)}>
+              <TabsList>
+                <TabsTrigger value="flat">全部发现</TabsTrigger>
+                <TabsTrigger value="grouped">按任务分组</TabsTrigger>
+                <TabsTrigger value="asset">按资产</TabsTrigger>
+              </TabsList>
+            </Tabs>
           <InputGroup className="w-full sm:w-72">
             <InputGroupInput
               type="search"
@@ -861,28 +963,6 @@ export default function FindingsPage() {
             </InputGroupAddon>
           </InputGroup>
 
-          <ToggleGroup
-            type="single"
-            value={severity}
-            onValueChange={(value) => value && setSeverity(value as "all" | Severity)}
-            variant="outline"
-            size="sm"
-            spacing={0}
-          >
-            {(
-              [
-                ["all", "全部"],
-                ["critical", "严重"],
-                ["high", "高危"],
-                ["medium", "中危"],
-                ["low", "低危"],
-              ] as const
-            ).map(([val, label]) => (
-              <ToggleGroupItem key={val} value={val} aria-label={`按${label}等级筛选`}>
-                {label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
 
           <Select value={status} onValueChange={(v) => setStatus(v as "all" | FindingStatus)}>
             <SelectTrigger size="sm" className="w-32">
@@ -898,19 +978,6 @@ export default function FindingsPage() {
             </SelectContent>
           </Select>
 
-          <Select value={vulnclass} onValueChange={setVulnclass}>
-            <SelectTrigger size="sm" className="w-40">
-              <SelectValue placeholder="漏洞类型" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">全部类型</SelectItem>
-              {stats.vulnclasses.map((vc) => (
-                <SelectItem key={vc} value={vc}>
-                  {vc}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
 
           <Select value={task} onValueChange={setTask}>
             <SelectTrigger size="sm" className="w-48">
@@ -959,6 +1026,7 @@ export default function FindingsPage() {
           </div>
         </div>
 
+        <div className="min-h-0 flex-1 overflow-y-auto">
         {view === "flat" && flatListCard}
 
         {view === "asset" && (
@@ -1126,6 +1194,8 @@ export default function FindingsPage() {
             />
           </div>
         )}
+        </div>
+        </div>
       </div>
 
       {retestFinding?.finding_id ? (

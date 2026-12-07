@@ -18,14 +18,21 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Autumn-27/artex/agent"
+	"github.com/Autumn-27/artex/c2"
+	"github.com/Autumn-27/artex/config"
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/intercept"
+	"github.com/Autumn-27/artex/kb"
 	"github.com/Autumn-27/artex/llmpool"
 	"github.com/Autumn-27/artex/llmrec"
 	"github.com/Autumn-27/artex/report"
+	"github.com/Autumn-27/artex/session"
+	stagepkg "github.com/Autumn-27/artex/stage"
 	"github.com/Autumn-27/artex/traffic"
+	"github.com/Autumn-27/artex/tunnel"
 	"github.com/Autumn-27/norma/llm"
 	actool "github.com/Autumn-27/norma/tool"
 	"github.com/Autumn-27/norma/transcript"
@@ -44,7 +51,35 @@ type Server struct {
 	ctx    context.Context
 
 	skillDir string // root directory for skill subdirectories
-	jwtKey   []byte // HS256 signing key loaded from / generated into dataDir/jwt.key
+	dataDir  string // 数据根目录（tools/ 与 proxy-pool/ 都在下面；
+	// 代理池找 mihomo 二进制要用）
+	jwtKey    []byte              // HS256 signing key loaded from / generated into dataDir/jwt.key
+	gate      *Gate               // 反测绘伪装门控(F14,见 gate.go);nil = 关闭
+	stage     *stagepkg.Manager   // 受管文件投递暂存(F13,见 stage.go);nil = 降级关闭
+	sessReg   *session.Registry   // 立足点会话注册表(期 1a,见 session.go);nil = DB 未就绪
+	sessStore *db.SessionStore    // 会话落库访问层(secret AES-GCM,密钥由 jwtKey 派生)
+	credStore *db.CredentialStore // 凭据落库访问层(期 2,secret AES-GCM,与 sessions 不同域标签)
+	tunnels   *tunnel.Manager     // 多层代理隧道(期 3a,见 tunnel.go);nil = DB 未就绪
+	reverse   *PenelopeHandler    // 反弹 shell handler(期 5,见 reverse.go);nil = DB 未就绪
+	c2Store   *db.C2Store         // 内置 C2 落库层(密钥/token AES-GCM)
+	// 入库员自动派发的去重状态（见 kb_curator_auto.go）。懒加载自 settings，
+	// 因为验证完成可能跨服务重启，纯内存集合会把同一批漏洞重派一遍。
+	kbCuratorMu    sync.Mutex
+	kbCuratorFired map[int64]bool
+	c2mgr          *c2.Manager // 内置 C2 监听器运行时(见 c2_server.go)
+	// c2ApprovalTimeout 是 C2 危险任务的审批等待上限（0 → 300s）。
+	c2ApprovalTimeout time.Duration
+	// c2ApproveCancels 让「取消任务」能立刻打断还在等审批的 HandleAsk，
+	// 而不是让提交端一直挂到 300s 超时。key = c2_tasks.id。
+	c2ApproveMu      sync.Mutex
+	c2ApproveCancels map[int64]context.CancelFunc
+	tickets          sseTicketStore // SSE 一次性票据(F6,见 auth.go),零值可用
+	authkv           authKV         // auth 持久层注入(测试用);nil = 走 m.pg
+	authLimit        authLimiter    // 认证端点按 IP 失败退避(见 ratelimit.go),零值可用
+
+	// kb is the cross-target knowledge base client (nil = not configured/disabled).
+	// Installed by main via SetKnowledge; the finding backfill hooks use it.
+	kb *kb.Client
 
 	// concMu serializes concurrency-cap decisions (admission + reconcile) so a
 	// scheduler tick and an HTTP settings change / task creation can't both count
@@ -86,6 +121,15 @@ type Server struct {
 	triggerQ      map[string][]triggeredRun
 	triggerActive map[string]int
 	triggerCfg    map[string]triggerBehavior
+
+	// triggerRunMu/triggerRunCount 给「每任务 × 每专家」的触发总量加上限
+	// （并发上限之外的第二道闸，防一个任务连爆几十次满上下文会话）。
+	// key = "<taskID>|<agentKey>"；进程内计数，重启归零。
+	triggerRunMu    sync.Mutex
+	triggerRunCount map[string]int
+	// pausedExperts 记录暂停时被取消的专家会话数，恢复时提示用户（key=taskID）。
+	pausedExpertsMu sync.Mutex
+	pausedExperts   map[string]int
 
 	// profChatAgents caches a per-profile ChatAgent (chat page), keyed by profile id.
 	// Built lazily on first use; invalidated when any profile is saved/activated/deleted
@@ -145,13 +189,26 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	if err != nil {
 		log.Fatalf("[auth] JWT key: %v", err)
 	}
-	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir, jwtKey: key, chatBusy: map[string]bool{},
+	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir, dataDir: dataDir, jwtKey: key, chatBusy: map[string]bool{},
 		chatCancel: map[string]context.CancelCauseFunc{}, triggerQ: map[string][]triggeredRun{},
 		triggerActive: map[string]int{}, triggerCfg: map[string]triggerBehavior{},
+		triggerRunCount: map[string]int{}, pausedExperts: map[string]int{},
 		profChatAgents: map[int64]*agent.ChatAgent{},
 		provByProfile:  map[int64]*provEntry{}, llmHealth: newLLMHealthRegistry(m.pg),
 		taskAgents: map[string]*taskAgentBundle{}, archiveWake: make(chan struct{}, 1)}
 	s.initSideQuestions()
+	// python 进程看门狗：清超时转后台后遗留的孤儿进程、限制总量。
+	// 详见 pysitter.go 顶部注释（Bash 工具超时不杀进程，会累积）。
+	s.startPythonSitter(ctx)
+	s.startCVEAutoSync(ctx)
+	s.initStage(dataDir) // 受管文件投递暂存(F13);失败降级为关闭,不影响启动
+	// IP 代理池：上次退出时若开着，重启后把 mihomo 拉回来；
+	// 拉不起来就清掉 global_proxy 退回直连，避免全流量打到一个死端口。
+	startSystemSampler(s.dataDir) // CPU/内存/磁盘后台采样，供仪表盘走势
+	go s.restoreProxyPool()
+	go s.watchProxyPool()       // 进程守护：mihomo 崩了自动拉起
+	go s.ensureBuiltinMCP()     // 内置 MCP（FOFA）：首次启动自动注册一条真实记录
+	checkToolsManifest(dataDir) // 期 6 外部工具清单自检(缺失常态,只打汇总日志)
 	// 熔断阈值/冷却是失败路径上的热参数，启动时把全局重试策略推给 Registry 一次；
 	// 之后每次保存策略再推一次（saveLLMRetryPolicy）。
 	s.applyRetryPolicy()
@@ -194,6 +251,10 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 			}
 			return a.WrapupPrompt, true
 		}
+		// 破甲模式：总开关 + 该 Agent 开关 + 文本非空，三条都满足才注入（角色闸在
+		// ArmorPromptFor 里，planner/goals 永不注入；worker/assistant/mainagent 需逐个打开）。
+		// 每次构建系统提示读一次，改完即时生效。
+		agent.ArmorResolver = m.ArmorPromptFor
 		// Wire DB-stored wrap-up turn budgets. 0 / missing → built-in per-agent default.
 		agent.WrapupMaxTurnsOverride = func(key string) (int, bool) {
 			a, err := m.pg.GetAgentByKey(key)
@@ -219,11 +280,26 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		}
 		wireAgentAugment(m.pg, s.skillDir, s.hostTools) // 可见 skills/MCP + 流量/编排 host 工具装配进 agent 工具集
 		domainReg := buildDomainReg(m.Assets())
-		wireTools(m.pg, domainReg) // 内置工具表：按 agent 过滤 + 覆盖描述/schema + 注入默认值
-		seedPrompts(m.pg)          // 内置 agent 默认提示词正文播种进 agent_prompts(仅空时)
-		s.seedOrchestrationTools() // P2 跨任务编排工具 seed 进 tools 表(可按 agent 绑定)
+		wireTools(m.pg, domainReg)      // 内置工具表：按 agent 过滤 + 覆盖描述/schema + 注入默认值
+		seedPrompts(m.pg)               // 内置 agent 默认提示词正文播种进 agent_prompts(仅空时)
+		s.seedOrchestrationTools()      // P2 跨任务编排工具 seed 进 tools 表(可按 agent 绑定)
+		s.seedStageShareTool()          // F13 受管文件投递工具 seed 进 tools 表(默认绑 worker)
+		s.initSessions()                // 期 1a 立足点会话子系统:Registry + 启动恢复(DB 存活会话)
+		s.seedSessionTools()            // 会话工具 seed 进 tools 表(默认绑 worker)
+		s.initCredentials()             // 期 2 凭据一等实体:落库访问层(secret AES-GCM)
+		s.seedCredentialTools()         // 凭据工具 seed 进 tools 表(默认绑 worker)
+		s.initTunnels(dataDir)          // 期 3a 多层代理隧道:Manager + 孤儿标 error + 健康巡检
+		s.seedTunnelTools()             // 隧道工具 seed 进 tools 表(默认绑 worker)
+		s.initReverse(dataDir)          // 期 5 反弹 handler:penelope 受管进程 + 上期 reverse 会话诚实标 dead
+		s.seedReverseTools()            // reverse_listen 工具 seed 进 tools 表(默认绑 worker)
+		s.initC2()                      // 内置 C2:监听器运行时 + 上期 running 标 stopped + 会话巡检
+		s.seedC2Tools()                 // C2 工具 seed 进 tools 表(worker + mainagent)
+		s.seedOperationalToolBindings() // 所有工具 seed 完之后再补绑（含 list_sessions）
 		if err := s.seedFindingRetester(); err != nil {
 			log.Printf("[retester] seed: %v", err)
+		}
+		if err := s.seedFindingVerifier(); err != nil { // 反证验证 agent(需求二方案甲)
+			log.Printf("[verifier] seed: %v", err)
 		}
 		go s.evidenceStore().RunGC(s.ctx)
 		s.seedPythonInterpreter()     // 自定义脚本工具:开机检测 python 解释器入库(仅空时)
@@ -234,6 +310,10 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		// Fill the tool cache for any enabled MCP that has none yet (notably the
 		// seeded browser MCP on first run). Async so it never blocks startup.
 		go s.discoverEmptyMCPsOnStartup()
+		// 技能库增强（schema §K）：分类推断对无归属技能批量跑一次；全文索引
+		// 启动增量刷新一次（之后靠 upload/create/write/delete 变更钩子 + 手动重建）。
+		go s.backfillSkillCategories()
+		go s.refreshAllSkillDocs()
 		logSink.SetDB(ctx, m.pg) // restore last 100 log rows and enable async persistence
 	}
 	// precedence: persisted DB config > env.
@@ -255,7 +335,23 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	s.restoreTaskRuntimes()
 	go s.reconcileConcurrency()
 	s.startTaskArchiveWorker()
-	s.wireInterceptReviewer() // LLM 兜底审批:未命中拦截规则的命令交给模型判定
+	s.wireInterceptReviewer()     // LLM 兜底审批:未命中拦截规则的命令交给模型判定
+	s.startSurfaceClassifier(ctx) // 发现页「攻击面」未分类项的 LLM 自动归类（5s 后首跑，之后每 10 分钟）
+	// 批 5 B2 出口审查:启动时向进程级共享 EgressGuard 注册平台敏感指纹
+	// (LLM key/jwt.key/gate 路径/PG 密码/callback_addr),所有任务的 guard 即时生效。
+	s.registerEgressFingerprints()
+	// 红队 VPS：回连地址优先用【已登记的 VPS】（跳板/监听宿主才是目标真正该回连的地方），
+	// 一台都没登记时回落 config.callback_addr（callbackHost 的原有路径）。
+	if s.m != nil && s.m.pg != nil {
+		vpsPreferredCallbackHost = func() (string, bool) { return preferredVPSHost(s.m.pg) }
+	}
+	// 首次启动时把随包工具登记进 tools 表。
+	// 必须放在这里：安装脚本执行时库和 schema 都还不存在（它们由本程序启动时创建），
+	// 只有到这一行，表才是就绪的。幂等，已有 shell 行就跳过。
+	s.autoBindLocalTools()
+	// 首次启动时导入随包的部署者配置（破甲预设 / 拦截规则 / agent 提示词 / settings）。
+	// 同样必须放在这里：安装脚本执行时库和表都还不存在。
+	s.seedDeployDefaults()
 	return s
 }
 
@@ -409,6 +505,20 @@ func (s *Server) webSearchFor(key string) agent.WebSearchOpts {
 	return o
 }
 
+// uaForTask 返回本任务稳定分配的客户端 UA(批 5 B4):池子读 settings 键
+// web_ua_pool(JSON 字符串数组,每次 run 现读、改池即时生效),未配置用默认池;
+// 选择是 hash(taskID) % len(pool),同一任务永远同一个。无 DB 时直接给默认池结果。
+func (s *Server) uaForTask(taskID int64) string {
+	if s.m == nil || s.m.pg == nil {
+		return agent.PickUA(nil, taskID)
+	}
+	raw, _, err := s.m.pg.GetSetting(settingWebUAPool)
+	if err != nil {
+		raw = ""
+	}
+	return agent.PickUA(agent.UAPoolFromSetting(raw), taskID)
+}
+
 // nonStreamingResolver returns a resolver capturing a profile's streaming choice.
 // The agents read it per run; a profile change rebuilds the agents (applyLLM),
 // so the captured value is always the one in effect for this build.
@@ -450,6 +560,11 @@ func (s *Server) applyLLM(cfg agent.Config) error {
 	s.cfgMu.Lock()
 	s.llmDirect = prov
 	s.cfgMu.Unlock()
+
+	// 每次 LLM 配置变更时重挂兜底模型（本地无反审查）。放在这里是因为
+	// 兜底用的是 llm_profiles 里的另一条 profile，主配置换了它也得跟着
+	// 重新解析一次。
+	s.refreshRefusalFallback()
 	// LLM 轮询(默认关):把激活配置包进故障转移链,当前配置不可用时自动切下一个。
 	// 只影响「走全局激活配置」的这条路径——agent 绑定 / 任务 pin 的走 providerForProfile,
 	// 默认仍然独占该配置(见 poolForBinding)。关闭或无备选时返回原 provider,行为不变。
@@ -472,7 +587,7 @@ func (s *Server) applyLLM(cfg agent.Config) error {
 	s.chatAgent = agent.NewChatAgent(prov, cfg.Model, s.m.dir, tx, win) // chat page runner
 	s.chatAgent.SetProxy(s.m.ProxyAddr(), s.m.ProxyCACert())
 	s.chatAgent.SetWebSearch(s.m.WebSearchOpts())
-	s.chatAgent.SetGuard(s.chatGuard())
+	s.chatAgent.SetGuard(s.agentGuard())
 	s.chatAgent.SetNonStreaming(nonStreamingResolver(cfg))
 	s.chatAgent.SetMaxTokens(maxTokensResolver(cfg))
 	s.chatAgent.SetNoaEnabled(s.m.NoaCompactionEnabled) // 实验功能:noa 上下文压缩(每 run 读)
@@ -481,6 +596,9 @@ func (s *Server) applyLLM(cfg agent.Config) error {
 	s.llmOn = true
 	s.cfgMu.Unlock()
 	s.invalidateTaskAgents()
+	// 批 5 B2 出口审查:applyLLM 是 LLM profile 变更的唯一漏斗(保存/激活/删除
+	// 都经 reapplyActiveProfile→applyLLM),在这里整体替换 llm_api_key 指纹。
+	s.registerEgressFingerprints()
 
 	// wake the active task so a task created while idle starts exploring.
 	if t := s.m.ActiveTask(); t != nil {
@@ -613,10 +731,9 @@ func (s *Server) chatAgentForProfile(id int64) *agent.ChatAgent {
 	ca := agent.NewChatAgent(s.poolForBinding(id, prov, cfg), cfg.Model, s.m.dir, tx, cfg.CompactionWindow())
 	ca.SetProxy(s.m.ProxyAddr(), s.m.ProxyCACert())
 	ca.SetWebSearch(s.m.WebSearchOpts())
-	ca.SetGuard(s.chatGuard())
+	ca.SetGuard(s.agentGuard())
 	ca.SetNonStreaming(nonStreamingResolver(cfg))
 	ca.SetMaxTokens(maxTokensResolver(cfg))
-	ca.SetNoaEnabled(s.m.NoaCompactionEnabled) // 实验功能:noa 上下文压缩(每 run 读)
 	s.profMu.Lock()
 	if ex := s.profChatAgents[id]; ex != nil { // lost the race → keep the winner
 		ca = ex
@@ -653,22 +770,69 @@ func (s *Server) Handler() http.Handler {
 
 	// Auth routes — exempt from JWT check (handled in requireAuth)
 	mux.HandleFunc("GET /api/auth/status", s.authStatus)
-	mux.HandleFunc("POST /api/auth/init", s.authInit)
-	mux.HandleFunc("POST /api/auth/login", s.authLogin)
-	mux.HandleFunc("POST /api/auth/change-password", s.authChangePassword)
+	// 三个认证入口统一套失败退避：5 次→30s / 10 次→5min / 20 次→30min（成功清零）。
+	// 没有这层，登录接口就是可无限爆破的（gate.go 那套限流只管伪装门控口令）。
+	mux.HandleFunc("POST /api/auth/init", s.rateLimitAuth(s.authInit))
+	mux.HandleFunc("POST /api/auth/login", s.rateLimitAuth(s.authLogin))
+	mux.HandleFunc("POST /api/auth/change-password", s.rateLimitAuth(s.authChangePassword))
+	mux.HandleFunc("POST /api/auth/refresh", s.authRefresh)
+	mux.HandleFunc("POST /api/auth/logout", s.authLogout)
+	// 游客只读入口(0.3.64)。**故意不放在 /api/auth/ 下**:那一整个前缀在
+	// requireAuth 里是免鉴权的,放进去等于谁都能给自己开游客账号。
+	mux.HandleFunc("POST /api/guest/access", s.authGuestConfig)
+	mux.HandleFunc("GET /api/guest/access", s.authGuestStatus)
+	mux.HandleFunc("GET /api/me", s.authMe)
+
+	// SSE 一次性票据(F6):凭 access token 换 60s 单用 ticket,EventSource 拼
+	// ?ticket= 连接,不再把 access token 放进 URL。
+	mux.HandleFunc("POST /api/sse-ticket", s.sseTicket)
 
 	mux.HandleFunc("GET /api/health", s.health)
 	mux.HandleFunc("GET /api/stats", s.stats)
+	mux.HandleFunc("GET /api/system/resources", s.systemResourcesHandler)
+	mux.HandleFunc("GET /api/sidebar-status", s.sidebarStatusHandler)
+	mux.HandleFunc("GET /api/mcp/presets", s.mcpPresetsHandler)
 	mux.HandleFunc("GET /api/logs", s.getLogs)
+	// 清空日志：DB + 内存环一起清，否则切页面又会从另一处捞出来
+	mux.HandleFunc("DELETE /api/logs", s.clearLogs)
+
+	// 出口代理列表：多出口切换。切换只改 settings.global_proxy，
+	// 所有既有流量路径自动跟着变（见 server/egress_proxies.go 顶部说明）。
+	mux.HandleFunc("GET /api/egress/proxies", s.egressList)
+	mux.HandleFunc("POST /api/egress/proxies", s.egressCreate)
+	mux.HandleFunc("PUT /api/egress/proxies/{id}", s.egressUpdate)
+	mux.HandleFunc("DELETE /api/egress/proxies/{id}", s.egressDelete)
+	mux.HandleFunc("POST /api/egress/proxies/{id}/activate", s.egressActivate)
+
+	// IP 代理池：贴订阅 URL → 解析节点 → 内置 mihomo 转本地 SOCKS5 → 自动切换
+	mux.HandleFunc("GET /api/proxy-pool", s.proxyPoolState)
+	mux.HandleFunc("POST /api/proxy-pool/fetch", s.proxyPoolFetch)
+	mux.HandleFunc("POST /api/proxy-pool/enable", s.proxyPoolEnable)
+	mux.HandleFunc("POST /api/proxy-pool/disable", s.proxyPoolDisable)
+	mux.HandleFunc("POST /api/proxy-pool/switch", s.proxyPoolSwitch)
+	mux.HandleFunc("POST /api/proxy-pool/test", s.proxyPoolTest)
+	mux.HandleFunc("POST /api/proxy-pool/rotate", s.proxyPoolRotateNow)
+	// 网关型代理池（CLIProxy / IPIDEA 这类：网关+账密，靠 sid 换出口 IP）
+	mux.HandleFunc("POST /api/proxy-pool/autoswitch", s.proxyPoolSetAutoSwitch)
+	mux.HandleFunc("POST /api/proxy-pool/gateway", s.proxyPoolSetGateway)
+	mux.HandleFunc("POST /api/proxy-pool/static", s.proxyPoolSetStatic)
+	mux.HandleFunc("POST /api/proxy-pool/gateway/refresh", s.proxyPoolRefreshGateway)
+	mux.HandleFunc("POST /api/proxy-pool/gateway/rotate-sid", s.proxyPoolRotateSID)
 	mux.HandleFunc("GET /api/logs/history", s.getLogsHistory)
 	mux.HandleFunc("GET /api/logs/stream", s.streamLogs)
 
+	// 垃圾清理：只回收数据库里已无主的会话/任务/归档与超期临时文件。
+	mux.HandleFunc("GET /api/maintenance/cleanup", s.getCleanup)
+	mux.HandleFunc("POST /api/maintenance/cleanup", s.postCleanup)
+
 	// 页面一键更新。走的是默认的 JWT 鉴权（auth.go 只放行 /api/auth/* 和
 	// /api/health），所以这几个改动程序自身的接口天然需要登录。
-	mux.HandleFunc("GET /api/update/check", s.updateCheck)
-	mux.HandleFunc("POST /api/update/apply", s.updateApply)
-	mux.HandleFunc("POST /api/update/rollback", s.updateRollback)
-	mux.HandleFunc("GET /api/update/stream", s.updateStream)
+	// 一键更新入口已关闭（0.3.16）：不再对 GitHub 检查/下载/换装，避免误触重启
+	// 中断正在跑的任务。实现与 selfupdate 包保留，需要时取消下面四行注释即可恢复。
+	// mux.HandleFunc("GET /api/update/check", s.updateCheck)
+	// mux.HandleFunc("POST /api/update/apply", s.updateApply)
+	// mux.HandleFunc("POST /api/update/rollback", s.updateRollback)
+	// mux.HandleFunc("GET /api/update/stream", s.updateStream)
 
 	mux.HandleFunc("GET /api/tasks", s.listTasks)
 	mux.HandleFunc("POST /api/tasks", s.createTask)
@@ -717,6 +881,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/tasks/{id}/scope", s.taskScopeList)
 	mux.HandleFunc("POST /api/tasks/{id}/scope", s.taskScopeAdd)
 	mux.HandleFunc("DELETE /api/tasks/{id}/scope/{sid}", s.taskScopeDelete)
+	mux.HandleFunc("GET /api/tasks/{id}/pending-scope", s.pendingScopeList)        // 期 4:待授权网段列表
+	mux.HandleFunc("POST /api/pending-scope/{id}/decide", s.pendingScopeDecide)    // 期 4:审批扩 scope
 	mux.HandleFunc("GET /api/tasks/{id}/goals", s.listGoals)                       // 目标管理:列出本任务全部目标
 	mux.HandleFunc("POST /api/tasks/{id}/goals", s.addGoal)                        // 目标管理:人工新增目标(复活任务)
 	mux.HandleFunc("PATCH /api/tasks/{id}/goals/{gid}", s.editGoal)                // 目标管理:修改目标(复活任务)
@@ -730,6 +896,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/tasks/{id}/llm/resolution", s.taskLLMResolutionHandler)
 	mux.HandleFunc("POST /api/tasks/{id}/intents/{iid}/control", s.controlIntent)
 	mux.HandleFunc("POST /api/tasks/{id}/intents/{iid}/messages", s.sendWorkerMessage)
+	mux.HandleFunc("GET /api/tasks/{id}/steer", s.taskSteerStatus)               // 能不能插话：在跑的意图 + 排队数
+	mux.HandleFunc("POST /api/tasks/{id}/steer", s.taskSteer)                    // 不打断地插一句话（worker 下一步工具调用前生效）
+	mux.HandleFunc("GET /api/tasks/{id}/experts", s.pgTaskExperts)               // 触发式专家的运行列表（会话面板「专家」分组）
 	mux.HandleFunc("POST /api/tasks/{id}/intents/{iid}/rerun", s.rerunIntent)    // 重跑单条 blocked/exhausted/stopped 意图
 	mux.HandleFunc("POST /api/tasks/{id}/intents/rerun-blocked", s.rerunBlocked) // 批量重跑本任务全部 blocked 意图
 	mux.HandleFunc("POST /api/active", s.setActive)
@@ -765,6 +934,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/exploration/findings/{id}/retests", s.listFindingRetests)
 	mux.HandleFunc("GET /api/exploration/findings/retests/active", s.listActiveFindingRetests)
 	mux.HandleFunc("POST /api/exploration/findings/{id}/retests", s.startFindingRetest)
+	mux.HandleFunc("GET /api/exploration/findings/{id}/checks", s.listFindingChecks)
+	mux.HandleFunc("POST /api/exploration/findings/{id}/checks", s.startFindingCheck)
 	mux.HandleFunc("PATCH /api/exploration/findings/{id}", s.patchFinding)
 	mux.HandleFunc("DELETE /api/exploration/findings/{id}", s.deleteFinding)
 	mux.HandleFunc("GET /api/exploration/intents", s.intents)
@@ -798,7 +969,34 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/llm/records/by-model", s.pgTokenByModel) // 按模型聚合本任务 token 用量
 	mux.HandleFunc("GET /api/llm/records/{id}", s.pgGetLLMRecord)
 	mux.HandleFunc("GET /api/settings", s.getSettings)
+	// 全局代理连通性 / 出口 IP 探测（真发请求，不是只校验格式）
+	mux.HandleFunc("POST /api/settings/proxy/test", s.testEgressProxy)
+	// 在线更新的独立代理（与全局目标流量代理解耦）
+	mux.HandleFunc("GET /api/settings/update-network", s.getUpdateSettings)
+	mux.HandleFunc("PUT /api/settings/update-network", s.putUpdateSettings)
 	mux.HandleFunc("PUT /api/settings", s.putSettings)
+	// 破甲状态：词表条数 + 拒答嗅探计数
+	mux.HandleFunc("GET /api/armor/status", s.armorStatus)
+	// 规则改写预览：运营粘贴一段文本，直接看会被改成什么样
+	mux.HandleFunc("POST /api/armor/normalize", s.armorNormalizePreview)
+	mux.HandleFunc("GET /api/armor/refusal-samples", s.armorRefusalSamples)
+	// 破甲 AI 增强：改写预览、从拒答样本提炼规则
+	mux.HandleFunc("POST /api/armor/ai-rewrite", s.armorAIRewrite)
+	mux.HandleFunc("POST /api/armor/ai-propose-rules", s.armorAIProposeRules)
+	// 扩展规则管理（在线加规则，不用改代码重编译）
+	mux.HandleFunc("GET /api/armor/rules", s.armorRulesList)
+	mux.HandleFunc("POST /api/armor/rules", s.armorRuleUpsert)
+	mux.HandleFunc("POST /api/armor/rules/toggle", s.armorRuleToggle)
+	mux.HandleFunc("DELETE /api/armor/rules", s.armorRuleDelete)
+	// 兜底模型（本地无反审查）：主模型三层尽败后接管执行
+	mux.HandleFunc("GET /api/armor/fallback", s.armorFallbackGet)
+	mux.HandleFunc("POST /api/armor/fallback", s.armorFallbackSet)
+	mux.HandleFunc("GET /api/armor/presets", s.armorPresetsList)
+	mux.HandleFunc("POST /api/armor/presets", s.armorPresetSave)
+	mux.HandleFunc("GET /api/armor/presets/{id}", s.armorPresetGet)
+	mux.HandleFunc("PUT /api/armor/presets/{id}", s.armorPresetUpdate)
+	mux.HandleFunc("DELETE /api/armor/presets/{id}", s.armorPresetDelete)
+	mux.HandleFunc("POST /api/armor/presets/{id}/apply", s.armorPresetApply)
 	// 漏洞 IM 推送。渠道是「多实例 + 各自过滤规则」的资源，因此独立成一组
 	// REST 接口，而不是塞进扁平的 /api/settings 键值里。
 	mux.HandleFunc("GET /api/notify/meta", s.notifyMeta)
@@ -816,6 +1014,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/chat/upload", s.chatUpload) // 方式1 文件上传:落到会话/任务工作目录 uploads/
 	mux.HandleFunc("GET /api/tasks/{id}/chat/status", s.taskChatStatus)
 	mux.HandleFunc("POST /api/tasks/{id}/chat/stop", s.stopChat)
+	mux.HandleFunc("POST /api/tasks/{id}/chat/rewind", s.taskChatRewind)
 
 	// --- 管理后台 API (PostgreSQL 数据源; 新版数据库与管理后台方案) ---
 	mux.HandleFunc("DELETE /api/tasks/{id}", s.pgDeleteTask)
@@ -829,8 +1028,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/conversations/{id}", s.pgDeleteConversation)
 	mux.HandleFunc("GET /api/conversations/{id}/messages", s.pgConversationMessages)
 	mux.HandleFunc("POST /api/conversations/{id}/messages", s.pgSendConversationMessage)
+	mux.HandleFunc("POST /api/conversations/{id}/rewind", s.pgRewindConversation)
 	mux.HandleFunc("POST /api/conversations/{id}/stop", s.pgStopConversation)
 	mux.HandleFunc("GET /api/conversations/{id}/messages/{seq}", s.pgConversationMsgDetail)
+
+	mux.HandleFunc("GET /api/vps", s.pgListVPS)
+	mux.HandleFunc("POST /api/vps", s.pgCreateVPS)
+	mux.HandleFunc("PATCH /api/vps/{id}", s.pgUpdateVPS)
+	mux.HandleFunc("DELETE /api/vps/{id}", s.pgDeleteVPS)
+	mux.HandleFunc("POST /api/vps/{id}/check", s.pgCheckVPS)
 
 	mux.HandleFunc("GET /api/agents", s.pgListAgents)
 	mux.HandleFunc("POST /api/agents", s.pgCreateAgent)
@@ -855,6 +1061,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/agents/{key}/visibility", s.pgSetAgentVisibility)
 	// 内置工具目录（描述/参数默认值可改、按 agent 绑定；key 与 handler 在代码层）
 	mux.HandleFunc("GET /api/tools", s.pgListTools)
+	mux.HandleFunc("GET /api/tools/nuclei-templates", s.nucleiTemplateStatsHandler)
 	mux.HandleFunc("PUT /api/tools/{key}", s.pgUpdateTool)
 	mux.HandleFunc("POST /api/tools/custom", s.pgCreateCustomTool)
 	mux.HandleFunc("POST /api/tools/custom/test", s.pgTestCustomTool)
@@ -874,6 +1081,26 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/sync/scopesentry/projects", s.syncSSProjects)
 	mux.HandleFunc("GET /api/sync/scopesentry/tasks", s.syncSSTasks)
 	mux.HandleFunc("POST /api/sync/scopesentry/sync", s.syncSSRun)
+	// 知识库（只读浏览页 /system/kb；浏览不记复用，复用只属于 agent 的 kb_get）
+	mux.HandleFunc("GET /api/kb/status", s.kbStatus)
+	// 知识库外部交换：导出成可移植 JSON / 从别人的 JSON 合并进来
+	mux.HandleFunc("GET /api/kb/export", s.kbExport)
+	mux.HandleFunc("POST /api/kb/import", s.kbImport)
+	mux.HandleFunc("GET /api/kb/search", s.kbSearch)
+	mux.HandleFunc("GET /api/kb/entry", s.kbEntry)
+	// CVE 语料（19 万条公开 CVE，只读）—— 和 knowledge.db 分开两组接口
+	mux.HandleFunc("GET /api/cve/status", s.cveStatus)
+	mux.HandleFunc("GET /api/cve/search", s.cveSearchUI)
+	// 在线增量同步：POST 触发（后台跑），GET 查状态
+	mux.HandleFunc("POST /api/cve/sync", s.cveSync)
+	mux.HandleFunc("GET /api/cve/sync", s.cveSyncStatus)
+	// 停止正在跑的同步（已写入的保留，不会留半条脏数据）
+	mux.HandleFunc("POST /api/cve/sync/stop", s.cveSyncStop)
+	// 自动更新开关（每天拉一次），环境变量 ARTEX_CVE_AUTOSYNC 可强制覆盖
+	mux.HandleFunc("GET /api/cve/autosync", s.cveAutoSyncGet)
+	mux.HandleFunc("POST /api/cve/autosync", s.cveAutoSyncSet)
+	mux.HandleFunc("GET /api/tasks/{id}/kb-candidates", s.kbTaskCandidates)
+	mux.HandleFunc("POST /api/kb/entry", s.kbCreateEntry)
 	// Skill CRUD (文件系统)
 	mux.HandleFunc("GET /api/skills", s.fsListSkills)
 	mux.HandleFunc("POST /api/skills", s.fsCreateSkill)
@@ -882,6 +1109,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/skills/missing", s.fsMissingSkills)   // 未命中(想调但不存在)的 skill 名
 	mux.HandleFunc("GET /api/skills/{name}/usage", s.fsSkillUsage) // 单个 skill 的最近调用
 	mux.HandleFunc("PUT /api/skills/{name}/meta", s.fsUpdateSkillMeta)
+	mux.HandleFunc("PUT /api/skills/{name}/category", s.setSkillCategory) // 页面分类覆盖（sidecar，不回写 SKILL.md）
+	mux.HandleFunc("GET /api/skills/search", s.searchSkillDocs)           // 技能内容全文检索（纯 PG 读，不触发磁盘扫描）
+	mux.HandleFunc("POST /api/skills/reindex", s.reindexSkillDocs)        // 手动重建全文索引
 	mux.HandleFunc("POST /api/skills/{name}/dirs", s.fsCreateDir)
 	mux.HandleFunc("GET /api/skills/{name}/files", s.fsListFiles)
 	// {file...} captures path segments including slashes (e.g. scripts/extract.py)
@@ -923,6 +1153,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/intercept/pending/{id}", s.interceptGetOne)
 	mux.HandleFunc("POST /api/intercept/pending/{id}/decide", s.interceptDecide)
 	mux.HandleFunc("GET /api/intercept/history", s.interceptHistory)
+	// 清空审批记录（只删已决的，待审批保留）
+	mux.HandleFunc("DELETE /api/intercept/history", s.interceptClearHistory)
 	mux.HandleFunc("GET /api/intercept/history/{id}", s.interceptDetail)
 	mux.HandleFunc("GET /api/intercept/history/{id}/execution", s.interceptExecution)
 	mux.HandleFunc("GET /api/intercept/task/{taskID}", s.interceptListTaskItems)
@@ -932,14 +1164,82 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/intercept/judge", s.interceptSetJudgeConfig)
 	mux.HandleFunc("GET /api/intercept/judge/usage", s.interceptJudgeUsage) // 兜底审批累计 token 用量
 
+	// 一键放行(guard auto-allow):带时限的 ask 审批自动放行开关
+	mux.HandleFunc("GET /api/guard/auto-allow", s.guardAutoAllowGet)
+	mux.HandleFunc("PUT /api/guard/auto-allow", s.guardAutoAllowSet)
+
+	// 受管文件投递(F13):管理 API 在 JWT 之后;下载路径 /s/ 在 root mux(JWT 之外,
+	// 目标机器没有 token——安全靠 24 字节随机 token + 每 token 限速 + 一致性 404)。
+	mux.HandleFunc("POST /api/stage", s.stageCreate)
+	mux.HandleFunc("GET /api/stage", s.stageList)
+	mux.HandleFunc("DELETE /api/stage/{token}", s.stageDelete)
+
+	// 内网作战页（人工操作通道,JWT 后；与 agent host 工具隔离，见 intranet.go)。
+	// 人工 exec/write/delete/teardown 全部打 [intranet] 服务端审计日志。
+	mux.HandleFunc("GET /api/sessions", s.intranetListSessions)
+	mux.HandleFunc("GET /api/sessions/{id}", s.intranetGetSession)
+	mux.HandleFunc("POST /api/sessions/{id}/exec", s.intranetExec)
+	mux.HandleFunc("POST /api/sessions/{id}/eval", s.intranetEval)
+	mux.HandleFunc("POST /api/sessions/{id}/fileop", s.intranetFileOp)
+	mux.HandleFunc("POST /api/sessions/{id}/probe", s.intranetProbeSession)
+	mux.HandleFunc("POST /api/sessions/{id}/list", s.intranetListDir)
+	mux.HandleFunc("POST /api/sessions/{id}/read", s.intranetReadFile)
+	mux.HandleFunc("POST /api/sessions/{id}/write", s.intranetWriteFile)
+	mux.HandleFunc("GET /api/sessions/{id}/download", s.intranetDownloadFile)
+	mux.HandleFunc("DELETE /api/sessions/{id}", s.intranetDeleteSession)
+	mux.HandleFunc("POST /api/sessions/{id}/handoff", s.sessionHandoff) // 期 4:外网→内网任务移交
+	// WebShell 管理（人工登记的 HTTP 马；执行/文件沿用上面 /api/sessions/{id}/* 的接口）
+	mux.HandleFunc("GET /api/webshell", s.webshellList)
+	mux.HandleFunc("POST /api/webshell", s.webshellCreate)
+	mux.HandleFunc("PATCH /api/webshell/{id}", s.webshellUpdate)
+	mux.HandleFunc("DELETE /api/webshell/{id}", s.webshellDelete)
+	mux.HandleFunc("POST /api/webshell/{id}/test", s.webshellTest)
+	mux.HandleFunc("POST /api/webshell/{id}/chat", s.webshellChat) // 开一个绑定该马的 AI 会话
+	mux.HandleFunc("GET /api/webshell/{id}/history", s.webshellHistory)
+	mux.HandleFunc("DELETE /api/webshell/{id}/history", s.webshellClearHistory)
+	mux.HandleFunc("POST /api/webshell/{id}/register-asset", s.webshellRegisterAsset)
+	// 内置 C2：监听器 / 会话 / 任务 / 事件 / 文件记录 / payload / AI 会话
+	mux.HandleFunc("GET /api/c2/listeners", s.c2ListListeners)
+	mux.HandleFunc("POST /api/c2/listeners", s.c2CreateListener)
+	mux.HandleFunc("POST /api/c2/listeners/{id}/start", s.c2StartListener)
+	mux.HandleFunc("POST /api/c2/listeners/{id}/stop", s.c2StopListener)
+	mux.HandleFunc("DELETE /api/c2/listeners/{id}", s.c2DeleteListener)
+	mux.HandleFunc("GET /api/c2/listeners/{id}/payload", s.c2ListenerPayload)
+	mux.HandleFunc("GET /api/c2/sessions", s.c2ListSessions)
+	mux.HandleFunc("DELETE /api/c2/sessions/{id}", s.c2DeleteSession)
+	mux.HandleFunc("POST /api/c2/sessions/{id}/tasks", s.c2CreateTask)
+	mux.HandleFunc("POST /api/c2/sessions/{id}/chat", s.c2Chat)
+	mux.HandleFunc("GET /api/c2/sessions/{id}/files", s.c2ListFiles)
+	mux.HandleFunc("GET /api/c2/tasks", s.c2ListTasks)
+	mux.HandleFunc("POST /api/c2/tasks/{id}/cancel", s.c2CancelTask)
+	mux.HandleFunc("GET /api/c2/events", s.c2ListEvents)
+	mux.HandleFunc("GET /api/tunnels", s.intranetListTunnels)
+	mux.HandleFunc("POST /api/tunnels/{id}/teardown", s.intranetTeardownTunnel)
+	mux.HandleFunc("GET /api/credentials", s.intranetListCredentials)
+	mux.HandleFunc("GET /api/intranet/topology", s.intranetTopology)
+
 	// /api/* goes through CORS + JWT; everything else is served by the embedded
 	// frontend (public — auth is enforced client-side and on the API). With the
 	// no-embed build the webui handler just 404s (run `next dev` separately).
+	// 伪装门控(F14)包在最外层:静态 SPA、/api/*(含 /api/health)、SSE、favicon
+	// 全部在门控后,未过门控一律返回假 nginx 欢迎页而不是 JSON 401。
+	// /s/ 是唯一例外:暂存下载面目标机器不可能有门控 cookie,gate 对该前缀放行(见 gate.go)。
 	api := cors(s.requireAuth(mux))
 	root := http.NewServeMux()
 	root.Handle("/api/", api)
+	root.HandleFunc("GET /s/{token}/{name}", s.stageDownload)
 	root.Handle("/", s.webuiHandler())
-	return root
+	// 授权拦截器已移除（0.3.63 起）：不再有进程级授权状态判定，
+	// 门控 wrap 之后直接交给 root mux（原先是 s.gate.wrap(_g3(root))）。
+	return s.gate.wrap(root)
+}
+
+// SetGate 安装反测绘伪装门控(gate.go 的 NewGate 产物;nil = 直通)。
+// 门控位于 requireAuth 外层,过了门控后 JWT 流程一切照旧。
+func (s *Server) SetGate(g *Gate) {
+	s.gate = g
+	// 批 5 B2:入口路径是平台敏感信息,门控安装/变更后重新注册出口审查指纹。
+	s.registerEgressFingerprints()
 }
 
 // --- handlers ---
@@ -1019,7 +1319,9 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 	out["engine_mode"] = engineMode
 
 	out["active_task"] = map[string]any{
-		"id": t.ID, "description": t.Description, "goal": t.Goal,
+		// 这是高频繁轮询接口，goal 里可能带整段破甲（近 2 万字符）。
+		// 既泄露内部策略又白耗带宽，这里只给剥离+截断后的摘要。
+		"id": t.ID, "description": t.Description, "goal": goalForDisplay(t.Goal, 160),
 		"running":       running,
 		"paused":        paused,
 		"engine_mode":   engineMode,
@@ -1246,17 +1548,12 @@ func (s *Server) rerunBlocked(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer s.engine.decInflight(t.ID)
-	intents, err := t.Store.ListByKind(db.KindIntent, 1000000)
+	// 只取 blocked 的那些（含 payload 全文）用于回滚快照，不再把该探索的
+	// 全部意图读进内存 —— 长跑任务上万条时那是可控的内存尖峰 + 无索引全扫。
+	before, err := t.Store.ListIntentsByState("blocked")
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
-	}
-	before := make([]*db.Node, 0)
-	for _, intent := range intents {
-		if intent.State == "blocked" {
-			copy := *intent
-			before = append(before, &copy)
-		}
 	}
 	n, err := t.Store.ReopenBlockedIntents()
 	if err != nil {
@@ -1457,6 +1754,9 @@ type createTaskReq struct {
 	CoverageEnabled      *bool    `json:"coverage_enabled,omitempty"`  // 资产覆盖度功能;省略/null=默认开(true)。false=关闭覆盖度计算/展示/自动累积范围+隐藏 add_task_scope/list_untested_assets。company 关联不受影响。
 	// InterceptRules 任务级资产拦截/允许规则(创建时录入,存 task_intercept_rules,不进全局表)。
 	InterceptRules []taskInterceptRuleReq `json:"intercept_rules,omitempty"`
+	// 备注与每任务并发数，建任务时一次写全。
+	Remark      string `json:"remark,omitempty"`       // 操作员备注，最多 2000 字
+	WorkerCount int    `json:"worker_count,omitempty"` // 0=跟随全局；1-64=本任务并发数
 }
 
 func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
@@ -1503,9 +1803,21 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.CompanyIDs = companyIDs
+	// 破甲不再写进 goal（见 orchestration.go 同名改动）：任务级注入会绕过
+	// 【系统 → Agent】的逐 Agent 开关，改由 armorBlock 在系统提示里按开关注入。
 	interceptRules, err := buildTaskInterceptRules(req.InterceptRules)
 	if err != nil {
 		writeErr(w, 400, "任务级拦截规则无效："+err.Error())
+		return
+	}
+	// 备注与并发数在这里校验一次，别等落库报错。
+	remark := strings.TrimSpace(req.Remark)
+	if utf8.RuneCountInString(remark) > db.MaxTaskRemarkRunes {
+		writeErr(w, 400, fmt.Sprintf("备注最多 %d 字", db.MaxTaskRemarkRunes))
+		return
+	}
+	if req.WorkerCount < 0 || req.WorkerCount > db.MaxTaskWorkerCount {
+		writeErr(w, 400, fmt.Sprintf("并发数须在 0-%d 之间（0=跟随全局）", db.MaxTaskWorkerCount))
 		return
 	}
 	t, err := s.m.CreateTaskWithOptions(req.Description, req.Goal, db.TaskCreateOptions{
@@ -1514,6 +1826,8 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		TimeoutSeconds: req.TimeoutSeconds, PlanHeartbeatSeconds: req.PlanHeartbeatSeconds,
 		CoverageEnabled: req.CoverageEnabled,
 		InterceptRules:  interceptRules,
+		Remark:          remark,
+		WorkerCount:     req.WorkerCount,
 	})
 	if err != nil {
 		if errors.Is(err, db.ErrTaskCategoryInvalid) || errors.Is(err, db.ErrTaskCategoryNotFound) {
@@ -1527,7 +1841,13 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	log.Printf("[task] 新建任务 #%s «%s» 目标: %s", t.ID, req.Description, req.Goal)
+	// goal 里可能带 20K+ 的破甲正文（API 入口合并，见本函数上方的 armor merge），
+	// 原样打进日志会撑爆系统日志页、也无从阅读。这里只留开头一段用于排查。
+	goalForLog := req.Goal
+	if r := []rune(goalForLog); len(r) > 200 {
+		goalForLog = string(r[:200]) + "…（已截断，" + strconv.Itoa(len(r)) + " 字符）"
+	}
+	log.Printf("[task] 新建任务 #%s «%s» 目标: %s", t.ID, req.Description, goalForLog)
 	// 共享的建后流程(seed + 种子意图 + 后台目标分解 + engine.Run),与 spawn_task 复用同一段。
 	// launchTask 内部异步,不阻塞 UI —— 目标分解在后台可见地进行。
 	s.launchTask(t, req.Description+" "+req.Goal, req.SeedFirstIntent != nil && *req.SeedFirstIntent)
@@ -1664,10 +1984,24 @@ func (s *Server) llmHost() string {
 	return ""
 }
 
+// snippetForLog 把可能很长的文本压成单行日志预览。
+//
+// 背景：任务 goal 里会合并 20K+ 的破甲正文（见 createTask），任何直接 %q
+// 打印 goal 的地方都会把日志表撑爆。这里统一截断 + 单行化。
+func snippetForLog(s string, max int) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > max {
+		return string(r[:max]) + "…"
+	}
+	return s
+}
+
 func (s *Server) seed(t *Task, text string) {
 	scheme, host, port, ok := parseTarget(text)
 	if !ok {
-		log.Printf("[seed] task %s: 未能从 %q 解析出目标 host/IP，不创建站点（请手动配置 scope）", t.ID, text)
+		// 只用前一段做日志预览：text 里可能带 20K+ 的破甲正文，
+		// 原样 %q 打进去会把日志表撑爆，也让这条日志本身没法读。
+		log.Printf("[seed] task %s: 未能从 %q 解析出目标 host/IP，不创建站点（请手动配置 scope）", t.ID, snippetForLog(text, 120))
 		return
 	}
 	// P0-1 guard: never treat the configured LLM gateway as a target.
@@ -1734,6 +2068,20 @@ func (s *Server) getTask(w http.ResponseWriter, r *http.Request) {
 	dto := taskDTO(t, s.resolvedTaskStatus(t))
 	archiveBlockers, _ := s.m.PG().TaskArchiveBlockers()
 	applyTaskArchiveBlocker(&dto, archiveBlockers)
+	// 与 listTasks 同源补齐聚合指标：此前单任务 DTO 的 goals/tokens/in_flight
+	// 恒为 0(只有列表端点填这些字段),任务详情页因此永远显示 0 目标 0 token。
+	if metrics, err := s.m.PG().TaskListMetricsAll(); err == nil {
+		if metric, ok := metrics[t.ExpID]; ok {
+			dto.Tokens = tokenTotalDTO(metric.Tokens)
+			dto.GoalsTotal = metric.Goals.Total
+			dto.GoalsMet = metric.Goals.Met
+			dto.InFlight = metric.RunningIntents
+			dto.LastActivity = metric.LastActivity
+			if live := s.engine.LastActivity(t.ID); live > dto.LastActivity {
+				dto.LastActivity = live
+			}
+		}
+	}
 	writeJSON(w, 200, dto)
 }
 
@@ -2088,6 +2436,12 @@ func (s *Server) getFinding(w http.ResponseWriter, r *http.Request) {
 		dto.SourceTaskID = sourceTaskID
 		dto.Inherited = inherited
 	}
+
+	// 带上已绑定的流量（含快照全文）：详情页「复现步骤」里的流量 ID
+	// 靠它反查原始请求/响应，不填的话那些 ID 只是一串死字符串。
+	if traffic, terr := s.m.pg.GetFindingTraffic(r.Context(), f.ID); terr == nil && traffic != nil {
+		dto.TrafficBindings = traffic.Bindings
+	}
 	writeJSON(w, 200, dto)
 }
 
@@ -2138,7 +2492,7 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	stage, err := os.MkdirTemp("", "artex-finding-export-")
+	stage, err := config.TempDirUnder("artex-finding-export-")
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
@@ -2294,6 +2648,11 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 		}
 		if !notified && from != *body.Status {
 			log.Printf("[notify] 状态变更事件未登记 finding=%d %s→%s（状态已更新）", id, from, *body.Status)
+		}
+		// 漏洞置为「已确认」= verified 那一刻 → 异步回填跨靶标知识库
+		// （失败只告警；三件套不满足时跳过，见 server/kb_backfill.go）。
+		if *body.Status == db.FindingConfirmed && from != db.FindingConfirmed {
+			s.scheduleKBBackfill(id)
 		}
 	}
 	if body.Severity != nil {
@@ -2529,13 +2888,10 @@ func (s *Server) explorationGraph(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"nodes": taskNodeDTOs(nodes), "edges": edgeDTOs(edges)})
 }
 
-// explorationNodes serves the 播报板: this task's own exploration nodes as a
-// paged time series (newest first unless ?order=asc), filterable by kind/state
-// and a payload substring. Inherited nodes are deliberately out of scope — the
-// board reports what this task is doing right now, and paging across the source
-// tasks' stores would make the cursor meaningless.
-// Response also carries the edges touching the page plus the neighbour nodes
-// they point at, so each row can state where it came from and what it produced.
+// explorationNodes returns one page of the exploration graph as a time series —
+// the 播报板（broadcast board）的后端。分页在 SQL 里做（见 db.NodesPage）：播报板把
+// 探索图当流水读，不像 graph 那样整图拉。本页节点的邻居也一并下发（refs），
+// 展开某条播报时才能直接标出「上游/下游」而不用再发一次请求。
 func (s *Server) explorationNodes(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	page := atoiDefault(q.Get("page"), 1)
@@ -2544,7 +2900,7 @@ func (s *Server) explorationNodes(w http.ResponseWriter, r *http.Request) {
 	if t == nil {
 		writeJSON(w, 200, map[string]any{
 			"items": []any{}, "total": 0, "page": page, "size": size,
-			"edges": []any{}, "refs": map[string]any{},
+			"edges": []any{}, "refs": map[string]any{}, "assets": map[string]any{},
 		})
 		return
 	}
@@ -3290,15 +3646,18 @@ func (s *Server) settingsPayload() map[string]any {
 		concLimit = defaultConcurrencyLimit // 关闭时也回显一个合理默认值给 UI
 	}
 	return map[string]any{
-		"traffic_capture":          s.m.TrafficEnabled(),
-		"agent_traffic_binding":    s.m.pg.GetBool(settingAgentTrafficBinding, false),
-		"llm_record":               s.m.LLMRecordEnabled(),
-		"web_search_enabled":       on,
-		"web_search_backend":       backend,
-		"brave_key_set":            strings.TrimSpace(braveKey) != "",
-		"tavily_key_set":           strings.TrimSpace(tavilyKey) != "",
-		"web_search_proxy":         proxy,                       // 独立出口代理(http/https/socks5)，空=直连
-		"global_proxy":             s.m.GlobalProxy(),           // 全局出口代理(http/https/socks5)，所有目标流量走它，空=直连
+		"traffic_capture":       s.m.TrafficEnabled(),
+		"agent_traffic_binding": s.m.pg.GetBool(settingAgentTrafficBinding, false),
+		"llm_record":            s.m.LLMRecordEnabled(),
+		"web_search_enabled":    on,
+		"web_search_backend":    backend,
+		"brave_key_set":         strings.TrimSpace(braveKey) != "",
+		"tavily_key_set":        strings.TrimSpace(tavilyKey) != "",
+		"web_search_proxy":      proxy,             // 独立出口代理(http/https/socks5)，空=直连
+		"global_proxy":          s.m.GlobalProxy(), // 全局出口代理(http/https/socks5)，所有目标流量走它，空=直连
+		// 出口 IP 恒常开：跑任务前最该确认的就是流量从哪个 IP 出去，这个开关没有
+		// 关闭的理由。写入仍接受（兼容旧客户端），但读取一律返回 true。
+		"show_egress_ip":           true,
 		"python_interpreter":       strings.TrimSpace(pyStored), // 用户/自动设的值(空=用运行时检测)
 		"workers":                  s.m.Workers(),               // 并发工作 agent 数(默认3)；对之后启动的任务生效
 		"task_concurrency_enabled": concOn,                      // 任务并发上限开关(默认关)
@@ -3313,6 +3672,15 @@ func (s *Server) settingsPayload() map[string]any {
 		// 实验功能:noa 模型驱动上下文压缩(默认关)。开启后平台接入的四类 agent 由 noa
 		// 接管上下文压缩,取代内置 compaction;每 run 读一次,对之后启动的 run 生效。
 		"noa_compaction": s.m.NoaCompactionEnabled(),
+		// RoE 授权范围强制的三态(off 关闭 / warn 仅告警放行 / strict 走审批)。
+		// guard 每次工具调用都读 settings，所以改完即时生效、无需重启或重建 agent。
+		// 空/未知值归一化成 warn —— 与 guard/roe.go 的默认一致，UI 才能显示当前"生效值"。
+		"roe_enforcement": roeEnforcementValue(s.m.pg),
+		// 破甲模式:总开关 + 全局文本(空=不注入)。每个 Agent 的开关走 /api/agents 的 armor 字段，
+		// 三道闸都满足才注入，且只注入执行类 Agent。审批闸/授权范围不受影响。
+		"armor_enabled":       s.m.ArmorEnabled(),
+		"armor_prompt":        s.m.ArmorPrompt(),
+		"armor_preset_active": s.m.ArmorPresetActive(),
 		// 漏洞 IM 推送的全局项。渠道本身是独立资源，走 /api/notify/* 管理；
 		// 这里只放「作用于全部渠道」的三项。
 		"notify_enabled":             s.m.pg.GetBool(settingNotifyEnabled, true),
@@ -3369,10 +3737,12 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		WebSearchBackend *string `json:"web_search_backend"`
 		BraveKey         *string `json:"brave_search_api_key"`
 		TavilyKey        *string `json:"tavily_search_api_key"`
-		WebSearchProxy   *string `json:"web_search_proxy"`   // 独立出口代理(http/https/socks5)；null=不改，""=清空
-		GlobalProxy      *string `json:"global_proxy"`       // 全局出口代理(http/https/socks5)；null=不改，""=清空(直连)
-		PythonInterp     *string `json:"python_interpreter"` // 自定义脚本工具的 python 解释器路径
-		Workers          *int    `json:"workers"`            // 并发工作 agent 数(>0)；对之后启动的任务生效
+		WebSearchProxy   *string `json:"web_search_proxy"` // 独立出口代理(http/https/socks5)；null=不改，""=清空
+		GlobalProxy      *string `json:"global_proxy"`     // 全局出口代理(http/https/socks5)；null=不改，""=清空(直连)
+		// 顶栏是否常驻出口 IP（关闭即不渲染、不探测）。即时生效，前端广播事件后重读。
+		ShowEgressIP *bool   `json:"show_egress_ip"`
+		PythonInterp *string `json:"python_interpreter"` // 自定义脚本工具的 python 解释器路径
+		Workers      *int    `json:"workers"`            // 并发工作 agent 数(>0)；对之后启动的任务生效
 		// 任务并发上限:同时「运行中」的任务数上限。关闭=不限;开启后新建任务超限则排队,有空位自动启动。
 		ConcurrencyEnabled *bool `json:"task_concurrency_enabled"`
 		ConcurrencyLimit   *int  `json:"task_concurrency_limit"`
@@ -3385,6 +3755,12 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		ConstraintsInjectWorker  *bool `json:"constraints_inject_worker"`
 		// 实验功能:noa 上下文压缩开关(默认关);每 run 读,对之后启动的 run 生效,无需重建 agent。
 		NoaCompaction *bool `json:"noa_compaction"`
+		// RoE 授权范围强制三态:off 关闭 / warn 仅告警放行(默认) / strict 走审批。
+		// guard 每次工具调用都读 settings，改完即时生效，无需重启或重建 agent。
+		RoEEnforcement *string `json:"roe_enforcement"`
+		// 破甲模式:总开关 + 全局文本(空=不注入)。每个 Agent 的开关走 /api/agents 的 armor 字段。
+		ArmorEnabled *bool   `json:"armor_enabled"`
+		ArmorPrompt  *string `json:"armor_prompt"`
 		// 漏洞 IM 推送的全局项。三者都由投递引擎每轮读一次，改完即时生效，
 		// 不需要重建 agent 或重启。
 		NotifyEnabled    *bool   `json:"notify_enabled"`
@@ -3395,6 +3771,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
+	// 出口 IP 强制常开，忽略客户端的关闭请求（旧前端仍可能发 false）。
+	_ = req.ShowEgressIP
 	if req.ConstraintsInjectPlanner != nil {
 		if err := s.m.pg.SetBool(settingConstraintsInjectPlanner, *req.ConstraintsInjectPlanner); err != nil {
 			writeErr(w, 500, err.Error())
@@ -3410,6 +3788,32 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if req.NoaCompaction != nil {
 		// 每 run 读的解析器,切换即时对之后启动的 run 生效,无需 applyLLM 重建。
 		if err := s.m.SetNoaCompaction(*req.NoaCompaction); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.RoEEnforcement != nil {
+		// 只认三态，拒绝其它值（写进库里的未知值会被当 warn，但别让 UI 以为设置成功了）。
+		raw := strings.ToLower(strings.TrimSpace(*req.RoEEnforcement))
+		if raw != roeModeOff && raw != roeModeWarn && raw != roeModeStrict {
+			writeErr(w, 400, "roe_enforcement 只能是 off / warn / strict")
+			return
+		}
+		if err := s.m.pg.SetSetting(settingRoEEnforcement, raw); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.ArmorEnabled != nil {
+		// 每次构建系统提示都读，改完即时生效（对之后开始的运行）。
+		if err := s.m.SetArmorEnabled(*req.ArmorEnabled); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.ArmorPrompt != nil {
+		// 空文本 = 不注入（与关掉总开关等价），不做任何"清空即删除"的花活。
+		if err := s.m.SetArmorPrompt(strings.TrimSpace(*req.ArmorPrompt)); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}
