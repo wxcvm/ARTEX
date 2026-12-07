@@ -269,6 +269,13 @@ func (g *Gate) wrap(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		// Loopback clients and the health probe stay reachable: the gate guards the
+		// exposed surface, not the operator sitting on the same host, and a
+		// container/LB health check must not be answered with a decoy page.
+		if r.URL.Path == "/api/health" || isLoopbackRemote(r.RemoteAddr) {
+			next.ServeHTTP(w, r)
+			return
+		}
 		if r.URL.Path == g.path {
 			switch r.Method {
 			case http.MethodGet:
@@ -287,6 +294,25 @@ func (g *Gate) wrap(next http.Handler) http.Handler {
 		}
 		writeDecoy(w)
 	})
+}
+
+// isLoopbackRemote reports whether a RemoteAddr ("ip:port") is a loopback peer.
+func isLoopbackRemote(remoteAddr string) bool {
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		host = remoteAddr
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// Path is the gate's secret entry path (printed at startup so the operator can
+// find it; it is also the only URL that serves the login page).
+func (g *Gate) Path() string {
+	if g == nil {
+		return ""
+	}
+	return g.path
 }
 
 // handleLogin 校验口令并下发签名 cookie。口令错误、限流命中与错误路径的响应

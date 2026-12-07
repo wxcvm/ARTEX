@@ -152,7 +152,12 @@ func TestEnsureDatabaseConcurrentCreation(t *testing.T) {
 	defer func() {
 		cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		if _, err := admin.ExecContext(cleanup, "DROP DATABASE IF EXISTS "+pgx.Identifier{name}.Sanitize()); err != nil {
+		// The six ensureDatabase goroutines leave pools open to this database, and
+		// DROP DATABASE blocks while any backend is still connected. Terminate them
+		// first, then force the drop — otherwise the 10s window expires under a
+		// loaded parallel `go test ./...` and the cleanup reports a false failure.
+		_, _ = admin.ExecContext(cleanup, `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname=$1`, name)
+		if _, err := admin.ExecContext(cleanup, "DROP DATABASE IF EXISTS "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)"); err != nil {
 			t.Errorf("drop disposable database: %v", err)
 		}
 	}()

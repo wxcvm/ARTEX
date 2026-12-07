@@ -1056,7 +1056,9 @@ func (s *Server) Handler() http.Handler {
 	root := http.NewServeMux()
 	root.Handle("/api/", api)
 	root.Handle("/", s.webuiHandler())
-	return root
+	// The disguise gate wraps everything (including the SPA shell): a request without
+	// a valid gate cookie gets the decoy page, never the app. nil = disabled.
+	return s.gate.wrap(root)
 }
 
 // --- handlers ---

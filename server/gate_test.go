@@ -25,12 +25,13 @@ func innerReached() http.Handler {
 	})
 }
 
-// TestGateDecoyWithoutCookie 无 cookie 时各路径(SPA 根、/api/*、health、
+// TestGateDecoyWithoutCookie 无 cookie 时各路径(SPA 根、/api/*、
 // favicon、错误路径)一律返回逐字节一致的伪装页。
+// /api/health 是有意豁免的（容器/LB 探活），见 TestGateHealthAndLoopbackExempt。
 func TestGateDecoyWithoutCookie(t *testing.T) {
 	h := newTestGate().wrap(innerReached())
 	var ref []byte
-	for _, p := range []string{"/", "/api/health", "/api/tasks", "/favicon.ico", "/login", "/g-wrongpath"} {
+	for _, p := range []string{"/", "/api/tasks", "/favicon.ico", "/login", "/g-wrongpath"} {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
 		if rec.Code != http.StatusOK {
@@ -47,6 +48,35 @@ func TestGateDecoyWithoutCookie(t *testing.T) {
 		} else if !bytes.Equal(rec.Body.Bytes(), ref) {
 			t.Fatalf("%s: body differs across paths", p)
 		}
+	}
+}
+
+// TestGateHealthAndLoopbackExempt pins the two exemptions: a health probe and any
+// loopback client reach the real handler without a gate cookie. Everything else
+// from a non-loopback peer still gets the decoy.
+func TestGateHealthAndLoopbackExempt(t *testing.T) {
+	h := newTestGate().wrap(innerReached())
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/health", nil))
+	if rec.Body.String() != "INNER-REACHED" {
+		t.Fatalf("/api/health must reach the handler, got %q", rec.Body.String())
+	}
+
+	local := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
+	local.RemoteAddr = "127.0.0.1:54321"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, local)
+	if rec.Body.String() != "INNER-REACHED" {
+		t.Fatalf("loopback client must reach the handler, got %q", rec.Body.String())
+	}
+
+	remote := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
+	remote.RemoteAddr = "203.0.113.7:12345"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, remote)
+	if rec.Body.String() == "INNER-REACHED" {
+		t.Fatal("non-loopback client without a cookie must not reach the handler")
 	}
 }
 

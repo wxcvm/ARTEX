@@ -68,6 +68,10 @@ func (s *Server) SetBoundListenAddress(address string) {
 	s.boundListenAddress = address
 }
 
+// SetGate installs the anti-reconnaissance disguise gate (nil = disabled). Call it
+// once at startup, before Handler() is used.
+func (s *Server) SetGate(g *Gate) { s.gate = g }
+
 func (s *Server) exposureSnapshot() ExposureStatus {
 	address, source := s.listenAddress, "not_inspected"
 	if address != "" {

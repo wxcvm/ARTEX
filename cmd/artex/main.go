@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -53,24 +54,31 @@ func main() {
 }
 
 func run() int {
+	// `artex doctor` — read-only deployment preflight. Dispatched before any flag
+	// parsing or subsystem start, so it can run against a broken install.
+	if len(os.Args) > 1 && os.Args[1] == "doctor" {
+		return runDoctor(os.Args[2:])
+	}
 	var (
-		addr    = flag.String("addr", "127.0.0.1:8787", "HTTP listen address")
-		dataDir = flag.String("data", filepath.Join(config.BaseDir(), "data"), "data directory for SQLite stores (default: data/ next to the executable)")
-		proxy   = flag.String("proxy", "127.0.0.1:8788", "traffic recording proxy address (empty to disable)")
-		checkDB = flag.Bool("check-db", false, "check PostgreSQL connectivity without starting the server or applying schema changes")
-		createDB = flag.Bool("create-db", false, "explicitly create the configured PostgreSQL database if it is missing; do not apply schema")
-		setupAppDB = flag.Bool("setup-app-db", false, "create a dedicated login role and database owned by it (new setups only)")
-		runnerSocket = flag.String("runner-socket", "", "serve isolated SDK tools over a Unix socket (legacy single-process mode)")
+		addr               = flag.String("addr", "127.0.0.1:8787", "HTTP listen address")
+		dataDir            = flag.String("data", filepath.Join(config.BaseDir(), "data"), "data directory for SQLite stores (default: data/ next to the executable)")
+		proxy              = flag.String("proxy", "127.0.0.1:8788", "traffic recording proxy address (empty to disable)")
+		checkDB            = flag.Bool("check-db", false, "check PostgreSQL connectivity without starting the server or applying schema changes")
+		createDB           = flag.Bool("create-db", false, "explicitly create the configured PostgreSQL database if it is missing; do not apply schema")
+		setupAppDB         = flag.Bool("setup-app-db", false, "create a dedicated login role and database owned by it (new setups only)")
+		runnerSocket       = flag.String("runner-socket", "", "serve isolated SDK tools over a Unix socket (legacy single-process mode)")
 		runnerBrokerSocket = flag.String("runner-broker-socket", "", "serve control-only Unix socket broker")
 		runnerBrokerTarget = flag.String("runner-broker-target", "", "absolute Unix socket path to the tool executor")
-		relayListen = flag.String("runner-relay-listen", "", "fixed-target network proxy relay listen address")
-		relayTarget = flag.String("runner-relay-target", "", "fixed-target proxy endpoint (required with runner-relay-listen)")
+		relayListen        = flag.String("runner-relay-listen", "", "fixed-target network proxy relay listen address")
+		relayTarget        = flag.String("runner-relay-target", "", "fixed-target proxy endpoint (required with runner-relay-listen)")
 	)
 	flag.Parse()
 	if *runnerSocket != "" || *relayListen != "" || *runnerBrokerSocket != "" {
 		modes := 0
 		for _, v := range []string{*runnerSocket, *relayListen, *runnerBrokerSocket} {
-			if v != "" { modes++ }
+			if v != "" {
+				modes++
+			}
 		}
 		if modes != 1 {
 			fmt.Fprintln(os.Stderr, "select exactly one runner mode")
@@ -199,6 +207,21 @@ func run() int {
 	srv := server.New(ctx, mgr, skillDir, *dataDir, jwtKeyDir)
 	srv.SetListenAddress(*addr)
 	srv.SetBoundListenAddress(listener.Addr().String())
+	// Anti-reconnaissance disguise gate: on by default when the listen address is
+	// not loopback, ARTEX_GATE=off disables it. The entry path is secret, so print it
+	// once — otherwise the operator cannot reach the login page.
+	gate, err := server.NewGate(*addr, *dataDir, config.BaseDir())
+	if err != nil {
+		log.Printf("gate: %v", err)
+		return 1
+	}
+	srv.SetGate(gate)
+	if gate != nil {
+		log.Printf("[gate] entry path: %s%s", strings.TrimSuffix(*addr, "/"), gate.Path())
+	}
+	// Managed file delivery (F13) reuses the main listen address so the tool can hand
+	// the worker a reachable absolute URL.
+	srv.SetStageBaseURL(*addr)
 	httpSrv := &http.Server{
 		Addr:              *addr,
 		Handler:           srv.Handler(),
