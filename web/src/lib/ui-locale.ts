@@ -172,6 +172,8 @@ const englishNavigation: Record<string, string> = {
   notify: "Notifications", intercept: "Interception rules", "asset-intercept": "Asset interception",
   approvals: "Approval records", logs: "Logs", privacy: "Privacy & exposure",
   settings: "System settings", help: "User guide",
+  intranet: "Intranet ledger", webshell: "WebShell", c2: "C2",
+  "proxy-pool": "Proxy pool", armor: "Armor mode",
 };
 export function navigationTitle(locale: UiLocale, id: string, original: string): string {
   const labels = locale === "en" ? englishNavigation : locale === "zh-TW" ? traditionalNavigation : undefined;

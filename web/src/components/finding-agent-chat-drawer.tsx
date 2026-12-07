@@ -155,8 +155,12 @@ export function FindingAgentChatDrawer({ finding }: FindingAgentChatDrawerProps)
     // 任务级 SSE：一次连接覆盖所有 main 分段，帧按 session_key 归属，
     // 这里只保留 main:<segment> 的帧。ticket 是一次性的，断了要换票重连。
     const openStream = (segment: number) => {
-      void sseUrl(`/api/exploration/activity/stream?task=${encodeURIComponent(taskId)}&since=${snapshotRef.current}`)
-        .then((url) => {
+      // sseUrl is synchronous in this build: the stream authenticates with the session
+      // token in the query string, so there is no one-time ticket to fetch first.
+      const url = sseUrl(
+        `/api/exploration/activity/stream?task=${encodeURIComponent(taskId)}&since=${snapshotRef.current}`,
+      );
+      {
           if (!isCurrent()) return;
           const es = new EventSource(url);
           eventSourceRef.current = es;
@@ -176,8 +180,7 @@ export function FindingAgentChatDrawer({ finding }: FindingAgentChatDrawerProps)
               retryTimer = setTimeout(() => openStream(segment), RECONNECT_MS);
             }
           };
-        })
-        .catch(() => undefined);
+      }
     };
 
     void (async () => {
