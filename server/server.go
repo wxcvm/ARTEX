@@ -726,7 +726,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/change-password", s.auditAccountAction("change_password", s.authChangePassword))
 
 	mux.HandleFunc("GET /api/health", s.health)
-	mux.HandleFunc("GET /api/update/check", s.checkReleaseUpdate)
+	// Online update: one path (the migrated self-update engine), with the 0.6.0
+	// mirror fallback folded into its release lookup. /apply and /rollback were
+	// previously unreachable — the frontend already called them.
+	mux.HandleFunc("GET /api/update/check", s.updateCheck)
+	mux.HandleFunc("POST /api/update/apply", s.updateApply)
+	mux.HandleFunc("POST /api/update/rollback", s.updateRollback)
+	mux.HandleFunc("GET /api/update/stream", s.updateStream)
 	mux.HandleFunc("GET /api/knowledge", s.onboardingKnowledge)
 	s.registerKnowledgeDocuments(mux)
 	mux.HandleFunc("GET /api/privacy/exposure", s.exposureStatus)

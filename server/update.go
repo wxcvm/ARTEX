@@ -96,7 +96,9 @@ func (c *releaseCache) get(ctx context.Context, client *http.Client, force bool)
 
 	fetch := c.fetch
 	if fetch == nil {
-		fetch = selfupdate.FetchLatest
+		// Canonical GitHub first, then the mirror chain — one release lookup for the
+		// whole product (see update_mirror.go).
+		fetch = fetchLatestWithMirrors
 	}
 	ctx, cancel := context.WithTimeout(ctx, releaseTimeout)
 	defer cancel()
