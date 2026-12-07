@@ -2,6 +2,56 @@
 
 All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.7.0] - 2026-12-08
+
+把二开分支 `ARTEX-private`（0.4.3）的内网作战能力按包移植回主线。做法是三方合并：以主线 0.6.0 为基座、上游 0.3.15（`d119685`）为共同祖先、二开 0.4.3 为另一方，冲突一律先取主线，再按编译错误逐处补齐接线。整合报告见 `docs/graft-report.md`。
+
+### 内网作战
+
+#### 新增的功能
+
+- **立足点会话台账（`session`）**：`register_session` / `session_exec` / `session_file_*` 一族工具，会话状态落库、进程重启后按状态恢复（存活会话重新登记，失联标 dead）。WebShell 型会话带投递参数（method / cmd_param / encoding / target_os）。
+- **多层代理隧道（`tunnel`）**：`tunnel_deploy` / `tunnel_probe` / `tunnel_list` / `tunnel_teardown`，支持 socks5 / frp / portfwd / suo5 入口；端口从 `ARTEX_TUNNEL_PORT_RANGE`（默认 20000-21000）分配并登记进端口审计台账。
+- **凭据一等实体（`credentials`）**：secret 走 AES-GCM 加密落库，`add_credential` / `list_credentials` / `credential_reuse_plan` 默认绑 worker。
+- **每任务独立抓包代理（`server/taskproxy.go`）**：任务级 MITM 实例，独立端口与 CA（共享 CA 根），隧道出现/消失只热切换上游、不重建实例；`ARTEX_TASK_PROXY=off` 可关。
+- **受管文件投递（`stage`）**：`stage_share` 用一次性随机 token 路径让目标机 curl/wget 拉文件，带每 token 限速与一致性 404。
+- **内置 C2（`c2`）**：HTTP/TCP 监听器、会话巡检、任务下发与审批门控，工具默认绑 worker + mainagent。
+- **反弹 shell handler（`reverse`）**：`reverse_listen` 拉起受管进程，上一轮残留的 reverse 会话开机诚实标 dead。
+- **红队 VPS（`vps`）**：`vps_exec` 在已登记的跳板/监听宿主上执行命令，主机密钥走 TOFU 校验并记入 `vps_known_hosts`。
+
+### 反测绘与免杀
+
+#### 新增的功能
+
+- **伪装门控（`server/gate.go`）**：绑非 loopback 地址时默认开启，入口路径随机生成并持久化到 `<data>/gate.path`，启动时打印一次；`/api/health` 与 loopback 客户端豁免，其余请求一律回逐字节一致的伪装页；`ARTEX_GATE=off` 可关。
+- **蜜罐识别 L1（`honeydetect`）**：静态签名评分写入 `assets.honeypot_score` / `honeypot_evidence`；planner 提示词追加蜜罐处置纪律（单信号只降级、双信号才封锁）。
+- **反 AI 蜜罐红线（`agent/antitrap.go`）**：worker 系统提示追加反陷阱纪律，UA 由 `ARTEX_UA` 按任务稳定分配，Bash 描述带 UA 使用纪律。
+- **破甲模式**：`armor` 预设与词表扩到 `goaltext_rules`，worker / mainagent 系统提示尾部追加破甲段（recency 最高），DB 正文改动删不掉。
+
+### 作战链与稳定性
+
+#### 新增的功能
+
+- **chainskel 九类链条**：`agent/chainskel` 提供按意图类型注入的链路骨架、meta 铁律（planner 13 条 / worker 版）、Verifier 与 PivotHints；`add_intent` 支持 `chain_tags`。
+- **意图纠偏与叫停**：`steer_work`（不打断纠偏）/ `kill_work`（立即终止）/ `cancel_intent`（只作废 open），纠偏消息带来源标签（规划者 / 操作员）。
+- **事实置信度三级**：`observed` / `inferred` / `confirmed`；阴性结论自报 observed 会被降级为 inferred 并在返回里告知，`confirm_fact` 可升级并留审计字段；`graph_overview` 对 inferred 事实标注「待复核」。
+- **时钟跳变保护**：deadline 巡检检测到宿主挂起（超睡 ≥60s）时顺延 deadline，避免 VM 冻结把任务冤杀。
+- **常驻 goroutine 隔离**：任务级 goroutine panic 被 recover 并复位 running 意图，不再带崩进程。
+
+#### 修复的问题
+
+- **`record_fact` 的置信度提示此前不落库**：降级只改 payload 不告知模型，模型仍按 observed 继续推理。
+- **每任务代理的 CA 路径**：`CACertPath()` 只认实例目录，共享 CA 根场景下报出一个不存在的证书路径。
+- **专家 agent 的工具绑定**：`vps_exec` 等 server 侧工具行未 seed 时，`AddAgentToToolBinding` 静默跳过，专家的绑定等于绑给空气。
+- **Windows 下的 Python 解释器探测**：`python3` 命中应用商店别名（exit 9009），改为 `--version` 实测后再采用。
+
+#### 已知限制
+
+- 前端「内网 / WebShell / C2 / 破甲 / 代理池」页面已随合并进入 `web/`，但导航与接口尚未逐页联调（P1）。
+- `licensing` 包与 `licgen` 保留但不接线：启动不校验、不阻断（与 0.3.63 起的口径一致）。
+- `selfupdate`（minisign 升级链）与主线 `release_update`（镜像回退）两套更新路径并存，尚未合并为单一入口。
+- MITM 代理的 Basic 认证（`ARTEX_PROXY_AUTH`）未移植，对应测试已删除。
+
 ## [0.4.3] - 2026-11-07
 
 ### 资产范围
