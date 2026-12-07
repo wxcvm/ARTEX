@@ -44,9 +44,13 @@ func TestPrivacyOverviewAggregation(t *testing.T) {
 		t.Fatalf("incorrect outbound summary: %+v", out)
 	}
 	raw, err := json.Marshal(PrivacyOverview{ModelKeys: keys, Config: cfg, Outbound: out})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, secret := range []string{"987654321", "private.example.test", "url_userinfo"} {
-		if strings.Contains(string(raw), secret) { t.Fatal("overview exposed detail data") }
+		if strings.Contains(string(raw), secret) {
+			t.Fatal("overview exposed detail data")
+		}
 	}
 }
 
@@ -62,19 +66,33 @@ func TestPrivacyOverviewAuthenticationAndUnavailableDatabase(t *testing.T) {
 	request := func(jwt, bridge string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest(http.MethodGet, "/api/privacy/overview", nil)
-		if jwt != "" { r.Header.Set("Authorization", "Bearer "+jwt) }
-		if bridge != "" { r.Header.Set("X-Artex-Privacy-Token", bridge) }
+		if jwt != "" {
+			r.Header.Set("Authorization", "Bearer "+jwt)
+		}
+		if bridge != "" {
+			r.Header.Set("X-Artex-Privacy-Token", bridge)
+		}
 		handler.ServeHTTP(w, r)
 		return w
 	}
-	if got := request("", ""); got.Code != http.StatusUnauthorized { t.Fatalf("anonymous status=%d", got.Code) }
-	if got := request("", "synthetic-bridge-token"); got.Code != http.StatusUnauthorized { t.Fatalf("scoped token status=%d", got.Code) }
+	if got := request("", ""); got.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous status=%d", got.Code)
+	}
+	if got := request("", "synthetic-bridge-token"); got.Code != http.StatusUnauthorized {
+		t.Fatalf("scoped token status=%d", got.Code)
+	}
 	token, err := signJWT(s.jwtKey)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	got := request(token, "")
-	if got.Code != http.StatusOK || got.Header().Get("Cache-Control") != "no-store" { t.Fatalf("status=%d", got.Code) }
+	if got.Code != http.StatusOK || got.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("status=%d", got.Code)
+	}
 	var snap PrivacyOverview
-	if err := json.Unmarshal(got.Body.Bytes(), &snap); err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(got.Body.Bytes(), &snap); err != nil {
+		t.Fatal(err)
+	}
 	if snap.ModelKeys.State != "unavailable" || snap.ModelKeys.KeyState != "not_inspected" ||
 		snap.Config.ProfilesState != "unavailable" || snap.Listener.Scope != "loopback" ||
 		snap.Listener.BindingSource != "runtime_listener" || snap.Listener.PublicReachability != "not_tested" ||

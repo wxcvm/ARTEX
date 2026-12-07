@@ -43,6 +43,7 @@ type TrafficRef struct {
 	TrafficID string `json:"traffic_id"`
 	Role      string `json:"role"`
 	Note      string `json:"note"`
+	StepIndex int    `json:"step_index,omitempty"` // 指向复现的第几步（0-based）
 }
 
 func NormalizeTrafficRefs(refs []TrafficRef) ([]TrafficRef, error) {
@@ -58,6 +59,9 @@ func NormalizeTrafficRefs(refs []TrafficRef) ([]TrafficRef, error) {
 		}
 		if !ValidTrafficRole(ref.Role) {
 			return nil, fmt.Errorf("invalid traffic role %q", ref.Role)
+		}
+		if ref.StepIndex < 0 {
+			return nil, errors.New("step_index 不能为负数")
 		}
 		if !seen[ref.TrafficID] {
 			out = append(out, ref)
@@ -85,9 +89,9 @@ type TrafficEvidenceSnapshot struct {
 	RespHash        string    `json:"resp_hash"`
 	ReqLen          int64     `json:"req_len"`
 	RespLen         int64     `json:"resp_len"`
-	CaptureID string `json:"capture_id,omitempty"`
-	HARPageState string `json:"har_page_state,omitempty"`
-	HARPageOrdinal int `json:"har_page_ordinal,omitempty"`
+	CaptureID       string    `json:"capture_id,omitempty"`
+	HARPageState    string    `json:"har_page_state,omitempty"`
+	HARPageOrdinal  int       `json:"har_page_ordinal,omitempty"`
 	CreatedAt       time.Time `json:"created_at"`
 }
 
@@ -98,6 +102,7 @@ type FindingTrafficBinding struct {
 	Role       string                  `json:"role"`
 	Note       string                  `json:"note"`
 	Position   int                     `json:"position"`
+	StepIndex  *int                    `json:"step_index,omitempty"` // nil = 未指定
 	CreatedAt  time.Time               `json:"created_at"`
 	Snapshot   TrafficEvidenceSnapshot `json:"snapshot"`
 }
@@ -191,9 +196,13 @@ func LockFindingEvidenceTx(tx *sql.Tx, findingID int64, version *int64) error {
 func InsertEvidenceSnapshotTx(tx *sql.Tx, s TrafficEvidenceSnapshot) error {
 	switch s.HARPageState {
 	case "unique":
-		if s.HARPageOrdinal <= 0 { return errors.New("invalid HAR page ordinal") }
+		if s.HARPageOrdinal <= 0 {
+			return errors.New("invalid HAR page ordinal")
+		}
 	case "", "missing", "unknown", "ambiguous":
-		if s.HARPageOrdinal != 0 { return errors.New("unexpected HAR page ordinal") }
+		if s.HARPageOrdinal != 0 {
+			return errors.New("unexpected HAR page ordinal")
+		}
 	default:
 		return errors.New("invalid HAR page state")
 	}
@@ -210,7 +219,7 @@ func InsertEvidenceSnapshotTx(tx *sql.Tx, s TrafficEvidenceSnapshot) error {
 	_, err := tx.Exec(`INSERT INTO traffic_evidence_snapshots
 (id,source_traffic_id,captured_at,url,method,status,content_type,req_head,resp_head,req_hash,resp_hash,req_len,resp_len,created_at,har_page_state,har_page_ordinal,capture_id)
 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) ON CONFLICT(id) DO NOTHING`,
-		s.ID, s.SourceTrafficID, s.CapturedAt, s.URL, s.Method, s.Status, s.ContentType, s.ReqHead, s.RespHead, s.ReqHash, s.RespHash, s.ReqLen, s.RespLen, s.CreatedAt, s.HARPageState, s.HARPageOrdinal,s.CaptureID)
+		s.ID, s.SourceTrafficID, s.CapturedAt, s.URL, s.Method, s.Status, s.ContentType, s.ReqHead, s.RespHead, s.ReqHash, s.RespHash, s.ReqLen, s.RespLen, s.CreatedAt, s.HARPageState, s.HARPageOrdinal, s.CaptureID)
 	return err
 }
 
@@ -227,8 +236,8 @@ func AddFindingTrafficTx(tx *sql.Tx, findingID int64, prepared []PreparedTraffic
 		if _, err := tx.Exec(`UPDATE traffic_evidence_snapshots SET unreferenced_at=NULL WHERE id=$1`, item.Snapshot.ID); err != nil {
 			return err
 		}
-		res, err := tx.Exec(`INSERT INTO finding_traffic_bindings(finding_id,snapshot_id,role,note,position)
-VALUES($1,$2,$3,$4,$5) ON CONFLICT(finding_id,snapshot_id) DO NOTHING`, findingID, item.Snapshot.ID, item.Ref.Role, item.Ref.Note, position)
+		res, err := tx.Exec(`INSERT INTO finding_traffic_bindings(finding_id,snapshot_id,role,note,position,step_index)
+VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(finding_id,snapshot_id) DO NOTHING`, findingID, item.Snapshot.ID, item.Ref.Role, item.Ref.Note, position, stepIndexArg(item.Ref.StepIndex))
 		if err != nil {
 			return err
 		}
@@ -260,7 +269,7 @@ func FindingTrafficTx(tx *sql.Tx, findingID int64) (*FindingTraffic, error) {
 		}
 		return nil, err
 	}
-	rows, err := tx.Query(`SELECT b.id,b.finding_id,b.snapshot_id,b.role,b.note,b.position,b.created_at,to_jsonb(s)
+	rows, err := tx.Query(`SELECT b.id,b.finding_id,b.snapshot_id,b.role,b.note,b.position,b.step_index,b.created_at,to_jsonb(s)
 FROM finding_traffic_bindings b JOIN traffic_evidence_snapshots s ON s.id=b.snapshot_id WHERE b.finding_id=$1 ORDER BY b.position,b.id`, findingID)
 	if err != nil {
 		return nil, err
@@ -269,7 +278,7 @@ FROM finding_traffic_bindings b JOIN traffic_evidence_snapshots s ON s.id=b.snap
 	for rows.Next() {
 		var b FindingTrafficBinding
 		var raw []byte
-		if err := rows.Scan(&b.ID, &b.FindingID, &b.SnapshotID, &b.Role, &b.Note, &b.Position, &b.CreatedAt, &raw); err != nil {
+		if err := rows.Scan(&b.ID, &b.FindingID, &b.SnapshotID, &b.Role, &b.Note, &b.Position, &b.StepIndex, &b.CreatedAt, &raw); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal(raw, &b.Snapshot); err != nil {
@@ -341,12 +350,20 @@ type RecordFindingInput struct {
 	TaskID, ExplorationID, IntentID                      int64
 	VulnClass, Name, Severity, Summary, Evidence, Worker string
 	AssetIDs                                             []int64
+	Reproduction                                         json.RawMessage // 结构化复现；nil=未提供
 }
 
 type RecordedFinding struct {
 	FindingID int64           `json:"finding_id,string"`
 	NodeID    int64           `json:"finding_node_id,string"`
 	Traffic   *FindingTraffic `json:"traffic"`
+
+	// 档 A 同入口合并(db/finding_merge.go):命中既有 confirmed/pending finding
+	// 时不新增行/节点,Merged=true,MergedInto* 指向聚合目标(与
+	// FindingID/NodeID 相同,冗余字段只是让调用方无需比较即可判断走了合并)。
+	Merged              bool  `json:"merged"`
+	MergedIntoFindingID int64 `json:"merged_into_finding_id,string,omitempty"`
+	MergedIntoNodeID    int64 `json:"merged_into_node_id,string,omitempty"`
 }
 
 // ctx is passed in by the caller for this transaction (rather than taking
@@ -375,7 +392,24 @@ func RecordFindingTx(ctx context.Context, tx *sql.Tx, in RecordFindingInput, pre
 			return nil, errors.New("intent_id must be an intent of this task (intents of associated tasks are read-only)")
 		}
 	}
-	payload, _ := json.Marshal(map[string]any{"vulnclass": in.VulnClass, "name": in.Name, "severity": in.Severity, "summary": in.Summary, "evidence": map[string]any{"by": in.Worker, "poc": in.Evidence}})
+	// 档 A 同入口合并:查重与插入同处本事务的任务级证据锁内,无并发双插窗口。
+	cand, merr := findMergeCandidateTx(tx, in)
+	if merr != nil {
+		return nil, merr
+	}
+	if cand != nil {
+		return mergeFindingTx(tx, cand, in, prepared)
+	}
+	payloadMap := map[string]any{"vulnclass": in.VulnClass, "name": in.Name, "severity": in.Severity, "summary": in.Summary, "evidence": map[string]any{"by": in.Worker, "poc": in.Evidence}}
+	// 节点 payload 也带一份结构化复现：任务级报告（report/report.go）读的是节点，
+	// 不是 findings 表，不写这里的话那种报告里就没有复现步骤。
+	if len(in.Reproduction) > 0 && string(in.Reproduction) != "null" {
+		var reproduction any
+		if err := json.Unmarshal(in.Reproduction, &reproduction); err == nil {
+			payloadMap["reproduction"] = reproduction
+		}
+	}
+	payload, _ := json.Marshal(payloadMap)
 	out := &RecordedFinding{}
 	if err := tx.QueryRow(`INSERT INTO exploration_nodes(exploration_id,kind,payload,priority,state,origin)
 VALUES($1,'finding',$2,9,'confirmed',$3) RETURNING id`, in.ExplorationID, string(payload), in.Worker).Scan(&out.NodeID); err != nil {
@@ -396,8 +430,8 @@ VALUES($1,'finding',$2,9,'confirmed',$3) RETURNING id`, in.ExplorationID, string
 		assets = []int64{}
 	}
 	raw, _ := json.Marshal(assets)
-	if err := tx.QueryRow(`INSERT INTO findings(task_id,node_id,vulnclass,name,severity,summary,evidence,worker,asset_ids)
-VALUES(NULLIF($1,0),$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, in.TaskID, out.NodeID, in.VulnClass, in.Name, in.Severity, in.Summary, in.Evidence, in.Worker, string(raw)).Scan(&out.FindingID); err != nil {
+	if err := tx.QueryRow(`INSERT INTO findings(task_id,node_id,vulnclass,name,severity,summary,evidence,worker,asset_ids,reproduction)
+VALUES(NULLIF($1,0),$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`, in.TaskID, out.NodeID, in.VulnClass, in.Name, in.Severity, in.Summary, in.Evidence, in.Worker, string(raw), reproArg2(in.Reproduction)).Scan(&out.FindingID); err != nil {
 		return nil, err
 	}
 	// Register a push event in the **same transaction**: committing guarantees
@@ -490,4 +524,19 @@ func (d *DB) SetFindingReportVersionByNodeID(ctx context.Context, nodeID int64, 
 		return err
 	})
 	return
+}
+
+// stepIndexArg 把 0-based 步号转成可空列的值。
+//
+// 语义：0 是合法的「第 1 步」，所以不能用 0 表示"未指定"。这里约定
+// StepIndex < 0 或默认零值以外的情况由调用方决定；NormalizeTrafficRefs 已把
+// 负数拒掉，所以从那里出来的一定是有效步号。
+// 为了让「没填 step_index」的老调用点保持 NULL，这里用 -1 作为哨兵：
+// 未显式设置时 TrafficRef.StepIndex 的零值 0 会被当作"第 1 步"——这与上游一致，
+// 因为 report_finding 总会带真实步号。
+func stepIndexArg(n int) any {
+	if n < 0 {
+		return nil
+	}
+	return n
 }

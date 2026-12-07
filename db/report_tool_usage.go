@@ -5,15 +5,15 @@ import "context"
 // ReportToolUsage describes recorded calls, not inferred test success.
 // Returned includes errors; Pending means no matching result was recorded.
 type ReportToolUsage struct {
-	Tool string
+	Tool                             string
 	Total, Returned, Errors, Pending int
 }
 
 // ReportToolUsages counts each call once within a single exploration. Pair
 // results by session and call id, and stop at the next reuse of that id.
 // Never include raw input/output or another exploration's results.
-func (d *DB) ReportToolUsages(ctx context.Context,expID int64)([]ReportToolUsage,error){
-	rows,err:=d.QueryContext(ctx,`
+func (d *DB) ReportToolUsages(ctx context.Context, expID int64) ([]ReportToolUsage, error) {
+	rows, err := d.QueryContext(ctx, `
 WITH calls AS (
  SELECT id,tool,tool_use_id,worker,node_id,main_seg,
  LEAD(id) OVER (PARTITION BY tool_use_id,worker,node_id,main_seg ORDER BY id) AS next_id
@@ -33,10 +33,18 @@ LEFT JOIN LATERAL (
  AND r.id>u.id AND (u.next_id IS NULL OR r.id<u.next_id)
  ORDER BY r.id DESC LIMIT 1
 ) r ON true
-GROUP BY 1 ORDER BY COUNT(*) DESC,1`,expID)
-	if err!=nil{return nil,err}
+GROUP BY 1 ORDER BY COUNT(*) DESC,1`, expID)
+	if err != nil {
+		return nil, err
+	}
 	defer rows.Close()
-	out:=[]ReportToolUsage{}
-	for rows.Next(){var s ReportToolUsage;if err:=rows.Scan(&s.Tool,&s.Total,&s.Returned,&s.Errors,&s.Pending);err!=nil{return nil,err};out=append(out,s)}
-	return out,rows.Err()
+	out := []ReportToolUsage{}
+	for rows.Next() {
+		var s ReportToolUsage
+		if err := rows.Scan(&s.Tool, &s.Total, &s.Returned, &s.Errors, &s.Pending); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
 }

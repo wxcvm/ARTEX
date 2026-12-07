@@ -142,7 +142,9 @@ INSERT INTO skill_usage(skill,agent_key,task_id,found) VALUES
 		t.Fatalf("missing list status=%d body=%s", rec.Code, rec.Body.String())
 	}
 	var missing struct {
-		Items []struct { Skill string `json:"skill"` } `json:"missing"`
+		Items []struct {
+			Skill string `json:"skill"`
+		} `json:"missing"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &missing); err != nil {
 		t.Fatal(err)

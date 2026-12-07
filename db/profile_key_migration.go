@@ -7,19 +7,19 @@ import (
 )
 
 var (
-	ErrModelKeyMigrationKey = errors.New("configure ARTEX_LLM_SECRET_KEY before migration")
+	ErrModelKeyMigrationKey       = errors.New("configure ARTEX_LLM_SECRET_KEY before migration")
 	ErrModelKeyMigrationIntegrity = errors.New("existing model ciphertext cannot be authenticated with the current key")
-	ErrModelKeyMigrationChanged = errors.New("model key storage changed; refresh the diagnostic preview")
+	ErrModelKeyMigrationChanged   = errors.New("model key storage changed; refresh the diagnostic preview")
 )
 
 // ModelKeyMigrationResult deliberately returns counts, never key material.
 type ModelKeyMigrationResult struct {
-	Migrated int `json:"migrated"`
+	Migrated     int `json:"migrated"`
 	SkippedMixed int `json:"skipped_mixed"`
 }
 
 type pendingModelKey struct {
-	id int64
+	id    int64
 	value string
 }
 

@@ -38,13 +38,13 @@ type externalToolManifest struct {
 
 type externalToolStatus struct {
 	externalToolSpec
-	Status  string `json:"status"` // missing | installed | unverified
-	Path    string `json:"path,omitempty"`
-	Origin  string `json:"origin,omitempty"` // custom | managed | bundled | path
-	Version string `json:"version,omitempty"`
-	Detail  string `json:"detail,omitempty"`
-	ManagedVersion string `json:"managed_version,omitempty"`
-	ManagedPath string `json:"managed_path,omitempty"`
+	Status          string `json:"status"` // missing | installed | unverified
+	Path            string `json:"path,omitempty"`
+	Origin          string `json:"origin,omitempty"` // custom | managed | bundled | path
+	Version         string `json:"version,omitempty"`
+	Detail          string `json:"detail,omitempty"`
+	ManagedVersion  string `json:"managed_version,omitempty"`
+	ManagedPath     string `json:"managed_path,omitempty"`
 	PreviousVersion string `json:"previous_version,omitempty"`
 }
 

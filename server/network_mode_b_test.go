@@ -6,19 +6,19 @@ import "testing"
 // chain must not be shown as verified, and node addresses must not be echoed.
 func TestExecutionNetworkOverviewIsConfigurationOnly(t *testing.T) {
 	cases := []struct {
-		name string
-		vars map[string]string
+		name                       string
+		vars                       map[string]string
 		mode, configuration, scope string
 	}{
 		{"default", nil, "off", "not_configured", "none"},
 		{"socket_only", map[string]string{"ARTEX_RUNNER_SOCKET": "/run/artex-runner/runner.sock"}, "other", "partial", "runner_builtins_intended"},
 		{"proxy_only", map[string]string{"ARTEX_RUNNER_PROXY_ADDR": "http://mode-b-egress:7890"}, "other", "partial", "none"},
 		{"mode_b", map[string]string{
-			"ARTEX_RUNNER_SOCKET": "/run/artex-runner/runner.sock",
+			"ARTEX_RUNNER_SOCKET":     "/run/artex-runner/runner.sock",
 			"ARTEX_RUNNER_PROXY_ADDR": "http://mode-b-egress:7890",
 		}, "B", "configured_only", "runner_builtins_intended"},
 		{"unknown_proxy", map[string]string{
-			"ARTEX_RUNNER_SOCKET": "/run/artex-runner/runner.sock",
+			"ARTEX_RUNNER_SOCKET":     "/run/artex-runner/runner.sock",
 			"ARTEX_RUNNER_PROXY_ADDR": "http://untrusted.example:8080",
 		}, "other", "partial", "runner_builtins_intended"},
 	}

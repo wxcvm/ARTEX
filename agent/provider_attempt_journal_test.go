@@ -217,4 +217,3 @@ func TestQuotaAwareTransportJournalsNormaConnectionRetries(t *testing.T) {
 		t.Fatalf("successful retry settled at %d tokens; want 13", got)
 	}
 }
-

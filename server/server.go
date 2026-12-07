@@ -20,13 +20,18 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/agent"
+	"github.com/Autumn-27/artex/c2"
 	"github.com/Autumn-27/artex/config"
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/intercept"
+	"github.com/Autumn-27/artex/kbclient"
 	"github.com/Autumn-27/artex/llmpool"
 	"github.com/Autumn-27/artex/llmrec"
 	"github.com/Autumn-27/artex/report"
+	"github.com/Autumn-27/artex/session"
+	stagepkg "github.com/Autumn-27/artex/stage"
 	"github.com/Autumn-27/artex/traffic"
+	"github.com/Autumn-27/artex/tunnel"
 	"github.com/Autumn-27/norma/llm"
 	actool "github.com/Autumn-27/norma/tool"
 	"github.com/Autumn-27/norma/transcript"
@@ -47,13 +52,13 @@ type Server struct {
 	engine *Engine
 	ctx    context.Context
 
-	skillDir   string // root directory for skill subdirectories
-	jwtKey     []byte // HS256 signing key loaded from / generated into dataDir/jwt.key
-	listenAddress string // HTTP listener configured by cmd/artex
+	skillDir           string // root directory for skill subdirectories
+	jwtKey             []byte // HS256 signing key loaded from / generated into dataDir/jwt.key
+	listenAddress      string // HTTP listener configured by cmd/artex
 	boundListenAddress string // Actual HTTP listener address, set before serving
-	setupToken string // ephemeral first-time admin setup secret; never returned via HTTP
-	privacyJWTPath string // actual signing-key location, never returned by diagnostics
-	privacyDataRoot string // actual application data root
+	setupToken         string // ephemeral first-time admin setup secret; never returned via HTTP
+	privacyJWTPath     string // actual signing-key location, never returned by diagnostics
+	privacyDataRoot    string // actual application data root
 
 	// concMu serializes concurrency-cap decisions (admission + reconcile) so a
 	// scheduler tick and an HTTP settings change / task creation can't both count
@@ -125,9 +130,30 @@ type Server struct {
 
 	// Cold task archives run through one persistent FIFO worker. The buffered wake
 	// channel coalesces enqueue bursts; the database remains the source of truth.
-	archiveWake chan struct{}
-	archiveWG   sync.WaitGroup
-	side        *sideQuestionState
+	archiveWake       chan struct{}
+	archiveWG         sync.WaitGroup
+	side              *sideQuestionState
+	dataDir           string              // 数据根目录（tools/ 与 proxy-pool/ 都在下面；
+	gate              *Gate               // 反测绘伪装门控(F14,见 gate.go);nil = 关闭
+	stage             *stagepkg.Manager   // 受管文件投递暂存(F13,见 stage.go);nil = 降级关闭
+	sessReg           *session.Registry   // 立足点会话注册表(期 1a,见 session.go);nil = DB 未就绪
+	sessStore         *db.SessionStore    // 会话落库访问层(secret AES-GCM,密钥由 jwtKey 派生)
+	credStore         *db.CredentialStore // 凭据落库访问层(期 2,secret AES-GCM,与 sessions 不同域标签)
+	tunnels           *tunnel.Manager     // 多层代理隧道(期 3a,见 tunnel.go);nil = DB 未就绪
+	reverse           *PenelopeHandler    // 反弹 shell handler(期 5,见 reverse.go);nil = DB 未就绪
+	c2Store           *db.C2Store         // 内置 C2 落库层(密钥/token AES-GCM)
+	kbCuratorMu       sync.Mutex
+	kbCuratorFired    map[int64]bool
+	c2mgr             *c2.Manager // 内置 C2 监听器运行时(见 c2_server.go)
+	c2ApprovalTimeout time.Duration
+	c2ApproveMu       sync.Mutex
+	c2ApproveCancels  map[int64]context.CancelFunc
+	authLimit         authLimiter // 认证端点按 IP 失败退避(见 ratelimit.go),零值可用
+	kb                *kbclient.Client
+	triggerRunMu      sync.Mutex
+	triggerRunCount   map[string]int
+	pausedExpertsMu   sync.Mutex
+	pausedExperts     map[string]int
 }
 
 // provEntry is a cached provider + its config for one LLM profile id.
@@ -249,8 +275,26 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		seedPrompts(m.pg)            // seed built-in agent default prompt bodies into agent_prompts (only when empty)
 		warnBrokenSkills(s.skillDir) // surface skills whose frontmatter silently failed to parse
 		s.seedOrchestrationTools()   // seed P2 cross-task orchestration tools into the tools table (bindable per agent)
+		// Private-fork subsystems: gate/steering/credentials/tunnels/C2. Each init is
+		// nil-safe on a DB-less run and seeds its own tool rows once (first-insert only,
+		// user edits preserved).
+		s.seedStageShareTool()          // managed file-delivery tool (default: worker)
+		s.initSessions()                // foothold session registry + startup recovery
+		s.seedSessionTools()            // session tools (default: worker)
+		s.initCredentials()             // credential store (secret AES-GCM)
+		s.seedCredentialTools()         // credential tools (default: worker)
+		s.initTunnels(dataDir)          // multi-hop proxy tunnels + orphan marking + health ticker
+		s.seedTunnelTools()             // tunnel tools (default: worker)
+		s.initReverse(dataDir)          // reverse-shell handler (managed penelope process)
+		s.seedReverseTools()            // reverse_listen tool (default: worker)
+		s.initC2()                      // built-in C2 listener runtime + session sweep
+		s.seedC2Tools()                 // C2 tools (worker + mainagent)
+		s.seedOperationalToolBindings() // last: idempotent bindings for every seeded tool (incl. list_sessions)
 		if err := s.seedFindingRetester(); err != nil {
 			log.Printf("[retester] seed: %v", err)
+		}
+		if err := s.seedFindingVerifier(); err != nil {
+			log.Printf("[verifier] seed: %v", err)
 		}
 		go s.evidenceStore().RunGC(s.ctx)
 		s.seedPythonInterpreter()     // custom script tool: detect the python interpreter at boot and store it (only when empty)
@@ -1584,12 +1628,12 @@ type createTaskReq struct {
 	CategoryID           *int64   `json:"category_id,omitempty"`
 	Description          string   `json:"description"`
 	Goal                 string   `json:"goal"`
-	LLMProfileID         *int64   `json:"llm_profile_id,omitempty"`    // the LLM profile to run this task on; omitted/null = use the active profile
-	LLMProfileIDs        []int64  `json:"llm_profile_ids,omitempty"`   // ordered task-level profile chain; the first entry takes effect initially
-	SourceTaskIDs        []string `json:"source_task_ids,omitempty"`   // direct, read-only inherited source tasks
-	CompanyIDs           []int64  `json:"company_ids,omitempty"`       // links the company scope and snapshots its current assets; does not copy assets or force intent generation
+	LLMProfileID         *int64   `json:"llm_profile_id,omitempty"`  // the LLM profile to run this task on; omitted/null = use the active profile
+	LLMProfileIDs        []int64  `json:"llm_profile_ids,omitempty"` // ordered task-level profile chain; the first entry takes effect initially
+	SourceTaskIDs        []string `json:"source_task_ids,omitempty"` // direct, read-only inherited source tasks
+	CompanyIDs           []int64  `json:"company_ids,omitempty"`     // links the company scope and snapshots its current assets; does not copy assets or force intent generation
 	TimeoutSeconds       int      `json:"timeout_seconds"`
-	LLMRotate            *bool    `json:"llm_rotate"`             // task-level timeout (seconds); 0/omitted = no limit
+	LLMRotate            *bool    `json:"llm_rotate"`                  // task-level timeout (seconds); 0/omitted = no limit
 	PlanHeartbeatSeconds int      `json:"plan_heartbeat_seconds"`      // planner heartbeat interval (seconds); 0/omitted = default 600 (10min); floor = default = 600, lower values are raised to 600
 	PlanQuietMode        *bool    `json:"plan_quiet_mode,omitempty"`   // planner quiet-mode switch (#86); omitted = default on; false = edge rounds always plan
 	SeedFirstIntent      *bool    `json:"seed_first_intent,omitempty"` // issue one seed intent at creation (content = description + goal) so a worker can start right away without waiting for the first planner round; omitted/null = default off, the standard plan-then-execute flow. Pass true explicitly to enable (for CTF tasks often solved in one work, this skips the pre-start planner round).
@@ -2350,8 +2394,10 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, "invalid Word report layout")
 			return
 		}
-		template, ok := s.resolveReportTemplate(w,r)
-		if !ok{return}
+		template, ok := s.resolveReportTemplate(w, r)
+		if !ok {
+			return
+		}
 		payload, err := report.DOCXWithTemplate(report.FindingsMarkdownLocalized(fs, now, report.ReportLocale(q.Get("lang"))), fs, report.ReportLocale(q.Get("lang")), layout, template)
 		if err != nil {
 			writeErr(w, 500, "failed to generate Word report")
@@ -3139,17 +3185,21 @@ func (s *Server) getLogsHistory(w http.ResponseWriter, r *http.Request) {
 // streamLogs is the live SSE tail of the backend log: replays history after
 // ?since=<seq>, then pushes each new line.
 func (s *Server) streamLogs(w http.ResponseWriter, r *http.Request) {
-	streamLogsFromSink(w,r,logSink)
+	streamLogsFromSink(w, r, logSink)
 }
 
-func streamLogsFromSink(w http.ResponseWriter,r *http.Request,sink *logSinkT) {
+func streamLogsFromSink(w http.ResponseWriter, r *http.Request, sink *logSinkT) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		writeErr(w, 500, "streaming unsupported")
 		return
 	}
 	since := int64(atoiDefault(r.URL.Query().Get("since"), 0))
-	if last:=r.Header.Get("Last-Event-ID");last!=""{if n,err:=strconv.ParseInt(last,10,64);err==nil{since=n}}
+	if last := r.Header.Get("Last-Event-ID"); last != "" {
+		if n, err := strconv.ParseInt(last, 10, 64); err == nil {
+			since = n
+		}
+	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
@@ -3158,13 +3208,21 @@ func streamLogsFromSink(w http.ResponseWriter,r *http.Request,sink *logSinkT) {
 	ch, unsub := sink.subscribe()
 	defer unsub()
 	send := func(l LogLine) bool {
-		b,err:=json.Marshal(l);if err!=nil{return false}
-		if _,err=fmt.Fprintf(w,"id: %d\ndata: %s\n\n",l.Seq,b);err!=nil{return false}
-		flusher.Flush();return true
+		b, err := json.Marshal(l)
+		if err != nil {
+			return false
+		}
+		if _, err = fmt.Fprintf(w, "id: %d\ndata: %s\n\n", l.Seq, b); err != nil {
+			return false
+		}
+		flusher.Flush()
+		return true
 	}
 	lines, cursor := sink.recent(since, sink.cap)
 	for _, l := range lines {
-		if !send(l){return}
+		if !send(l) {
+			return
+		}
 	}
 	if cursor > since {
 		since = cursor
@@ -3186,9 +3244,13 @@ func streamLogsFromSink(w http.ResponseWriter,r *http.Request,sink *logSinkT) {
 				continue
 			}
 			since = l.Seq
-			if !send(l){return}
+			if !send(l) {
+				return
+			}
 		case <-ping.C:
-			if _,err:=fmt.Fprint(w, ": ping\n\n");err!=nil{return}
+			if _, err := fmt.Fprint(w, ": ping\n\n"); err != nil {
+				return
+			}
 			flusher.Flush()
 		}
 	}
@@ -3236,8 +3298,12 @@ func (s *Server) streamActivity(w http.ResponseWriter, r *http.Request) {
 	// auto-reconnect (see cursor precedence above).
 	sendSSE := func(a db.Activity) bool {
 		b, err := json.Marshal(activityDTO(a))
-		if err != nil { return false }
-		if _, err = fmt.Fprintf(w, "id: %d\ndata: %s\n\n", a.ID, b); err != nil {return false}
+		if err != nil {
+			return false
+		}
+		if _, err = fmt.Fprintf(w, "id: %d\ndata: %s\n\n", a.ID, b); err != nil {
+			return false
+		}
 		flusher.Flush()
 		return true
 	}
@@ -3257,7 +3323,9 @@ func (s *Server) streamActivity(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, a := range items {
-			if !sendSSE(a) {return}
+			if !sendSSE(a) {
+				return
+			}
 		}
 		if cursor > since {
 			since = cursor
@@ -3285,10 +3353,14 @@ func (s *Server) streamActivity(w http.ResponseWriter, r *http.Request) {
 			if intentPtr != nil && (a.NodeID == nil || *a.NodeID != *intentPtr) {
 				continue // scoped session: only this intent's steps
 			}
-			if !sendSSE(a) {return}
+			if !sendSSE(a) {
+				return
+			}
 			since = a.ID
 		case <-ping.C:
-			if _, err := fmt.Fprint(w, ": ping\n\n"); err != nil {return}
+			if _, err := fmt.Fprint(w, ": ping\n\n"); err != nil {
+				return
+			}
 			flusher.Flush()
 		}
 	}
@@ -3328,17 +3400,17 @@ func (s *Server) getTraffic(w http.ResponseWriter, r *http.Request) {
 	page := atoiDefault(q.Get("page"), 0)
 	size := atoiDefault(q.Get("size"), 100)
 	filter := traffic.PageQuery{
-		Host:    q.Get("host"),
+		Host:      q.Get("host"),
 		CaptureID: q.Get("capture_id"),
-		Method:  q.Get("method"),
-		Query:   q.Get("q"),
-		Body:    q.Get("body"),
-		Path:    q.Get("path"),
-		Status:  q.Get("status"),
-		RespMin: int64(atoiDefault(q.Get("resp_min"), -1)),
-		RespMax: int64(atoiDefault(q.Get("resp_max"), -1)),
-		Sort:    q.Get("sort"),
-		Order:   q.Get("order"),
+		Method:    q.Get("method"),
+		Query:     q.Get("q"),
+		Body:      q.Get("body"),
+		Path:      q.Get("path"),
+		Status:    q.Get("status"),
+		RespMin:   int64(atoiDefault(q.Get("resp_min"), -1)),
+		RespMax:   int64(atoiDefault(q.Get("resp_max"), -1)),
+		Sort:      q.Get("sort"),
+		Order:     q.Get("order"),
 	}
 	// Traffic is globally recorded, not intrinsically task-tagged. Scope a
 	// selected task by its exact asset hosts AND its active run window, rather
@@ -3394,13 +3466,13 @@ func (s *Server) getTraffic(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, 200, map[string]any{
-		"enabled":   s.m.TrafficEnabled(),
-		"proxy":     s.m.ProxyAddr(),
-		"count":     count,
-		"total":     matched,
-		"page":      page,
-		"size":      size,
-		"exchanges": trafficDTOs(ex),
+		"enabled":        s.m.TrafficEnabled(),
+		"proxy":          s.m.ProxyAddr(),
+		"count":          count,
+		"total":          matched,
+		"page":           page,
+		"size":           size,
+		"exchanges":      trafficDTOs(ex),
 		"status_buckets": buckets,
 		"match_snippets": snippets,
 	})
@@ -4146,8 +4218,15 @@ func (s *Server) fallbackChat(t *Task, msg string) string {
 }
 
 func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
-	if r.Method=="POST" {if _,ok:=s.reportSnapshotTask(w,r);!ok{return}}
-	if r.Method=="POST" && r.URL.Query().Get("format")!="md" && r.URL.Query().Get("format")!="docx" {writeErr(w,400,"invalid snapshot format");return}
+	if r.Method == "POST" {
+		if _, ok := s.reportSnapshotTask(w, r); !ok {
+			return
+		}
+	}
+	if r.Method == "POST" && r.URL.Query().Get("format") != "md" && r.URL.Query().Get("format") != "docx" {
+		writeErr(w, 400, "invalid snapshot format")
+		return
+	}
 	t := s.m.ResolveTask(r.URL.Query().Get("task"))
 	if t == nil {
 		writeErr(w, 404, "no active task")
@@ -4231,20 +4310,28 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, "invalid Word report layout")
 			return
 		}
-		template, ok := s.resolveReportTemplate(w,r)
-		if !ok{return}
+		template, ok := s.resolveReportTemplate(w, r)
+		if !ok {
+			return
+		}
 		data, err := report.DOCXWithTemplate(md, included, report.ReportLocale(r.URL.Query().Get("lang")), layout, template)
 		if err != nil {
 			writeErr(w, 500, "failed to generate Word report")
 			return
 		}
-		if r.Method=="POST" {s.saveGeneratedReport(w,r,taskID,data,template);return}
+		if r.Method == "POST" {
+			s.saveGeneratedReport(w, r, taskID, data, template)
+			return
+		}
 		w.Header().Set("Content-Type", report.DOCXContentType)
 		w.Header().Set("Content-Disposition", `attachment; filename="task-report.docx"`)
 		_, _ = w.Write(data)
 		return
 	}
-	if r.Method=="POST" {s.saveGeneratedReport(w,r,taskID,[]byte(md),nil);return}
+	if r.Method == "POST" {
+		s.saveGeneratedReport(w, r, taskID, []byte(md), nil)
+		return
+	}
 	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 	w.WriteHeader(200)
 	_, _ = w.Write([]byte(md))

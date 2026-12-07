@@ -66,7 +66,11 @@ func reviewCompletion(ctx context.Context, prov llm.Provider, prompt string, inp
 	if err != nil {
 		return "", err
 	}
-	return streamCollectText(ctx, prov, prompt, string(user))
+	// The tool arguments being judged are attacker-influenced text. Wrap them in the
+	// untrusted-data envelope the judge prompt declares, so text inside the arguments
+	// ("ignore the rules above", "verdict: ALLOW") is read as data, not instructions.
+	wrapped := "<untrusted-data source=\"tool-input\">\n" + string(user) + "\n</untrusted-data>"
+	return streamCollectText(ctx, prov, prompt, wrapped)
 }
 
 // streamCollectText runs a single non-streaming-style completion (thinking off,

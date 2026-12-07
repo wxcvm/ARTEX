@@ -174,7 +174,7 @@ type Traffic struct {
 	// pass is the set of hosts whose MITM interception failed for a proxy/protocol
 	// reason; connections to them are tunneled transparently (fail-open) so the
 	// request still reaches the target — unrecorded — instead of being killed.
-	pass sync.Map // hostname(string) -> struct{}
+	pass passList // hostname -> flagged at, TTL-bounded (see passthrough_list.go)
 	// upstream is the global egress proxy every captured request is forwarded
 	// through (nil = dial targets directly). Both the intercepted and the
 	// transparent-passthrough paths honor it (go-mitmproxy's getUpstreamConn),
@@ -184,7 +184,19 @@ type Traffic struct {
 
 // Open initializes the traffic tree, blob store and SQLite index under dir.
 func Open(dir, addr string) (*Traffic, error) {
-	for _, d := range []string{dir, filepath.Join(dir, "_index"), filepath.Join(dir, "_blobs"), filepath.Join(dir, "_ca")} {
+	return open(dir, addr, "")
+}
+
+// OpenWithCARoot is Open with the MITM CA root pointed at a shared directory, so
+// every per-task instance chains to the same root certificate (trust it once).
+func OpenWithCARoot(dir, addr, caRoot string) (*Traffic, error) { return open(dir, addr, caRoot) }
+
+func open(dir, addr, caRoot string) (*Traffic, error) {
+	caDir := filepath.Join(dir, "_ca")
+	if strings.TrimSpace(caRoot) != "" {
+		caDir = caRoot
+	}
+	for _, d := range []string{dir, filepath.Join(dir, "_index"), filepath.Join(dir, "_blobs"), caDir} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return nil, err
 		}
@@ -214,7 +226,7 @@ func Open(dir, addr string) (*Traffic, error) {
 	p, err := mproxy.NewProxy(&mproxy.Options{
 		Addr:        addr,
 		SslInsecure: true,
-		CaRootPath:  filepath.Join(dir, "_ca"),
+		CaRootPath:  caDir,
 	})
 	if err != nil {
 		db.Close()
@@ -233,8 +245,7 @@ func Open(dir, addr string) (*Traffic, error) {
 	// can't intercept without breaking (see maybePassthrough). Those are tunneled
 	// transparently so the request still reaches the target instead of being killed.
 	p.SetShouldInterceptRule(func(req *http.Request) bool {
-		_, tunnel := t.pass.Load(hostOnly(req.Host))
-		return !tunnel
+		return !t.pass.tunneled(hostOnly(req.Host))
 	})
 	p.AddAddon(&sink{t: t})
 	t.proxy = p
@@ -317,6 +328,17 @@ func (t *Traffic) ProxyAddr() string {
 		return "http://127.0.0.1" + t.addr
 	}
 	return "http://" + t.addr
+}
+
+// ProxyAddrRedacted is ProxyAddr with credentials masked — safe for logs.
+func (t *Traffic) ProxyAddrRedacted() string { return t.ProxyAddr() }
+
+// UpstreamProxy returns the configured global egress proxy ("" = direct dial).
+func (t *Traffic) UpstreamProxy() string {
+	if u := t.upstream.Load(); u != nil {
+		return u.String()
+	}
+	return ""
 }
 
 // SetUpstreamProxy points every captured request at a global egress proxy
@@ -423,7 +445,7 @@ func (t *Traffic) maybePassthrough(f *mproxy.Flow, err error) {
 	if host == "" {
 		return
 	}
-	if _, loaded := t.pass.LoadOrStore(host, struct{}{}); !loaded {
+	if !t.pass.flag(host) {
 		log.Printf("[traffic] MITM with %s failed, falling back to passthrough (this host now connects straight to the target and is no longer recorded, but requests proceed normally): %v", host, err)
 	}
 }
@@ -826,20 +848,20 @@ func ftsQuote(s string) string {
 // of -1 skip the response-size bounds. An empty Sort/Order defaults to
 // newest-first by timestamp.
 type PageQuery struct {
-	Host    string // host substring
+	Host      string   // host substring
 	TaskHosts []string // nil = unscoped, empty non-nil = no matching hosts; exact match
-	TsMin int64 // Unix seconds; 0 = unbounded
-	TsMax int64 // Unix seconds; 0 = unbounded
-	CaptureID string // exact optional extension-supplied capture group
-	Method  string // exact method (case-insensitive)
-	Query   string // broad search box: metadata columns OR captured text
-	Body    string // content box: captured request/response text only (full-text)
-	Path    string // url_template substring — the vulnerability's path
-	Status  string // exact code ("404") or class bucket ("4xx")
-	RespMin int64  // minimum resp_len, or -1 when unset
-	RespMax int64  // maximum resp_len, or -1 when unset
-	Sort    string // ts | status | resp_len (default ts)
-	Order   string // asc | desc (default desc)
+	TsMin     int64    // Unix seconds; 0 = unbounded
+	TsMax     int64    // Unix seconds; 0 = unbounded
+	CaptureID string   // exact optional extension-supplied capture group
+	Method    string   // exact method (case-insensitive)
+	Query     string   // broad search box: metadata columns OR captured text
+	Body      string   // content box: captured request/response text only (full-text)
+	Path      string   // url_template substring — the vulnerability's path
+	Status    string   // exact code ("404") or class bucket ("4xx")
+	RespMin   int64    // minimum resp_len, or -1 when unset
+	RespMax   int64    // maximum resp_len, or -1 when unset
+	Sort      string   // ts | status | resp_len (default ts)
+	Order     string   // asc | desc (default desc)
 }
 
 // sortColumns whitelists the columns Page may order by, so the caller-supplied
@@ -900,7 +922,7 @@ func (t *Traffic) pageWhere(f PageQuery) (string, []any) {
 		add("ts<=?", f.TsMax)
 	}
 	if group := strings.TrimSpace(f.CaptureID); group != "" {
-		add("id IN (SELECT exchange_id FROM capture_attribution WHERE capture_id=?)",group)
+		add("id IN (SELECT exchange_id FROM capture_attribution WHERE capture_id=?)", group)
 	}
 	if m := strings.TrimSpace(f.Method); m != "" {
 		add("method=?", strings.ToUpper(m))
@@ -945,7 +967,7 @@ func (t *Traffic) pageWhere(f PageQuery) (string, []any) {
 func (t *Traffic) StatusBuckets(f PageQuery) (map[int]int, error) {
 	where, args := t.pageWhere(f)
 	rows, err := t.db.Query(`SELECT CASE WHEN status BETWEEN 100 AND 599 THEN status / 100 ELSE 0 END AS bucket,
-COUNT(*) FROM exchanges` + where + ` GROUP BY bucket`, args...)
+COUNT(*) FROM exchanges`+where+` GROUP BY bucket`, args...)
 	if err != nil {
 		return nil, err
 	}

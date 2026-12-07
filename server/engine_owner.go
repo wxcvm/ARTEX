@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	taskOwnerLeaseTTL     = 2 * time.Minute
-	taskOwnerRenewEvery   = 30 * time.Second
+	taskOwnerLeaseTTL   = 2 * time.Minute
+	taskOwnerRenewEvery = 30 * time.Second
 )
 
 type durableTaskOwner struct {

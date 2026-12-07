@@ -45,6 +45,8 @@ interface TemplateDraft {
   goal: string;
   categoryID: number | null;
   interceptRules: AssetInterceptRuleInput[];
+  remark: string;
+  workerCount: string; // 用 string 存输入框草稿，保存时转数字
 }
 
 // TemplateSeed holds the initial values carried over from the creation form when using "Save as template".
@@ -66,6 +68,8 @@ const emptyDraft = (): TemplateDraft => ({
   goal: "",
   categoryID: null,
   interceptRules: [],
+  remark: "",
+  workerCount: "",
 });
 
 function templateDraft(template: TaskTemplate): TemplateDraft {
@@ -75,6 +79,8 @@ function templateDraft(template: TaskTemplate): TemplateDraft {
     goal: template.goal,
     categoryID: template.category_id ?? null,
     interceptRules: template.intercept_rules ?? [],
+    remark: template.remark ?? "",
+    workerCount: template.worker_count ? String(template.worker_count) : "",
   };
 }
 
@@ -115,6 +121,8 @@ function TaskTemplateManager({
           goal: seed.goal,
           categoryID: seed.categoryID,
           interceptRules: seed.interceptRules,
+          remark: "",
+          workerCount: "",
         });
       } else if (templates[0]) {
         setSelectedID(templates[0].id);
@@ -154,6 +162,11 @@ function TaskTemplateManager({
       intercept_rules: draft.interceptRules
         .map((r) => ({ ...r, pattern: r.pattern.trim() }))
         .filter((r) => r.pattern !== ""),
+        remark: draft.remark.trim(),
+        worker_count: (() => {
+          const n = Number(draft.workerCount.trim() || "0");
+          return Number.isInteger(n) && n >= 0 && n <= 64 ? n : 0;
+        })(),
     };
     if (!input.name || !input.description || !input.goal) {
       toast.error(tr("请填写模板名称、描述和目标", "Fill in the template name, description, and goal"));
@@ -273,6 +286,33 @@ function TaskTemplateManager({
                     placeholder={tr("任务需要达到的目标", "Goals the task needs to achieve")}
                     onChange={(event) => updateDraft("goal", event.target.value)}
                   />
+                </Field>
+                {/* 备注与并发数：应用这个模板建任务时会一并带过去。 */}
+                <Field>
+                  <FieldLabel htmlFor="task-template-remark">备注（可选）</FieldLabel>
+                  <Textarea
+                    id="task-template-remark"
+                    rows={2}
+                    placeholder="给这个模板记点上下文，例如：只测外网，别动内网"
+                    value={draft.remark}
+                    onChange={(e) => setDraft((d) => ({ ...d, remark: e.target.value }))}
+                    disabled={saving}
+                  />
+                  <FieldDescription>最多 2000 字；应用模板建任务时会写进任务备注。</FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="task-template-workers">任务并发数（可选）</FieldLabel>
+                  <Input
+                    id="task-template-workers"
+                    type="number"
+                    min={0}
+                    max={64}
+                    placeholder="0 = 跟随全局"
+                    value={draft.workerCount}
+                    onChange={(e) => setDraft((d) => ({ ...d, workerCount: e.target.value }))}
+                    disabled={saving}
+                  />
+                  <FieldDescription>0 = 跟随系统全局设置；1-64 = 用这个模板建的任务单独开这么多 worker。</FieldDescription>
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="task-template-category">{tr("任务分类", "Task category")}</FieldLabel>

@@ -45,7 +45,16 @@ func findingWorkflowTools(agentKey string, tools []actool.CoreTool) ([]actool.Co
 			}
 			out = append(out, tool)
 		}
-		return out, ""
+		// ⚠ 关键：这段 early return 以前返回空字符串，于是"流量证据绑定"开关一关，
+		// 连「漏洞复现步骤」的引导也一起被砍掉了 —— 两个本该独立的功能被耦在一起。
+		// 实测生产库 agent_traffic_binding=false，导致 reproduction 引导从未注入过任何
+		// agent 的提示词（任务 604 的两条漏洞都只有 evidence 长文本、reproduction 为 NULL）。
+		// 复现步骤是 report_finding 的独立能力，不该受流量绑定开关影响，这里单独补上。
+		guidance := ""
+		if hasReportFindingTool(out) {
+			guidance = findingReproductionGuidance
+		}
+		return out, guidance
 	}
 	out := append([]actool.CoreTool(nil), tools...)
 	has := map[string]bool{}
@@ -66,7 +75,7 @@ func findingWorkflowTools(agentKey string, tools []actool.CoreTool) ([]actool.Co
 	}
 	guidance := ""
 	if has["report_finding"] || has["add_task_hint"] || has["add_hint"] {
-		guidance = "\n\n**Traffic evidence handoff (optional)**: automatic binding is done by default by the report agent after the vulnerability is stored and before the report is written. Reporters should keep verification commands, key output, known real traffic IDs and their purpose in evidence, with the intent_id in the task, so the report agent can trace them; no extra packet capture is needed for binding. When Auto / Planner reports on someone's behalf, do not drop the executor's existing references. add_hint / add_task_hint can hand off via traffic_refs; explicit immediate binding via report_finding's traffic_refs / evidence_hint_id is still supported. For TCP or no-capture cases, register normally — do not guess IDs, and do not re-probe just to capture packets."
+		guidance = "\n\n**漏洞流量证据交接（可选）**：默认由上报 agent 在漏洞落库后、写报告前自动完成绑定。上报方把验证命令、关键输出、已知真实流量 ID 及用途留在 evidence 里（连同任务内的 intent_id），报告 agent 据此追溯即可，不需要额外抓包才能绑定。Auto / Planner 代他人上报时，不要丢掉执行者已有的引用。add_hint / add_task_hint 可通过 traffic_refs 交接；report_finding 的 traffic_refs / evidence_hint_id 仍支持显式立即绑定。TCP 或未采集场景照常登记——不要猜 ID，也不要仅为补包重复探测。"
 		if has["add_task_hint"] && !has["add_hint"] {
 			guidance += "\nWhen a platform conversation has no task context, do not call report_finding directly; hand off via add_task_hint to the existing corresponding task, let the task agent register it, and verify the result with list_task_findings."
 		}
@@ -79,6 +88,12 @@ func findingWorkflowTools(agentKey string, tools []actool.CoreTool) ([]actool.Co
 	}
 	if guidance != "" || has["get_finding_traffic"] || has["update_finding_report"] {
 		guidance += findingIDGuidance
+	}
+	// 这两段原来定义了却没人引用（findingTrafficGuidance 是死代码）。
+	// 结果模型既不知道 traffic_refs 该怎么用，也完全不知道 reproduction 这个字段存在 ——
+	// 实测任务 604 的 finding 里 reproduction 一直是 null。这里补上，只在相关工具可用时注入。
+	if has["report_finding"] {
+		guidance += findingTrafficGuidance + findingReproductionGuidance
 	}
 	return out, guidance
 }
@@ -128,4 +143,17 @@ func (t *ToolSet) findingRefsFromHint(hintID int64, explicit []db.TrafficRef) ([
 		return nil, err
 	}
 	return db.NormalizeTrafficRefs(append(append([]db.TrafficRef{}, explicit...), payload.Refs...))
+}
+
+// hasReportFindingTool 判断工具集里有没有 report_finding。
+//
+// 单独抽出来是因为 findingWorkflowTools 有两条路径（流量绑定开/关），
+// 两条都要按同一判据决定是否注入复现引导。
+func hasReportFindingTool(tools []actool.CoreTool) bool {
+	for _, t := range tools {
+		if t.Name() == "report_finding" {
+			return true
+		}
+	}
+	return false
 }

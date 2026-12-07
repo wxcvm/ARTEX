@@ -989,14 +989,24 @@ func (d *DB) SaveMCPTools(serverID int64, tools []MCPTool) error {
 // SaveMCPDiscovery commits a complete catalog and its success state together.
 func (d *DB) SaveMCPDiscovery(serverID int64, tools []MCPTool) error {
 	tx, err := d.Begin()
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	defer tx.Rollback()
-	res, err := tx.Exec(`UPDATE mcp_servers SET last_connect_at=now(),last_connect_ok=true,last_connect_err=NULL WHERE id=$1`,serverID)
-	if err != nil { return err }
+	res, err := tx.Exec(`UPDATE mcp_servers SET last_connect_at=now(),last_connect_ok=true,last_connect_err=NULL WHERE id=$1`, serverID)
+	if err != nil {
+		return err
+	}
 	n, err := res.RowsAffected()
-	if err != nil { return err }
-	if n != 1 { return sql.ErrNoRows }
-	if err := replaceMCPToolsTx(tx, serverID, tools); err != nil { return err }
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return sql.ErrNoRows
+	}
+	if err := replaceMCPToolsTx(tx, serverID, tools); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 

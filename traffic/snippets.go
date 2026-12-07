@@ -82,16 +82,28 @@ func matchTextSnippet(text, keyword string) (MatchSnippet, bool) {
 			continue
 		}
 		start := i - 64
-		if start < 0 { start = 0 }
+		if start < 0 {
+			start = 0
+		}
 		end := i + len(needle) + 64
-		if end > len(haystack) { end = len(haystack) }
+		if end > len(haystack) {
+			end = len(haystack)
+		}
 		before := strings.Join(strings.Fields(string(haystack[start:i])), " ")
 		after := strings.Join(strings.Fields(string(haystack[i+len(needle):end])), " ")
-		if start > 0 { before = "…" + before }
-		if end < len(haystack) { after += "…" }
-		if before != "" { before += " " }
-		if after != "" { after = " " + after }
-		return MatchSnippet{Before: before, Match: string(haystack[i:i+len(needle)]), After: after}, true
+		if start > 0 {
+			before = "…" + before
+		}
+		if end < len(haystack) {
+			after += "…"
+		}
+		if before != "" {
+			before += " "
+		}
+		if after != "" {
+			after = " " + after
+		}
+		return MatchSnippet{Before: before, Match: string(haystack[i : i+len(needle)]), After: after}, true
 	}
 	return MatchSnippet{}, false
 }

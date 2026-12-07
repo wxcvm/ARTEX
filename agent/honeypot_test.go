@@ -31,9 +31,9 @@ func TestHoneypotRegistryNormalizesAliasesAndRequiresAllTargets(t *testing.T) {
 	r := NewHoneypotRegistry()
 	now := time.Now()
 	r.Record(db.HoneypotAssessment{
-		Host: "https://Cowrie.Example.Test:443/path",
+		Host:  "https://Cowrie.Example.Test:443/path",
 		Score: 95, Level: "suspected",
-		Signals: []string{"nmap.service.product:cowrie"},
+		Signals:    []string{"nmap.service.product:cowrie"},
 		ObservedAt: now, ExpiresAt: now.Add(time.Hour),
 	})
 	if !r.IsQuarantined("cowrie.example.test.") {
@@ -44,7 +44,7 @@ func TestHoneypotRegistryNormalizesAliasesAndRequiresAllTargets(t *testing.T) {
 	}
 	r.Record(db.HoneypotAssessment{
 		Host: "198.51.100.77", Score: 95, Level: "suspected",
-		Signals: []string{"httpx.title:opencanary"},
+		Signals:    []string{"httpx.title:opencanary"},
 		ObservedAt: now, ExpiresAt: now.Add(time.Hour),
 	})
 	if !r.AllQuarantined([]string{"cowrie.example.test", "198.51.100.77"}) {
@@ -82,9 +82,9 @@ func TestHoneypotGuardStopsToolBeforeExecution(t *testing.T) {
 	})
 	called, stopped := false, false
 	inner := actool.Build(actool.Spec{
-		Name: "test_probe",
+		Name:        "test_probe",
 		Description: "test probe",
-		Schema: map[string]any{"type": "object"},
+		Schema:      map[string]any{"type": "object"},
 		Permissions: func(context.Context, json.RawMessage, acperm.Context) acperm.Decision {
 			return acperm.Allowed()
 		},
@@ -95,8 +95,8 @@ func TestHoneypotGuardStopsToolBeforeExecution(t *testing.T) {
 	})
 	runtime := &HoneypotRuntime{
 		Registry: registry,
-		Targets: []string{"decoy.example.test"},
-		Stop: func() { stopped = true },
+		Targets:  []string{"decoy.example.test"},
+		Stop:     func() { stopped = true },
 	}
 	guarded := guardHoneypotTools([]actool.CoreTool{inner}, runtime)
 	_, err := guarded[0].Call(context.Background(), json.RawMessage(`{}`), nil)

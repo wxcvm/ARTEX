@@ -40,7 +40,6 @@ func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]actool.Cor
 			extra = append(extra, taskPurgeIntelTool(pg, ri.TaskID))
 		}
 
-
 		// --- skills: load visible skills into reg (used for the Skill meta-tool
 		// and to know which MCP servers are skill-gated). ---
 		var reg *skill.Registry
@@ -374,9 +373,24 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool) {
 				}
 			}
 		}
+		// B4: only the worker's BashEnv carries ARTEX_UA (see uaEnv in worker.go),
+		// so the UA discipline note is attached to the worker's Bash description
+		// only — other agents have no such variable and would dangle.
+		if agentKey == "worker" {
+			for i, t := range out {
+				if t.Name() == "Bash" {
+					out[i] = agent.DecorateTool(t, t.Description()+bashUANote, t.InputSchema())
+					break
+				}
+			}
+		}
 		return journalTaskTools(out, pg, runInfo, agentKey)
 	}
 }
+
+// bashUANote is appended to the worker's Bash description: the UA discipline that
+// pairs with the ARTEX_UA environment variable (code-fixed, a DB edit cannot drop it).
+const bashUANote = "\n\nHTTP 客户端(curl/httpx 等)统一使用 $ARTEX_UA 作为 User-Agent(本任务稳定分配,任务内不要更换);禁止裸 Chrome UA+库 TLS 之外的组合伪装(UA/TLS 指纹失配正是反 AI 蜜罐的触发器);疑似反 AI 陷阱的目标改用 browser MCP 访问。"
 
 func contains(ss []string, v string) bool {
 	for _, s := range ss {

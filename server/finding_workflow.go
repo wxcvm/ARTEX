@@ -37,7 +37,7 @@ func (s *Server) seedFindingWorkflowTools() {
 		row, err := s.m.pg.GetTool(key)
 		if err != nil {
 			log.Printf("[evidence] load %s: %v", key, err)
-			return
+			continue // 一个工具读不到不该连累后面的绑定与 flag 置位
 		}
 		if row == nil || !row.System {
 			continue
@@ -45,11 +45,11 @@ func (s *Server) seedFindingWorkflowTools() {
 		var schema map[string]any
 		if err := json.Unmarshal(row.Schema, &schema); err != nil {
 			log.Printf("[evidence] invalid schema for %s: %v", key, err)
-			return
+			continue
 		}
 		if schema == nil {
 			log.Printf("[evidence] missing object schema for %s", key)
-			return
+			continue
 		}
 		props := objectProperty(schema, "properties")
 		if key == "report_finding" {
@@ -82,27 +82,83 @@ func (s *Server) seedFindingWorkflowTools() {
 			return
 		}
 		if n, _ := result.RowsAffected(); n != 1 {
-			return
-		} // preserve concurrent user edits
+			// 用户改过这个工具的 schema → UPDATE 命中 0 行（有意保留用户编辑）。
+			// 但这里必须是 continue 而不是 return：一个工具的 schema 不匹配
+			// 不该连累下面的 reporter 工具绑定 —— 否则"自定义过 report_finding schema"
+			// 的用户，reporter 永远拿不到 bind_finding_traffic，
+			// 报告前自动关联流量的 guidance 也就永远不注入。
+			continue // preserve concurrent user edits
+		}
 	}
 	// Upgrade only the original default binding. Customized lists and enabled
 	// flags survive; the one-time flag also preserves future user unbinding.
-	readers := `["worker","reporter"]`
+	// 之前是 ["worker","reporter"]。reporter 下线后改成执行面：
+	// worker 发现漏洞、verifier 验证漏洞，流量证据正是它们产生的。
+	readers := `["worker","verifier"]`
 	for _, key := range []string{"traffic_search", "traffic_get", "traffic_blob"} {
 		if _, err := s.m.pg.Exec(`UPDATE tools SET agents=$2::jsonb WHERE key=$1 AND system AND (agents='["worker"]'::jsonb OR (agents @> '["worker","planner","mainagent","auto","pentest"]'::jsonb AND jsonb_array_length(agents)=5))`, key, readers); err != nil {
-			return
+			continue
 		}
 	}
 	if _, err := s.m.pg.Exec(`UPDATE tools SET agents=$1::jsonb WHERE key='get_finding_traffic' AND system AND agents @> '["auto","reporter"]'::jsonb AND jsonb_array_length(agents)=2`, `["auto","reporter","worker","planner","mainagent","pentest"]`); err != nil {
-		return
+		// 记日志继续：这一步失败不该连累下面的 reporter 绑定（否则一次性 flag 也不会置位，
+		// 下次启动又会整段重跑，陷入"迁移永远做不完"的循环）。
+		log.Printf("[evidence] upgrade get_finding_traffic binding: %v", err)
+	}
+
+	// reporter 必须能查流量证据，否则「报告前自动关联流量」这条工作流无从执行。
+	//
+	// 上面那段 UPDATE 只改"原始默认绑定"（agents 恰好是 ["worker"] 或那 5 个的列表），
+	// 一旦用户的库被后续迁移扩成 7 个 agent，UPDATE 就不匹配了，reporter 永远拿不到
+	// traffic_search —— 测试 TestFindingWorkflowReporterBindsBeforeWritingReport 正是
+	// 因为这个失败（tools 里没有 traffic_search）。
+	// 这里用 AddAgentToToolBinding 无条件补绑（内部是 NOT (agents ? key)，幂等，
+	// 不会重复也不会覆盖别人的解绑——只增不减）。
+	if reporter, _ := s.m.pg.GetAgentByKey("reporter"); reporter != nil {
+		// 只补 traffic_search：它是"查流量索引"，reporter 没有它就无法定位证据。
+		// traffic_get（看原文）保持"只改默认绑定"的语义 —— 用户可以把它收窄成
+		// 只给某个 agent，迁移不该强行扩回去（TestFindingWorkflowMigration… 断言这一点）。
+		// traffic_search 查索引、get_finding_traffic 读已绑定的证据 —— reporter 两个都要，
+		// 否则"报告前自动关联流量"这条链在 reporter 侧断掉（看不到已绑定内容就无法写报告）。
+		for _, k := range []string{"traffic_search", "get_finding_traffic"} {
+			if err := s.m.pg.AddAgentToToolBinding("reporter", []string{k}); err != nil {
+				log.Printf("[evidence] bind %s to reporter: %v", k, err)
+			}
+		}
 	}
 	// Replace the previous code default only; preserve customized binding lists.
-	if _, err := s.m.pg.Exec(`UPDATE tools SET agents='["reporter"]'::jsonb WHERE key='bind_finding_traffic' AND system AND agents @> '["worker","planner","mainagent","auto","pentest"]'::jsonb AND jsonb_array_length(agents)=5`); err != nil {
-		return
+	//
+	// reporter 已下线（见 orchestration.go 的 seedReporterAgent 调用点注释）：不再预置
+	// 该 agent。但原代码把 bind_finding_traffic 硬绑到 ["reporter"]，在没有 reporter 的
+	// 库里就等于把工具绑给了空气 —— 谁都用不了「把流量证据绑到漏洞」这个动作。
+	// 改成绑执行面（worker 发现漏洞、verifier 验证漏洞，证据正是它们产生的）；
+	// reporter 若被手工建回来，也一并绑上，保持向后兼容。
+	readers2 := `["worker","verifier"]`
+	if _, err := s.m.pg.Exec(`UPDATE tools SET agents=$1::jsonb WHERE key='bind_finding_traffic' AND system AND (agents='["reporter"]'::jsonb OR (agents @> '["worker","planner","mainagent","auto","pentest"]'::jsonb AND jsonb_array_length(agents)=5))`, readers2); err != nil {
+		log.Printf("[evidence] upgrade bind_finding_traffic binding: %v", err)
 	}
-	if err := s.m.pg.AddAgentToToolBinding("reporter", []string{"bind_finding_traffic"}); err != nil {
-		return
+	for _, k := range []string{"worker", "verifier"} {
+		if err := s.m.pg.AddAgentToToolBinding(k, []string{"bind_finding_traffic"}); err != nil {
+			log.Printf("[evidence] bind bind_finding_traffic to %s: %v", k, err)
+			continue
+		}
 	}
+
+	// reporter 下线后，"验证漏洞 → 读已绑定证据 → 写报告"这条链落到 verifier 身上。
+	// 它原本只有 bind_finding_traffic，缺读证据和写报告两件，补上才算完整。
+	// traffic_search 也要补：上面那句 UPDATE 只认"原始默认绑定"（agents 恰好是 ["worker"]
+	// 或那 5 个的列表），一旦库里被后续迁移扩成 7 个 agent 就不匹配了，verifier 拿不到。
+	// 全套补齐：验证漏洞需要 查流量(traffic_search) / 看原文(traffic_get) / 看节点(get_task_node_detail)
+	// + 绑证据(bind_finding_traffic) / 读已绑(get_finding_traffic) / 写报告(update_finding_report)。
+	// 这些原本是 reporter 的职责，reporter 下线后整体交给 verifier。
+	// 注意这里不含 traffic_get：它是"看原文"的收窄工具，用户可以只给某个 agent，
+	// 迁移强行扩回去会破坏用户配置（TestFindingWorkflowMigration… 断言这一点）。
+	for _, k := range []string{"traffic_search", "get_task_node_detail", "bind_finding_traffic", "get_finding_traffic", "update_finding_report"} {
+		if err := s.m.pg.AddAgentToToolBinding("verifier", []string{k}); err != nil {
+			log.Printf("[evidence] bind %s to verifier: %v", k, err)
+		}
+	}
+	// reporter 已下线：bind_finding_traffic 只绑执行面（worker / verifier）与既有专家 agent。
 	_ = s.m.pg.SetSetting(flag, "true")
 }
 

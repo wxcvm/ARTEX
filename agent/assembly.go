@@ -16,12 +16,12 @@ import (
 // UnlockSkill unlocks a named skill's MCPs — hosts call it to rebuild the unlock set
 // from history on a resumed session (design doc C2).
 type DeferredInfo struct {
-	FindingGuidance string            // derived from the final permitted tools, including DB overrides
-	KnowledgeGuidance string          // knowledge/skill/import workflow for the actual available tools
-	Deferred        []string          // all MCP tool names (schema withheld)
-	GlobalNames     []string          // MCP names to list in the system-prompt block
-	Unlock          *actool.UnlockSet // shared call-gate; nil when no MCP tools
-	UnlockSkill     func(skillName string)
+	FindingGuidance   string            // derived from the final permitted tools, including DB overrides
+	KnowledgeGuidance string            // knowledge/skill/import workflow for the actual available tools
+	Deferred          []string          // all MCP tool names (schema withheld)
+	GlobalNames       []string          // MCP names to list in the system-prompt block
+	Unlock            *actool.UnlockSet // shared call-gate; nil when no MCP tools
+	UnlockSkill       func(skillName string)
 }
 
 // ToolAugment, if set, returns the EXTRA tools an agent should see beyond its

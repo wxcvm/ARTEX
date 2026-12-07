@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Check, KeyRound, LogOut } from "lucide-react";
+import { Check, KeyRound, LogOut, Users } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -16,6 +16,7 @@ import { auth } from "@/lib/auth";
 import { cn, getInitials } from "@/lib/utils";
 
 import { ChangePasswordDialog } from "./change-password-dialog";
+import { GuestAccessDialog } from "./guest-access-dialog";
 
 export function AccountSwitcher({
   users,
@@ -30,6 +31,7 @@ export function AccountSwitcher({
 }) {
   const [activeUser, setActiveUser] = useState(users[0]);
   const [pwOpen, setPwOpen] = useState(false);
+  const [guestOpen, setGuestOpen] = useState(false);
 
   function handleLogout() {
     auth.clearToken();
@@ -82,6 +84,10 @@ export function AccountSwitcher({
             <KeyRound />
             Change password
           </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setGuestOpen(true)}>
+            <Users />
+            游客只读入口
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
             <LogOut />
             Sign out
@@ -89,6 +95,7 @@ export function AccountSwitcher({
         </DropdownMenuContent>
       </DropdownMenu>
       <ChangePasswordDialog open={pwOpen} onOpenChange={setPwOpen} />
+      <GuestAccessDialog open={guestOpen} onOpenChange={setGuestOpen} />
     </>
   );
 }

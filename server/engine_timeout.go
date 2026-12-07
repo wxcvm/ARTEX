@@ -23,7 +23,46 @@ const (
 	settleDrainGrace     = 90 * time.Second // upper bound for running workers to finish gracefully; beyond it, hard cancel
 	deadlinePollInterval = 2 * time.Second  // poll interval while the deadline is unstamped / the LLM is not ready
 	deadlineMaxSleep     = 30 * time.Second // longest single sleep (allows periodic terminal-state re-checks)
+	// freezeDetectThreshold is how far an actual sleep must overshoot the planned
+	// one before it counts as a host suspend / VM freeze. Normal polling drift is
+	// far below this.
+	freezeDetectThreshold = 60 * time.Second
 )
+
+// detectFreeze compares the planned sleep with the elapsed wall clock. While a
+// VM or host is suspended the wall clock keeps running, so the actual sleep far
+// overshoots the plan; the overshoot is budget that was burned while frozen, and
+// the caller shifts the deadline forward by that amount. Returns 0 for normal
+// polling drift and for a backwards clock jump.
+func detectFreeze(planned, actual time.Duration) time.Duration {
+	overshoot := actual - planned
+	if overshoot < freezeDetectThreshold {
+		return 0
+	}
+	return overshoot
+}
+
+// extendDeadline shifts the in-memory deadline forward and logs it. The shift is
+// process memory only: after a restart the DB deadline_at wins.
+func (e *Engine) extendDeadline(taskID string, shift time.Duration) {
+	secs := int64(shift / time.Second)
+	if secs <= 0 {
+		return
+	}
+	for {
+		v, ok := e.deadline.Load(taskID)
+		if !ok {
+			return // not stamped yet: nothing to extend
+		}
+		old := v.(int64)
+		if e.deadline.CompareAndSwap(taskID, old, old+secs) {
+			log.Printf("[deadline] WARN task %s freeze detected (%s), deadline shifted to %s",
+				taskID, (time.Duration(secs) * time.Second).String(),
+				time.Unix(old+secs, 0).Format("2006-01-02 15:04:05"))
+			return
+		}
+	}
+}
 
 // ---------- settling state ----------
 
@@ -177,17 +216,25 @@ func (e *Engine) deadlineCoordinator(ctx context.Context, t *Task) {
 }
 
 func (e *Engine) coordinateDeadline(ctx context.Context, t *Task, settle func(context.Context, *Task)) {
+	planned := time.Duration(0)
+	lastWake := time.Now()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		default:
 		}
+		// Clock-jump check first: a host suspend must not burn the task's budget.
+		if shift := detectFreeze(planned, time.Since(lastWake)); shift > 0 {
+			e.extendDeadline(t.ID, shift)
+		}
 		action, nap := e.nextDeadlineAction(t, time.Now())
 		switch action {
 		case deadlineStop:
 			return
 		case deadlineWait:
+			planned = nap
+			lastWake = time.Now()
 			if sleepCtx(ctx, nap) {
 				return
 			}

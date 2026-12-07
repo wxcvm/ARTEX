@@ -13,8 +13,8 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"iter"
 	"io"
+	"iter"
 	"log"
 	"net/http"
 	"net/url"
@@ -28,16 +28,19 @@ import (
 	"github.com/Autumn-27/norma/compaction"
 	"github.com/Autumn-27/norma/llm"
 	acperm "github.com/Autumn-27/norma/permission"
-	"github.com/Autumn-27/norma/transcript"
 	actool "github.com/Autumn-27/norma/tool"
+	"github.com/Autumn-27/norma/transcript"
 )
 
 // Config describes the LLM backend resolved from the environment.
 type Config struct {
-	Format  llm.Format
-	BaseURL string
-	APIKey  string
-	Model   string
+	Format llm.Format
+	// NoRefusalGuard disables the refusal fallback layer (armor mode). False is
+	// the default: refusals are detected and retried with a rewritten goal.
+	NoRefusalGuard bool
+	BaseURL        string
+	APIKey         string
+	Model          string
 	// Proxy routes all LLM requests through the given proxy URL (http/https/socks5,
 	// optionally with user:pass@ credentials). Empty means direct — it does NOT
 	// fall back to the standard *_PROXY environment variables.
@@ -646,7 +649,7 @@ func TestConnection(ctx context.Context, c Config) (time.Duration, string, error
 		MaxTurns:               1,
 		MaxTokens:              8192,
 		NonStreaming:           !c.Stream, // use this profile's real send/receive mode for the connection test
-		DisableBackgroundTasks: true,     // also suppress SDK TaskOutput/TaskStop/TaskList/Monitor
+		DisableBackgroundTasks: true,      // also suppress SDK TaskOutput/TaskStop/TaskList/Monitor
 	}, "ping")
 	lat := time.Since(start)
 	if err != nil {
@@ -667,7 +670,6 @@ func TestConnection(ctx context.Context, c Config) (time.Duration, string, error
 	}
 	return lat, reply, nil
 }
-
 
 // connTestProvider observes raw provider events so TestConnection can reject
 // tool-call responses even when a provider also emits visible text.

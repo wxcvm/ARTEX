@@ -139,7 +139,7 @@ type Engine struct {
 	// id). The worker's PreToolUse hook drains it before its next tool call and hands
 	// the message to the model (blocking that call) so it re-plans — no kill needed.
 	steerMu  sync.Mutex
-	steerBox map[int64][]string
+	steerBox map[int64][]steerMsg
 
 	plannerRound sync.Map // taskID -> int, planner round counter (for UI round separators)
 
@@ -148,9 +148,9 @@ type Engine struct {
 	stamped      sync.Map // taskID -> bool, whether first_run_at has been stamped (once per process)
 	inflight     sync.Map // taskID -> *int64, count of in-flight planner.Plan + worker.Execute (for drain)
 	coordStarted sync.Map // taskID -> bool, whether the deadline coordinator has started (deduplicated across Run/reload)
-	budgets    sync.Map // taskID -> optional run budget ledger
-	taskOwners sync.Map // taskID -> *durableTaskOwner
-	honeypots  sync.Map // taskID -> *agent.HoneypotRegistry
+	budgets      sync.Map // taskID -> optional run budget ledger
+	taskOwners   sync.Map // taskID -> *durableTaskOwner
+	honeypots    sync.Map // taskID -> *agent.HoneypotRegistry
 
 	// resolve returns a task's dedicated planner/worker (wired by the server as the
 	// authoritative task-router). nil,nil means this task is deliberately unavailable
@@ -159,7 +159,12 @@ type Engine struct {
 	resolveAuthoritative bool
 	// readiness reports whether a global LLM provider is configured — the signal behind
 	// Ready()/the llm_configured indicator. Wired once at startup; nil → not ready.
-	readiness func() bool
+	readiness    func() bool
+	dupClaimMu   sync.Mutex
+	dupClaimLog  map[int64]time.Time
+	dupClaimHits map[int64]int
+	p0Reported   sync.Map
+	deadline     sync.Map // taskID -> int64 unix, 绝对截止时刻(首次运行时盖章;0/缺省=不限)
 }
 
 type taskRuntime struct {
@@ -172,9 +177,11 @@ type taskRuntime struct {
 }
 
 type workExecution struct {
-	cancel context.CancelCauseFunc
-	done   chan error
-	action string // user action: pause | cancel
+	cancel   context.CancelCauseFunc
+	done     chan error
+	action   string // user action: pause | cancel
+	taskID   string // owning task; lets RunningIntentsForTask group live work per task
+	intentID int64  // owning intent; identity key for detachWork
 }
 
 // nextPlannerRound returns the next planner round number for a task (1-based).
@@ -421,35 +428,39 @@ func (e *Engine) touch(taskID string) { e.lastAct.Store(taskID, time.Now().Unix(
 func NewEngine(m *Manager) *Engine {
 	return &Engine{m: m, debounce: 800 * time.Millisecond, bc: NewBroadcaster(),
 		execCancel: map[string]context.CancelCauseFunc{}, execCtx: map[string]context.Context{},
-		work: map[int64]*workExecution{}, steerBox: map[int64][]string{},
+		work: map[int64]*workExecution{}, steerBox: map[int64][]steerMsg{},
 		runtimes: map[string]*taskRuntime{}}
 }
 
 // registerWork records the cancel for the work currently running intentID.
-func (e *Engine) registerWork(intentID int64, cancel context.CancelCauseFunc) {
+func (e *Engine) registerWork(intentID int64, taskID string, cancel context.CancelCauseFunc) *workExecution {
 	e.workMu.Lock()
-	e.work[intentID] = &workExecution{cancel: cancel, done: make(chan error, 1)}
-	e.workMu.Unlock()
+	defer e.workMu.Unlock()
+	if _, live := e.work[intentID]; live {
+		return nil // one live run per intent
+	}
+	run := &workExecution{cancel: cancel, done: make(chan error, 1), taskID: taskID, intentID: intentID}
+	e.work[intentID] = run
+	return run
 }
 
 // detachWork removes the live control handle once Execute has returned. complete
 // must be called after the final intent state write so a waiting cancel handler can
 // safely delete the worker's blackboard output without racing a late write.
-func (e *Engine) detachWork(intentID int64) (action string, complete func(error)) {
-	e.workMu.Lock()
-	run := e.work[intentID]
-	if run != nil {
-		delete(e.work, intentID)
-		action = run.action
-		run.cancel(agent.AbortWorkFinished) // release resources (no-op if already cancelled)
+func (e *Engine) detachWork(run *workExecution) (action string, complete func(error)) {
+	if run == nil {
+		return "", func(error) {}
 	}
+	e.workMu.Lock()
+	if cur := e.work[run.intentID]; cur == run {
+		delete(e.work, run.intentID)
+	}
+	action = run.action
+	run.cancel(agent.AbortWorkFinished) // release THIS run's resources (no-op if already cancelled)
 	e.workMu.Unlock()
 	e.steerMu.Lock()
-	delete(e.steerBox, intentID) // drop any undelivered steering for a finished work
+	delete(e.steerBox, run.intentID) // drop any undelivered steering for a finished work
 	e.steerMu.Unlock()
-	if run == nil {
-		return action, func(error) {}
-	}
 	return action, func(err error) { run.done <- err }
 }
 
@@ -545,18 +556,18 @@ func (e *Engine) SteerWork(intentID int64, msg string) error {
 		return fmt.Errorf("intent %d currently has no running work (it may have finished or was never claimed)", intentID)
 	}
 	e.steerMu.Lock()
-	e.steerBox[intentID] = append(e.steerBox[intentID], msg)
+	e.steerBox[intentID] = append(e.steerBox[intentID], steerMsg{text: msg, from: steerFromPlanner})
 	e.steerMu.Unlock()
 	return nil
 }
 
 // drainSteer pops the oldest queued steering message for intentID (FIFO), if any.
-func (e *Engine) drainSteer(intentID int64) (string, bool) {
+func (e *Engine) drainSteer(intentID int64) (steerMsg, bool) {
 	e.steerMu.Lock()
 	defer e.steerMu.Unlock()
 	q := e.steerBox[intentID]
 	if len(q) == 0 {
-		return "", false
+		return steerMsg{}, false
 	}
 	msg := q[0]
 	if len(q) == 1 {
@@ -574,7 +585,7 @@ func (e *Engine) drainSteer(intentID int64) (string, bool) {
 // It also handles rerunning "idle turns"; see Stop.
 type steerHooks struct {
 	inner harness.HookRunner
-	drain func() (string, bool)
+	drain func() (steerMsg, bool)
 	// nudges counts the idle-turn reruns already injected for this intent, capped by
 	// limit. It is a pointer: the harness holds a copy of steerHooks, and the count must be shared.
 	nudges *atomic.Int64
@@ -582,7 +593,7 @@ type steerHooks struct {
 	// from the "empty response retry count". <=0 = do not intervene (the user explicitly disabled this layer).
 	limit int
 	// label looks like "worker-1 · #42"; used only for logging.
-	label string
+	label  string
 	budget *agent.IntentMeter
 }
 
@@ -622,8 +633,12 @@ func isThinkingOnlyTurn(messages []llm.Message) bool {
 
 func (h steerHooks) PreToolUse(ctx context.Context, name string, input []byte) (bool, string, []byte) {
 	if msg, ok := h.drain(); ok {
-		return true, "[Planner real-time steering] " + msg +
-			"\n(This is the planner's immediate instruction for this intent; the tool call was not executed — adjust your next step accordingly. If it conflicts with your current plan, this takes precedence.)", nil
+		who := "规划者"
+		if msg.from == steerFromOperator {
+			who = "操作员"
+		}
+		return true, "【" + who + "实时纠偏】" + msg.text +
+			"\n（这是" + who + "对本意图的即时指令；本次工具调用未执行，请据此调整下一步。若与你当前打算冲突，以此为准。）", nil
 	}
 	if h.budget != nil && h.budget.Exhausted() && agent.BudgetWrapupBlocks(name) {
 		return true, agent.WorkerBudgetWrapup, nil
@@ -670,13 +685,20 @@ func (h steerHooks) Stop(ctx context.Context, messages []llm.Message) (bool, []s
 // KillWork cancels the in-flight work running intentID (planner's kill_work tool).
 // The work's agent-core session honors ctx cancellation and aborts promptly.
 func (e *Engine) KillWork(intentID int64) error {
+	return e.KillWorkAs(intentID, agent.AbortKilledByPlanner)
+}
+
+// KillWorkAs is KillWork with an explicit named cause, so the activity trace can
+// tell WHO terminated the work (planner vs main agent). Every cancellation point
+// registers its reason (see cancelcause.go).
+func (e *Engine) KillWorkAs(intentID int64, cause *agent.AbortCause) error {
 	e.workMu.Lock()
 	run := e.work[intentID]
 	e.workMu.Unlock()
 	if run == nil {
 		return fmt.Errorf("intent %d currently has no running work (it may have finished or was never claimed)", intentID)
 	}
-	run.cancel(agent.AbortKilledByPlanner)
+	run.cancel(cause)
 	return nil
 }
 
@@ -1195,7 +1217,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	}
 	// per-work child context so the planner's kill_work can stop just this work.
 	workCtx, workCancel := context.WithCancelCause(ectx)
-	e.registerWork(intent.ID, workCancel)
+	workHandle := e.registerWork(intent.ID, t.ID, workCancel)
 	// wrap the guard hooks so steer_work can inject a mid-run course-correction
 	// for THIS intent (drained before the worker's next tool call).
 	iid := intent.ID
@@ -1221,8 +1243,8 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	}
 	runtime := &agent.HoneypotRuntime{
 		Registry: registry,
-		Targets: targetHosts,
-		Stop: func() { workCancel(agent.AbortHoneypot) },
+		Targets:  targetHosts,
+		Stop:     func() { workCancel(agent.AbortHoneypot) },
 	}
 	workCtx = agent.WithHoneypotRuntime(workCtx, runtime)
 	if len(targetHosts) > 0 {
@@ -1247,7 +1269,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	// cap is a per-intent total, and one rerun round must not reset it back to zero.
 	hooks := steerHooks{
 		inner:  t.Guard.Hooks(),
-		drain:  func() (string, bool) { return e.drainSteer(iid) },
+		drain:  func() (steerMsg, bool) { return e.drainSteer(iid) },
 		nudges: &atomic.Int64{},
 		limit:  e.emptyTurnNudgeLimit(),
 		label:  label,
@@ -1291,7 +1313,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	// work would be wrongly marked stopped.
 	workCause := context.Cause(workCtx)
 	killed := workCtx.Err() != nil && ectx.Err() == nil
-	action, completeWork := e.detachWork(intent.ID)
+	action, completeWork := e.detachWork(workHandle)
 	// A caller may stop waiting and release its in-memory reservation before the
 	// agent honors cancellation. The named context cause remains authoritative and
 	// still settles the stopped run into a recoverable state.

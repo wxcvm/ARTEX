@@ -46,6 +46,23 @@ type logSinkT struct {
 
 var logSink = &logSinkT{cap: 3000, subs: map[chan LogLine]struct{}{}, out: os.Stderr}
 
+// ClearRing 清空内存环。
+//
+// 为什么需要它：日志页的「清空」原来只做了 setLines([]) —— 前端数组清空，
+// 但切走再回来会重新拉 DB 历史，旧的又冒出来。真正要清的是这三处：
+//  1. DB 的 server_logs（历史分页）
+//  2. 这个内存环（/api/logs 返回的就是它）
+//  3. 前端当前列表
+//
+// 2 由这里负责；1 由 db.ClearServerLogs 负责；3 由前端负责。
+//
+// seq 不重置：SSE 订阅方拿 seq 做游标，倒回去会让它们收到重复行。
+func (s *logSinkT) ClearRing() {
+	s.mu.Lock()
+	s.ring = nil
+	s.mu.Unlock()
+}
+
 // StartLogCapture redirects the standard log package through the in-memory sink
 // (still writing to stderr). Call once at startup, as early as possible.
 func StartLogCapture() { log.SetOutput(logSink) }
@@ -65,9 +82,11 @@ func (s *logSinkT) SetDB(ctx context.Context, pg *db.DB) {
 		s.mu.Unlock()
 
 		// Prepend persisted history without changing startup message IDs.
-		if logs,err:=pg.RecentLogs(100);err==nil&&len(logs)>0{
-			restored:=make([]LogLine,0,len(logs))
-			for _,l:=range logs{restored=append(restored,LogLine{DBID:l.ID,TS:l.CreatedAt.Format(time.RFC3339),Level:l.Level,Tag:l.Tag,Text:l.Text})}
+		if logs, err := pg.RecentLogs(100); err == nil && len(logs) > 0 {
+			restored := make([]LogLine, 0, len(logs))
+			for _, l := range logs {
+				restored = append(restored, LogLine{DBID: l.ID, TS: l.CreatedAt.Format(time.RFC3339), Level: l.Level, Tag: l.Tag, Text: l.Text})
+			}
 			s.prependRestored(restored)
 		}
 
@@ -104,12 +123,19 @@ func (s *logSinkT) SetDB(ctx context.Context, pg *db.DB) {
 
 // prependRestored puts prior-process logs before current-process logs without
 // changing any already published sequence or queued DB write cursor.
-func (s *logSinkT) prependRestored(lines []LogLine){
-	if len(lines)==0{return}
-	s.mu.Lock();defer s.mu.Unlock()
-	for i:=range lines{lines[i].Seq=int64(i-len(lines))}
-	s.ring=append(lines,s.ring...)
-	if len(s.ring)>s.cap{s.ring=s.ring[len(s.ring)-s.cap:]}
+func (s *logSinkT) prependRestored(lines []LogLine) {
+	if len(lines) == 0 {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range lines {
+		lines[i].Seq = int64(i - len(lines))
+	}
+	s.ring = append(lines, s.ring...)
+	if len(s.ring) > s.cap {
+		s.ring = s.ring[len(s.ring)-s.cap:]
+	}
 }
 
 // Write implements io.Writer for the log package: one call per log.Printf line.
@@ -162,7 +188,7 @@ func (s *logSinkT) recent(since int64, limit int) (lines []LogLine, cursor int64
 		limit = s.cap
 	}
 	for _, l := range s.ring {
-		if l.Seq > since || (since==0 && l.Seq<0) {
+		if l.Seq > since || (since == 0 && l.Seq < 0) {
 			lines = append(lines, l)
 		}
 	}

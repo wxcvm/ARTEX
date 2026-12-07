@@ -30,7 +30,11 @@ type Config struct {
 	SkillDir string   `json:"skill_dir"`
 	// KnowledgeDir points at a directory holding knowledge.db (the deployment
 	// knowledge base). Empty = the kb_search / kb_get tools are not registered.
-	KnowledgeDir string `json:"knowledge_dir"`
+	KnowledgeDir       string `json:"knowledge_dir"`
+	LicenseKey         string `json:"license_key"`
+	CallbackAddr       string `json:"callback_addr"`
+	TunnelPortRange    string `json:"tunnel_port_range"` // 隧道端口池 "min-max"(期 3a)
+	TaskProxyPortRange string `json:"task_proxy_port_range"`
 }
 
 // BaseDir is the directory that anchors all runtime artifacts (config.json and
@@ -227,4 +231,51 @@ func Redact(dsn string) string {
 	u.Fragment = ""
 	u.RawFragment = ""
 	return u.String()
+}
+
+// CallbackAddr resolves the platform callback address with precedence:
+// env ARTEX_CALLBACK_ADDR > config file (callback_addr). Reverse shells and
+// tunnels call back to this address; when it is unset startup only warns.
+func CallbackAddr() string {
+	if v := strings.TrimSpace(os.Getenv("ARTEX_CALLBACK_ADDR")); v != "" {
+		return v
+	}
+	return strings.TrimSpace(Load().CallbackAddr)
+}
+
+// TunnelPortRange resolves the tunnel port pool ("min-max") with precedence:
+// env ARTEX_TUNNEL_PORT_RANGE > config file (tunnel_port_range) > "20000-21000".
+// Validity is checked by tunnel.ParsePortRange.
+func TunnelPortRange() string {
+	if v := strings.TrimSpace(os.Getenv("ARTEX_TUNNEL_PORT_RANGE")); v != "" {
+		return v
+	}
+	if v := strings.TrimSpace(Load().TunnelPortRange); v != "" {
+		return v
+	}
+	return "20000-21000"
+}
+
+// TaskProxyPortRange resolves the per-task MITM instance port pool with
+// precedence: env ARTEX_TASK_PROXY_PORT_RANGE > config file
+// (task_proxy_port_range) > "21100-21199", offset from the tunnel pool.
+func TaskProxyPortRange() string {
+	if v := strings.TrimSpace(os.Getenv("ARTEX_TASK_PROXY_PORT_RANGE")); v != "" {
+		return v
+	}
+	if v := strings.TrimSpace(Load().TaskProxyPortRange); v != "" {
+		return v
+	}
+	return "21100-21199"
+}
+
+// TaskProxyEnabled reports whether per-task MITM instances are on. Default on;
+// env ARTEX_TASK_PROXY=off/0/false disables (worker traffic then keeps using the
+// single global recording proxy).
+func TaskProxyEnabled() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("ARTEX_TASK_PROXY"))) {
+	case "off", "0", "false", "no":
+		return false
+	}
+	return true
 }

@@ -50,7 +50,11 @@ func (s *Server) ingestTraffic(w http.ResponseWriter, r *http.Request) {
 			failed++
 			continue
 		}
-		if duplicate { duplicates++ } else { ingested++ }
+		if duplicate {
+			duplicates++
+		} else {
+			ingested++
+		}
 	}
 	writeJSON(w, 200, map[string]any{"ingested": ingested, "duplicates": duplicates, "failed": failed})
 }

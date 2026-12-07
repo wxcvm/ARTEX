@@ -12,10 +12,10 @@ import (
 // same run ID; an explicit terminal revival must start a new one.
 type BudgetRun struct {
 	TaskID, TokenLimit, TurnLimit int64
-	RunID                        string
+	RunID                         string
 	SpentTokens, SpentTurns       int64
 	HeldTokens, HeldTurns         int64
-	State                        string
+	State                         string
 }
 
 // BudgetCallReservation identifies an LLM attempt before it is sent. The
@@ -23,7 +23,7 @@ type BudgetRun struct {
 // a new outbound HTTP retry gets a new CallID. IntentID=0 means planner.
 type BudgetCallReservation struct {
 	TaskID, IntentID, Tokens int64
-	OwnerEpoch              int64
+	OwnerEpoch               int64
 	RunID, CallID            string
 }
 
@@ -405,4 +405,3 @@ WHERE task_id=$1 AND run_id=$2 AND call_id=$3 AND state='reserved'`, taskID, run
 		return false, fmt.Errorf("cannot mark budget call in state %q unknown", state)
 	}
 }
-

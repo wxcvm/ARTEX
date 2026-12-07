@@ -39,8 +39,10 @@ func TestKnowledgeToolsAvailableToMainPlannerWorker(t *testing.T) {
 		var search, get actool.CoreTool
 		for _, tool := range tools {
 			switch tool.Name() {
-			case "kb_search": search = tool
-			case "kb_get": get = tool
+			case "kb_search":
+				search = tool
+			case "kb_get":
+				get = tool
 			}
 		}
 		if search == nil || get == nil {
@@ -50,11 +52,15 @@ func TestKnowledgeToolsAvailableToMainPlannerWorker(t *testing.T) {
 		if err != nil || res.IsError {
 			t.Fatalf("%s search: %v, %s", name, err, res.Flatten())
 		}
-		var hit struct { Hits []struct { ID int64 `json:"id"` } `json:"hits"` }
+		var hit struct {
+			Hits []struct {
+				ID int64 `json:"id"`
+			} `json:"hits"`
+		}
 		if err := json.Unmarshal([]byte(res.Flatten()), &hit); err != nil || len(hit.Hits) == 0 {
 			t.Fatalf("%s search result: %v, %s", name, err, res.Flatten())
 		}
-		raw, _ := json.Marshal(map[string]int64{"id":hit.Hits[0].ID})
+		raw, _ := json.Marshal(map[string]int64{"id": hit.Hits[0].ID})
 		res, err = get.Call(t.Context(), raw, nil)
 		if err != nil || res.IsError {
 			t.Fatalf("%s get: %v, %s", name, err, res.Flatten())

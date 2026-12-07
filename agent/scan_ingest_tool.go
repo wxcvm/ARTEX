@@ -21,9 +21,9 @@ const scanMaxFileBytes = 256 << 20
 const bbotMaxLineBytes = 64 << 10
 
 const (
-	factSourceToolOutput = "tool_output"
+	factSourceToolOutput      = "tool_output"
 	factSourceThirdPartyIntel = "third_party_intel"
-	factSourceHoneypot = "honeypot_assessment"
+	factSourceHoneypot        = "honeypot_assessment"
 )
 
 var scanReaders = map[string]func(io.Reader, *scanIngest) error{
@@ -36,7 +36,7 @@ var scanReaders = map[string]func(io.Reader, *scanIngest) error{
 		s.Oversized, err = readJSONLines(r, s.addHttpx)
 		return err
 	},
-	"ffuf-json": readFfufJSON,
+	"ffuf-json":  readFfufJSON,
 	"bbot-jsonl": readBbotScan,
 }
 
@@ -162,7 +162,7 @@ func (t *ToolSet) runScanIngest(ctx context.Context, in json.RawMessage, tc *act
 			Results []struct {
 				ID int64 `json:"id"`
 			} `json:"results"`
-			Errors  []struct {
+			Errors []struct {
 				Error string `json:"error"`
 			} `json:"errors"`
 		}

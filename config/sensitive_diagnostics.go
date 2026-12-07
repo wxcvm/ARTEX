@@ -11,19 +11,19 @@ import (
 
 // ConfigFinding contains only fixed identifiers, never a value or an address.
 type ConfigFinding struct {
-	Source string `json:"source"`
-	Field string `json:"field"`
-	Code string `json:"code"`
+	Source    string `json:"source"`
+	Field     string `json:"field"`
+	Code      string `json:"code"`
 	ProfileID string `json:"profile_id,omitempty"`
 }
 
 type SensitiveConfigStatus struct {
-	FileState string `json:"file_state"`
-	FilePermissions string `json:"file_permissions"`
-	DatabaseSource string `json:"database_source"`
-	ProfilesState string `json:"profiles_state"`
-	ProfilesChecked int `json:"profiles_checked"`
-	Findings []ConfigFinding `json:"findings"`
+	FileState       string          `json:"file_state"`
+	FilePermissions string          `json:"file_permissions"`
+	DatabaseSource  string          `json:"database_source"`
+	ProfilesState   string          `json:"profiles_state"`
+	ProfilesChecked int             `json:"profiles_checked"`
+	Findings        []ConfigFinding `json:"findings"`
 }
 
 func sensitiveQueryKey(key string) bool {

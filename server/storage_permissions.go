@@ -8,16 +8,16 @@ import (
 )
 
 type StoragePermissionItem struct {
-	Kind string `json:"kind"`
-	State string `json:"state"`
-	BroadRead bool `json:"broad_read"`
-	OtherRead bool `json:"other_read"`
-	InheritanceEnabled bool `json:"inheritance_enabled"`
+	Kind               string `json:"kind"`
+	State              string `json:"state"`
+	BroadRead          bool   `json:"broad_read"`
+	OtherRead          bool   `json:"other_read"`
+	InheritanceEnabled bool   `json:"inheritance_enabled"`
 }
 
 type StoragePermissions struct {
-	Platform string `json:"platform"`
-	Items []StoragePermissionItem `json:"items"`
+	Platform string                  `json:"platform"`
+	Items    []StoragePermissionItem `json:"items"`
 }
 
 // Fixed application-owned locations only. No caller-supplied path, recursive

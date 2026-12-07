@@ -53,18 +53,18 @@ type LessonExposure struct {
 
 // TaskOutcome is one task's production and cost baseline.
 type TaskOutcome struct {
-	TaskID      int64               `json:"task_id"`
-	Status      string              `json:"status"`
-	CategoryID  int64               `json:"category_id"`
-	CompanyID   int64               `json:"company_id"`
-	Findings    TaskOutcomeFindings `json:"findings"`
-	Retests     TaskOutcomeRetests  `json:"retests"`
-	Tokens      TaskOutcomeTokens   `json:"tokens"`
-	ToolCalls   int                 `json:"tool_calls"`
-	SkillMisses     int                 `json:"skill_misses"`
-	SkillsUsed      []TaskOutcomeSkill  `json:"skills_used"`
-	LessonExposure  LessonExposure      `json:"lesson_exposure"`
-	WallSeconds     int64               `json:"wall_seconds"`
+	TaskID         int64               `json:"task_id"`
+	Status         string              `json:"status"`
+	CategoryID     int64               `json:"category_id"`
+	CompanyID      int64               `json:"company_id"`
+	Findings       TaskOutcomeFindings `json:"findings"`
+	Retests        TaskOutcomeRetests  `json:"retests"`
+	Tokens         TaskOutcomeTokens   `json:"tokens"`
+	ToolCalls      int                 `json:"tool_calls"`
+	SkillMisses    int                 `json:"skill_misses"`
+	SkillsUsed     []TaskOutcomeSkill  `json:"skills_used"`
+	LessonExposure LessonExposure      `json:"lesson_exposure"`
+	WallSeconds    int64               `json:"wall_seconds"`
 }
 
 // TaskOutcome returns the outcome card for one live task. sql.ErrNoRows means

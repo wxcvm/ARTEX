@@ -10,9 +10,9 @@ import (
 )
 
 var (
-	ErrToolExecutionUnknown   = errors.New("tool execution outcome is unknown; automatic replay is blocked")
+	ErrToolExecutionUnknown    = errors.New("tool execution outcome is unknown; automatic replay is blocked")
 	ErrToolExecutionInProgress = errors.New("tool execution with this id is already in progress")
-	ErrToolExecutionConflict  = errors.New("tool use id was reused with different tool input")
+	ErrToolExecutionConflict   = errors.New("tool use id was reused with different tool input")
 )
 
 // sameToolResult compares JSON values rather than their byte representation.

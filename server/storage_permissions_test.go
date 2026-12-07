@@ -20,7 +20,9 @@ func TestStoragePermissionsAuthentication(t *testing.T) {
 	request := func(header, token string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest(http.MethodGet, "/api/privacy/storage-permissions?path=caller-supplied", nil)
-		if header != "" { r.Header.Set(header, token) }
+		if header != "" {
+			r.Header.Set(header, token)
+		}
 		h.ServeHTTP(w, r)
 		return w
 	}
@@ -28,14 +30,22 @@ func TestStoragePermissionsAuthentication(t *testing.T) {
 		{"", ""}, {"X-Artex-Privacy-Token", "listener-fixture"},
 		{"X-Artex-Privacy-Overview-Token", "overview-fixture"},
 	} {
-		if got := request(tc.header, tc.token); got.Code != http.StatusUnauthorized { t.Fatalf("unauthorized status=%d", got.Code) }
+		if got := request(tc.header, tc.token); got.Code != http.StatusUnauthorized {
+			t.Fatalf("unauthorized status=%d", got.Code)
+		}
 	}
 	token, err := signJWT(s.jwtKey)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	got := request("Authorization", "Bearer "+token)
-	if got.Code != http.StatusOK || got.Header().Get("Cache-Control") != "no-store" { t.Fatalf("status=%d", got.Code) }
+	if got.Code != http.StatusOK || got.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("status=%d", got.Code)
+	}
 	var snap StoragePermissions
-	if err := json.Unmarshal(got.Body.Bytes(), &snap); err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(got.Body.Bytes(), &snap); err != nil {
+		t.Fatal(err)
+	}
 	if len(snap.Items) != 3 || snap.Items[0].Kind != "config_file" || snap.Items[1].Kind != "jwt_key" || snap.Items[2].Kind != "data_root" {
 		t.Fatalf("unexpected fixed scope: %+v", snap)
 	}

@@ -25,7 +25,9 @@ func TestPrivacyOverviewBridgeScope(t *testing.T) {
 	request := func(method, path, header, token string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest(method, path, nil)
-		if header != "" { r.Header.Set(header, token) }
+		if header != "" {
+			r.Header.Set(header, token)
+		}
 		h.ServeHTTP(w, r)
 		return w
 	}
@@ -49,17 +51,21 @@ func TestPrivacyOverviewBridgeScope(t *testing.T) {
 		t.Fatalf("overview status=%d", got.Code)
 	}
 	var body struct {
-		Service string `json:"service"`
-		SchemaVersion int `json:"schema_version"`
-		Overview PrivacyOverview `json:"overview"`
+		Service       string          `json:"service"`
+		SchemaVersion int             `json:"schema_version"`
+		Overview      PrivacyOverview `json:"overview"`
 	}
-	if err := json.Unmarshal(got.Body.Bytes(), &body); err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(got.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
 	if body.Service != "artex" || body.SchemaVersion != 1 || body.Overview.Listener.Scope != "loopback" ||
 		body.Overview.ModelKeys.State != "unavailable" {
 		t.Fatalf("invalid overview: %+v", body)
 	}
 	for _, value := range []string{"127.0.0.1", "overview-only-test", "absent.json"} {
-		if strings.Contains(got.Body.String(), value) { t.Fatal("raw data in overview") }
+		if strings.Contains(got.Body.String(), value) {
+			t.Fatal("raw data in overview")
+		}
 	}
 	t.Setenv("ARTEX_PRIVACY_OVERVIEW_TOKEN", "")
 	if got := request("GET", path, header, "overview-only-test"); got.Code != http.StatusUnauthorized {

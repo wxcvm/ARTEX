@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"regexp"
 	"strconv"
 	"strings"
@@ -144,6 +145,8 @@ var defaultEnabledTools = []string{
 	"Bash", "WebFetch", "web_search",
 	"shell_open", "shell_send",
 	"Write", "Edit", "MultiEdit",
+	// 立足点会话工具(期 1a):登记 webshell 与目标侧命令/文件操作,默认进拦截规则体系。
+	"register_session", "session_exec", "session_read", "session_write",
 }
 
 // New creates an Interceptor backed by d. The rule cache is lazy-loaded on
@@ -194,15 +197,26 @@ func (i *Interceptor) loadLocked() error {
 		i.enabledTools = m
 	} else {
 		var names []string
-		if json.Unmarshal([]byte(val), &names) != nil {
-			i.enabledTools = map[string]bool{}
-		} else {
-			m := make(map[string]bool, len(names))
-			for _, n := range names {
+		if err := json.Unmarshal([]byte(val), &names); err != nil {
+			// 解析失败必须 fail-closed：原来装的是 map[string]bool{} —— 一个
+			// **空但非 nil** 的集合。IsToolEnabled 对每个工具都返回 false，
+			// applyIntercept 在入口就 return，用户配的 deny/ask 规则全部静默
+			// 失效；而且是进程内缓存，一直到重启才恢复。
+			//
+			// 现在：退回 defaultEnabledTools（内置默认全启用），并返回 error
+			// 让调用方记日志 —— 行为退化成"按内置默认拦截"，不是"什么都不拦"。
+			m := make(map[string]bool, len(defaultEnabledTools))
+			for _, n := range defaultEnabledTools {
 				m[n] = true
 			}
 			i.enabledTools = m
+			return fmt.Errorf("intercept_enabled_tools 配置损坏，已退回内置默认拦截集: %w", err)
 		}
+		m := make(map[string]bool, len(names))
+		for _, n := range names {
+			m[n] = true
+		}
+		i.enabledTools = m
 	}
 	return nil
 }
@@ -229,7 +243,9 @@ func (i *Interceptor) rules() ([]compiledRule, error) {
 
 // IsToolEnabled returns true if the named tool is in the intercept-enabled set
 // (i.e. it should enter the rule-matching path). Uses the same double-check lock
-// pattern as rules().
+// pattern as rules(). Fail-closed: if the configuration cannot be loaded the
+// tool is NOT exempted — it enters the intercept flow, where Match fails closed
+// on the same load error.
 func (i *Interceptor) IsToolEnabled(name string) bool {
 	i.mu.RLock()
 	if i.enabledTools != nil {
@@ -242,7 +258,10 @@ func (i *Interceptor) IsToolEnabled(name string) bool {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	if i.enabledTools == nil {
-		_ = i.loadLocked()
+		if err := i.loadLocked(); err != nil {
+			log.Printf("[intercept] 启用工具列表加载失败,工具 %s 按 fail-closed 进入拦截流程: %v", name, err)
+			return true
+		}
 	}
 	return i.enabledTools[name]
 }
@@ -307,13 +326,18 @@ const (
 	settingJudgeTimeoutSecs      = "llm_judge_timeout_seconds"
 	settingJudgeFailAction       = "llm_judge_fail_action"
 	settingJudgeAskTimeoutSecs   = "llm_judge_ask_timeout_seconds"
+	settingJudgeRetryCount       = "llm_judge_retry_count"
+	settingJudgeRetryIntervalMS  = "llm_judge_retry_interval_ms"
 	settingJudgeAskTimeoutAction = "llm_judge_ask_timeout_action"
 )
 
-// Judge default values.
+// Judge default values. Fail-closed: a judge failure defaults to "ask" (a human
+// decides; unattended asks time out to deny — see defaultJudgeAskTimeoutAction),
+// never silently to "allow".
 const (
 	defaultJudgeTimeoutSecs      = 15
-	defaultJudgeFailAction       = "allow"
+	defaultJudgeRetryCount       = 3
+	defaultJudgeFailAction       = "ask"
 	defaultJudgeAskTimeoutSecs   = 300
 	defaultJudgeAskTimeoutAction = "deny"
 )
@@ -328,6 +352,8 @@ type JudgeConfig struct {
 	FailAction        string `json:"fail_action"` // allow|ask|deny
 	AskTimeoutSeconds int    `json:"ask_timeout_seconds"`
 	AskTimeoutAction  string `json:"ask_timeout_action"` // allow|deny
+	RetryCount        int    `json:"retry_count"`        // 判定失败重试次数，0 = 不重试
+	RetryIntervalMS   int    `json:"retry_interval_ms"`  // 重试间隔毫秒
 }
 
 // judgeConfig reads the judge configuration from settings, applying defaults for
@@ -341,6 +367,8 @@ func (i *Interceptor) judgeConfig() JudgeConfig {
 		FailAction:        i.getSettingChoice(settingJudgeFailAction, defaultJudgeFailAction, "allow", "ask", "deny"),
 		AskTimeoutSeconds: i.getSettingInt(settingJudgeAskTimeoutSecs, defaultJudgeAskTimeoutSecs),
 		AskTimeoutAction:  i.getSettingChoice(settingJudgeAskTimeoutAction, defaultJudgeAskTimeoutAction, "allow", "deny"),
+		RetryCount:        min(max(i.getSettingInt(settingJudgeRetryCount, defaultJudgeRetryCount), 0), MaxJudgeRetryCount),
+		RetryIntervalMS:   min(max(i.getSettingInt(settingJudgeRetryIntervalMS, defaultJudgeRetryIntervalMS), 0), MaxJudgeRetryIntervalMS),
 	}
 	// Prompt: stored value if non-empty, else the built-in template.
 	if v, ok, _ := i.db.GetSetting(settingJudgePrompt); ok && strings.TrimSpace(v) != "" {
@@ -436,9 +464,16 @@ func (i *Interceptor) Judge(ctx context.Context, tool string, arguments json.Raw
 	}
 
 	cctx := ctx
+	// 外层预算必须容纳「每次尝试各自的 timeout × (重试次数+1)」，
+	// 否则重试还没来得及跑就被外层掐断，重试配置形同虚设。
+	attempts := cfg.RetryCount + 1
+	if attempts < 1 {
+		attempts = 1
+	}
 	if cfg.TimeoutSeconds > 0 {
 		var cancel context.CancelFunc
-		cctx, cancel = context.WithTimeout(ctx, time.Duration(cfg.TimeoutSeconds)*time.Second)
+		budget := time.Duration(cfg.TimeoutSeconds) * time.Second * time.Duration(attempts)
+		cctx, cancel = context.WithTimeout(ctx, budget)
 		defer cancel()
 	}
 
@@ -453,7 +488,7 @@ func (i *Interceptor) Judge(ctx context.Context, tool string, arguments json.Raw
 		out = Decision{Action: "ask", ModelFallback: true, Message: "review context incomplete, manual confirmation required: " + contextErr.Error()}
 	} else {
 		modelInput, _ = json.Marshal(input)
-		out, err = rv(cctx, cfg.ProfileID, cfg.Prompt, input)
+		out, err = reviewWithRetry(cctx, cfg, rv, input)
 	}
 	if err != nil {
 		out = Decision{ProfileID: out.ProfileID, ModelFallback: true, Action: cfg.FailAction, Message: "model review failed, applying failure policy: " + err.Error()}
@@ -512,10 +547,21 @@ func judgeActionLabel(action string) string {
 
 // Match evaluates the rule list (priority DESC) against a tool call.
 // Returns (Decision, true) for the first matching enabled rule, or
-// (Decision{}, false) if no rule matches.
+// (Decision{}, false) if no rule matches. Fail-closed: a rule-load error is NOT
+// treated as "no rules" — it returns an explicit deny decision (and logs),
+// while an empty rule list (len==0, no error) still falls through to the LLM
+// judge / caller default.
 func (i *Interceptor) Match(toolName string, input []byte) (Decision, bool) {
 	rules, err := i.rules()
-	if err != nil || len(rules) == 0 {
+	if err != nil {
+		log.Printf("[intercept] 规则加载失败,工具 %s 按 fail-closed 拒绝: %v", toolName, err)
+		return Decision{
+			RuleName: "rule-load-error",
+			Action:   "deny",
+			Message:  "拦截规则加载失败,平台按 fail-closed 策略禁止执行此工具",
+		}, true
+	}
+	if len(rules) == 0 {
 		return Decision{}, false
 	}
 	for _, r := range rules {
@@ -585,11 +631,22 @@ func (i *Interceptor) Log(ctx context.Context, convID int64, dec Decision, toolN
 // (via /api/intercept/pending/{id}/decide) or the per-rule timeout elapses.
 // Returns true if the user approved.
 //
+// 一键放行(guard_auto_allow)启用中时不创建 pending 记录,直接批准并写历史
+// (decision_source = "auto_allow");到期后自动恢复人工审批。
+//
 // convID == 0 means no active conversation (background pentest task). The
 // pending record is still created (conversation_id = NULL) so the approvals
 // page shows it and the sidebar badge lights up. The worker thread blocks just
 // like in a chat session — the user must visit the approvals page to unblock it.
 func (i *Interceptor) HandleAsk(ctx context.Context, convID int64, dec Decision, toolName string, input []byte) bool {
+	// 一键放行(带时限):启用中直接放行,不进 pending;历史记 decision_source=
+	// "auto_allow"。每次裁决前 AutoAllowStatus 做惰性到期检查,过期自动关闭。
+	// 仅作用于 ask 审批;deny 规则在 guard 的 deny 分支拦截,不经过这里。
+	if i.AutoAllowStatus().Enabled {
+		i.autoAllowApprove(ctx, convID, dec, toolName, input)
+		return true
+	}
+
 	ruleID := dec.RuleID
 	taskID, agentName := taskInfoFromCtx(ctx)
 	taskEmit := taskEmitFromCtx(ctx)

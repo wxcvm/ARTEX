@@ -43,6 +43,8 @@ var (
 	// Per-work context.
 	AbortKilledByPlanner = cause("killed_by_planner", "The planner terminated this intent",
 		"The planner actively terminated this intent via kill_work, usually meaning the direction went off track or is no longer worth pursuing; the intent is marked stopped and is not automatically re-claimed")
+	AbortKilledByMainagent = cause("killed_by_mainagent", "The main agent terminated this intent",
+		"The main agent (the operator's interface) actively terminated this intent via kill_work, usually because a human judged the direction off track or no longer worth pursuing; the intent is marked stopped and is not automatically re-claimed")
 	AbortWorkPausedByUser = cause("work_paused_by_user", "The user paused this Worker intent",
 		"The user paused a running Worker. This call was cancelled and the intent turned paused; all recorded intents, facts, vulnerabilities, and activity records are kept, and execution restarts from scratch after resuming")
 	AbortWorkCancelledByUser = cause("work_cancelled_by_user", "The user deleted this Worker intent",

@@ -94,6 +94,7 @@ func FindingsMarkdownLocalized(fs []*db.DBFinding, generatedAt time.Time, locale
 		b.WriteString(findingTrafficMarkdownLocalized(f, false, locale))
 		b.WriteString(findingScreenshotsMarkdown(f, false, locale, "####"))
 		b.WriteString(findingReproductionMarkdown(f, locale, "####"))
+		b.WriteString(reproductionMarkdown(f, "**复现步骤：**"))
 		b.WriteString("---\n\n")
 	}
 	return b.String()
@@ -132,6 +133,7 @@ func SingleFindingMarkdownLocalized(f *db.DBFinding, generatedAt time.Time, loca
 	b.WriteString(findingTrafficMarkdownLocalized(f, true, locale))
 	b.WriteString(findingScreenshotsMarkdown(f, true, locale, "##"))
 	b.WriteString(findingReproductionMarkdown(f, locale, "##"))
+	b.WriteString(reproductionMarkdown(f, "## 复现步骤"))
 	return b.String()
 }
 
@@ -172,6 +174,14 @@ func safeCSVCell(value string) string {
 	return value
 }
 
+// sanitizeCSVCell replaces embedded CR/LF with spaces so a multi-line summary
+// cannot break the record into extra rows when the file is opened in Excel.
+// CRLF is two characters and therefore becomes two spaces.
+func sanitizeCSVCell(value string) string {
+	value = strings.ReplaceAll(value, "\r", " ")
+	return strings.ReplaceAll(value, "\n", " ")
+}
+
 // FindingsCSV renders a batch of findings as CSV (with a UTF-8 BOM so Excel detects the encoding correctly).
 // It omits the long report/evidence full text and keeps only summary-level fields; use Markdown/JSON export for full text.
 func FindingsCSV(fs []*db.DBFinding) []byte {
@@ -185,13 +195,13 @@ func FindingsCSV(fs []*db.DBFinding) []byte {
 	for _, f := range items {
 		_ = w.Write([]string{
 			fmt.Sprintf("%d", f.ID),
-			safeCSVCell(findingTitle(f)),
-			safeCSVCell(f.VulnClass),
-			nz(f.Severity, "info"),
-			nz(f.Status, "pending"),
-			safeCSVCell(f.TaskDescription),
+			safeCSVCell(sanitizeCSVCell(findingTitle(f))),
+			safeCSVCell(sanitizeCSVCell(f.VulnClass)),
+			safeCSVCell(sanitizeCSVCell(nz(f.Severity, "info"))),
+			safeCSVCell(sanitizeCSVCell(nz(f.Status, "pending"))),
+			safeCSVCell(sanitizeCSVCell(f.TaskDescription)),
 			f.CreatedAt.Format("2006-01-02 15:04:05"),
-			safeCSVCell(strings.TrimSpace(f.Summary)),
+			safeCSVCell(sanitizeCSVCell(strings.TrimSpace(f.Summary))),
 			fmt.Sprint(len(f.TrafficBindings)), findingTrafficIDs(f),
 		})
 	}

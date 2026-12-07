@@ -102,13 +102,12 @@ func TestValidatePassword(t *testing.T) {
 	}
 }
 
-
 // The no-store policy applies even when the data source is unavailable.
 func TestAuthResponsesNoStore(t *testing.T) {
 	s := &Server{m: &Manager{}}
 	for _, tc := range []struct {
 		name, method, path string
-		handler http.HandlerFunc
+		handler            http.HandlerFunc
 	}{
 		{"status", "GET", "/api/auth/status", s.authStatus},
 		{"init", "POST", "/api/auth/init", s.authInit},

@@ -40,9 +40,9 @@ func TestModeBProbeSnapshotExpires(t *testing.T) {
 	modeBProbeState.Lock()
 	modeBProbeState.snapshot = modeBProbeSnapshot{
 		Verification: "exit_ip_match",
-		FinalExit: "matched_expected",
+		FinalExit:    "matched_expected",
 		ActualEgress: "matches_expected",
-		ObservedAt: time.Now().Add(-modeBProbeMaxAge - time.Second),
+		ObservedAt:   time.Now().Add(-modeBProbeMaxAge - time.Second),
 	}
 	modeBProbeState.Unlock()
 	got := applyModeBProbeSnapshot(executionNetworkOverview(modeBTestEnv(true)))
@@ -55,7 +55,7 @@ func TestModeBProbeSnapshotExpires(t *testing.T) {
 func TestVerifyExecutionNetworkRecordsOnlyExitComparison(t *testing.T) {
 	for _, tc := range []struct {
 		name, runnerStatus, wantVerification, wantFinal, wantActual string
-		wantOK bool
+		wantOK                                                      bool
 	}{
 		{"match", "exit_ip_match", "exit_ip_match", "matched_expected", "matches_expected", true},
 		{"mismatch", "exit_ip_mismatch", "exit_ip_mismatch", "mismatch", "mismatch", false},
@@ -99,7 +99,7 @@ func TestVerifyExecutionNetworkRejectsInvalidOrUnconfiguredRequests(t *testing.T
 	t.Cleanup(resetModeBProbeForTest)
 	for _, tc := range []struct {
 		name, body string
-		getenv func(string) string
+		getenv     func(string) string
 		wantStatus int
 	}{
 		{"invalid ip", `{"expected_exit_ip":"127.0.0.1"}`, modeBTestEnv(true), http.StatusBadRequest},
