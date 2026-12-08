@@ -56,7 +56,7 @@ All notable changes to this project are documented in this file. The format is b
 
 - `licensing` 包与 `licgen` 保留但不接线：启动不校验、不阻断（与 0.3.63 起的口径一致）。
 - MITM 代理的 Basic 认证（`ARTEX_PROXY_AUTH`）未移植，对应测试已删除。
-- `kbclient` 的 `poc` 表读写在包内没有夹具级测试（只有 CVE 同步有），跨靶标检索的正确性目前由 agent 包的两库合并用例覆盖。
+- `kbclient` 的 `poc` 表读写现在有包内夹具测试（`poc_test.go`：三件套校验、按 code 合并、稳定 code 派生、分桶检索与极性过滤、code/id 双寻址与复用记账、侧车覆盖优先级）。
 
 ## [0.4.3] - 2026-11-07
 
