@@ -48,7 +48,7 @@ All notable changes to this project are documented in this file. The format is b
 ### 整合收尾
 
 - **前端接上内网页**：侧边栏新增「内网作战」组（内网台账 / WebShell / C2 / 代理池 / 破甲模式），`types.ts` 吸收 52 个类型声明、`api.ts` 吸收 106 个接口；`next build` 通过，5 个新路由预渲染。
-- **更新链收敛为一条**：selfupdate 引擎（minisign + apply/rollback + SSE 进度）成为唯一路径，版本查询 = 官方 GitHub → 镜像链 → 合并错误；`check/apply/rollback/stream` 四个路由此前只有 check 注册，`/apply` 与 `/rollback` 是 404，现已修复。`start.sh`/`start.bat` 对退出码 75（`ExitRestart`）立即重拉并重置退避，更新重启不再被当成崩溃拖 60s。
+- **更新链收敛为一条**：selfupdate 引擎（minisign + apply/rollback + SSE 进度）成为唯一路径，版本查询 = 官方 GitHub → 镜像链 → 合并错误；`check/apply/rollback/stream` 四个路由此前只有 check 注册，`/apply` 与 `/rollback` 是 404，现已修复。启动时在开监听/开库之前跑 `selfupdate.Bootstrap()`：暂存件校验+冒烟后换装，失败丢弃继续跑旧版，换装后的下次启动做确认/自动回滚并把结论透给「检查更新」；`artex doctor` 在自举之前分流，保持只读。`start.sh`/`start.bat` 对退出码 75（`ExitRestart`）立即重拉并重置退避，更新重启不再被当成崩溃拖 60s。
 - **知识库改为「两库一读面」**：`kb_search` 合并本部署知识库（只读 `poc` 表）与跨靶标库（`kb_add` 的写入端），命中带 `source`；`kb_get` 支持数字 id（部署库）与 code/key（跨靶标库）。部署库保持只读，不做写入复制——细节见 `docs/graft-report.md` §7。
 - **游客只读 UI 下线**：后端没有 guest 角色，横幅、入口对话框与菜单项一并删除，避免暴露一个必然失败的入口。
 

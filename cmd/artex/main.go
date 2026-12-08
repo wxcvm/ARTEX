@@ -23,6 +23,7 @@ import (
 	"github.com/Autumn-27/artex/config"
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/kb"
+	"github.com/Autumn-27/artex/selfupdate"
 	"github.com/Autumn-27/artex/server"
 	"github.com/Autumn-27/artex/toolrunner"
 )
@@ -50,15 +51,28 @@ func printBanner(addr string) {
 // main maps run's result onto the process exit code. The body lives in a
 // function that can *return* rather than os.Exit, so its own defers still run.
 func main() {
+	// Read-only preflight: dispatched before anything can install a release, so
+	// `artex doctor` keeps its promise of touching nothing.
+	if len(os.Args) > 1 && os.Args[1] == "doctor" {
+		os.Exit(runDoctor(os.Args[2:]))
+	}
+	// Self-update bootstrap. This is the only place a downloaded release is
+	// installed (artex.new → artex after checksum + smoke), and the place that
+	// confirms or rolls back the previous swap. It must run before any listener or
+	// database is opened. On Restart the binary exits with ExitRestart and the
+	// supervisor (start.sh/start.bat/systemd) relaunches it.
+	action, st := selfupdate.Bootstrap()
+	server.SetBootUpdateState(st)
+	if st.Detail != "" {
+		log.Printf("[update] %s", st.Detail)
+	}
+	if action == selfupdate.Restart {
+		os.Exit(selfupdate.ExitRestart)
+	}
 	os.Exit(run())
 }
 
 func run() int {
-	// `artex doctor` — read-only deployment preflight. Dispatched before any flag
-	// parsing or subsystem start, so it can run against a broken install.
-	if len(os.Args) > 1 && os.Args[1] == "doctor" {
-		return runDoctor(os.Args[2:])
-	}
 	var (
 		addr               = flag.String("addr", "127.0.0.1:8787", "HTTP listen address")
 		dataDir            = flag.String("data", filepath.Join(config.BaseDir(), "data"), "data directory for SQLite stores (default: data/ next to the executable)")
