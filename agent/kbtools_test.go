@@ -82,7 +82,12 @@ func callTool(t *testing.T, name string, run func(context.Context, json.RawMessa
 	if err != nil {
 		t.Fatalf("%s transport error: %v", name, err)
 	}
-	if !isErr || !strings.Contains(text, "知识库未配置") {
+	// The exact wording differs per tool (the registered kb_search is the merged
+	// one); what matters is that the failure explains the missing configuration
+	// instead of panicking or returning a transport error.
+	explained := strings.Contains(text, "知识库未配置") || strings.Contains(text, "not configured") ||
+		strings.Contains(text, "no knowledge base is configured")
+	if !isErr || !explained {
 		t.Fatalf("%s 应返回「知识库未配置」工具错误，得到 IsError=%v %q", name, isErr, text)
 	}
 }
@@ -133,11 +138,11 @@ func TestKBToolsDegradeWhenDisabled(t *testing.T) {
 	withKBClient(t, nil)
 	ts := NewToolSet(nil, "")
 	callTool(t, "kb_search", func(ctx context.Context, in json.RawMessage) (bool, string, error) {
-		r, err := ts.kbSearch().Call(ctx, in, nil)
+		r, err := kbSearchTool().Call(ctx, in, nil)
 		return r.IsError, r.Flatten(), err
 	}, `{"q":"x"}`)
 	callTool(t, "kb_get", func(ctx context.Context, in json.RawMessage) (bool, string, error) {
-		r, err := ts.kbGet().Call(ctx, in, nil)
+		r, err := kbGetTool().Call(ctx, in, nil)
 		return r.IsError, r.Flatten(), err
 	}, `{"key":"x"}`)
 	callTool(t, "kb_add", func(ctx context.Context, in json.RawMessage) (bool, string, error) {
@@ -151,9 +156,8 @@ func TestKBToolsDegradeWhenDisabled(t *testing.T) {
 func TestKBGetToolRecordsReuse(t *testing.T) {
 	c := kbFixture(t)
 	withKBClient(t, c)
-	ts := NewToolSet(nil, "")
 
-	res, err := ts.kbSearch().Call(context.Background(), json.RawMessage(`{"q":"demo 验证码绕过"}`), nil)
+	res, err := kbSearchTool().Call(context.Background(), json.RawMessage(`{"q":"demo 验证码绕过"}`), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +165,7 @@ func TestKBGetToolRecordsReuse(t *testing.T) {
 		t.Fatalf("kb_search 未命中弹药: IsError=%v %q", res.IsError, res.Flatten())
 	}
 
-	get, err := ts.kbGet().Call(context.Background(), json.RawMessage(`{"key":"demo-验证码绕过"}`), nil)
+	get, err := kbGetTool().Call(context.Background(), json.RawMessage(`{"key":"demo-验证码绕过"}`), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

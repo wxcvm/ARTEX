@@ -45,12 +45,18 @@ All notable changes to this project are documented in this file. The format is b
 - **专家 agent 的工具绑定**：`vps_exec` 等 server 侧工具行未 seed 时，`AddAgentToToolBinding` 静默跳过，专家的绑定等于绑给空气。
 - **Windows 下的 Python 解释器探测**：`python3` 命中应用商店别名（exit 9009），改为 `--version` 实测后再采用。
 
+### 整合收尾
+
+- **前端接上内网页**：侧边栏新增「内网作战」组（内网台账 / WebShell / C2 / 代理池 / 破甲模式），`types.ts` 吸收 52 个类型声明、`api.ts` 吸收 106 个接口；`next build` 通过，5 个新路由预渲染。
+- **更新链收敛为一条**：selfupdate 引擎（minisign + apply/rollback + SSE 进度）成为唯一路径，版本查询 = 官方 GitHub → 镜像链 → 合并错误；`check/apply/rollback/stream` 四个路由此前只有 check 注册，`/apply` 与 `/rollback` 是 404，现已修复。`start.sh`/`start.bat` 对退出码 75（`ExitRestart`）立即重拉并重置退避，更新重启不再被当成崩溃拖 60s。
+- **知识库改为「两库一读面」**：`kb_search` 合并本部署知识库（只读 `poc` 表）与跨靶标库（`kb_add` 的写入端），命中带 `source`；`kb_get` 支持数字 id（部署库）与 code/key（跨靶标库）。部署库保持只读，不做写入复制——细节见 `docs/graft-report.md` §7。
+- **游客只读 UI 下线**：后端没有 guest 角色，横幅、入口对话框与菜单项一并删除，避免暴露一个必然失败的入口。
+
 #### 已知限制
 
-- 前端「内网 / WebShell / C2 / 破甲 / 代理池」页面已随合并进入 `web/`，但导航与接口尚未逐页联调（P1）。
 - `licensing` 包与 `licgen` 保留但不接线：启动不校验、不阻断（与 0.3.63 起的口径一致）。
-- `selfupdate`（minisign 升级链）与主线 `release_update`（镜像回退）两套更新路径并存，尚未合并为单一入口。
 - MITM 代理的 Basic 认证（`ARTEX_PROXY_AUTH`）未移植，对应测试已删除。
+- `kbclient` 的 `poc` 表读写在包内没有夹具级测试（只有 CVE 同步有），跨靶标检索的正确性目前由 agent 包的两库合并用例覆盖。
 
 ## [0.4.3] - 2026-11-07
 

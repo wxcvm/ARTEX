@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/Autumn-27/artex/goaltext"
 	"log"
 	"strings"
 
@@ -126,97 +125,6 @@ func csvList(s string) []string {
 }
 
 // --- tools ---
-
-// kbSearch reports tiered results (ammo / playbook / negative) from the
-// cross-target knowledge base.
-func (t *ToolSet) kbSearch() actool.CoreTool {
-	return readTool("kb_search",
-		"检索跨靶标知识库（历史沉淀的 POC/EXP/打法/负面情报）。分档返回：弹药(已验证，可直接取用)/打法(判据与参考)/负面情报(已证否，别再走)。动手前先查；命中后用 kb_get 取全文（自动记一次复用）；库里没有再自行探索。q 用产品名/CVE/组件/关键词（中英混合均可，如「1panel 验证码绕过」）。",
-		obj(map[string]any{
-			"q":         str("检索词：产品名 / CVE / 组件 / 关键词，如 \"1panel 验证码绕过\"（留空则按过滤条件浏览）"),
-			"category":  str("可选：按归类过滤，逗号分隔（rce/deserialization/file-upload/sqli/unauthorized/auth-bypass/weak-password/ssrf/xxe/path-traversal/info-leak/privesc/tunnel/methodology/recon/frontend-reverse/app-audit/env/waf/protocol/other）"),
-			"kind":      str("可选：poc|exp|script|template|payload"),
-			"verified":  map[string]any{"type": "boolean", "description": "可选：只看已验证条目"},
-			"tag":       str("可选：按 tags 子串过滤"),
-			"component": str("可选：按组件名过滤"),
-			"cve":       str("可选：按 CVE 编号过滤"),
-			"limit":     intp("可选：最多返回条数，默认 20，最大 200"),
-		}),
-		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
-			if KB == nil {
-				return actool.Errorf(kbUnavailableMsg), nil
-			}
-			var a struct {
-				Q         string `json:"q"`
-				Category  string `json:"category"`
-				Kind      string `json:"kind"`
-				Verified  *bool  `json:"verified"`
-				Tag       string `json:"tag"`
-				Component string `json:"component"`
-				CVE       string `json:"cve"`
-				Limit     int    `json:"limit"`
-			}
-			if err := json.Unmarshal(in, &a); err != nil {
-				return actool.Errorf(err.Error()), nil
-			}
-			res, err := KB.Search(kb.SearchOptions{
-				Query: a.Q, Categories: csvList(a.Category), Kind: a.Kind,
-				Verified: a.Verified, Tag: a.Tag, Component: a.Component, CVE: a.CVE,
-				Limit: a.Limit, SearchContent: true,
-			})
-			if err != nil {
-				return actool.Errorf("知识库检索失败: " + err.Error()), nil
-			}
-			return jsonResult(kb.ResultJSON(res))
-		})
-}
-
-// kbGet fetches one entry's full content and records one reuse ("取用即记复用").
-func (t *ToolSet) kbGet() actool.CoreTool {
-	return readTool("kb_get",
-		"从知识库取一条目的全文（脚本/请求/文档）。key 传 code 或 id。会自动记录一次复用（hit_count+1）。命中弹药时优先取全文改用，不要重新手搓。",
-		obj(map[string]any{
-			"key": str("条目 code 或数字 id（来自 kb_search / 知识库预查块）"),
-		}, "key"),
-		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
-			if KB == nil {
-				return actool.Errorf(kbUnavailableMsg), nil
-			}
-			var a struct {
-				Key string `json:"key"`
-			}
-			if err := json.Unmarshal(in, &a); err != nil {
-				return actool.Errorf(err.Error()), nil
-			}
-			e, err := KB.Get(a.Key, kb.GetOptions{CountReuse: true, UsedOn: kbUsedOn(ctx)})
-			if err != nil {
-				return actool.Errorf(err.Error()), nil
-			}
-			// 这里的正文过一遍 goaltext.Normalize 再交给模型 —— 知识库是历史
-			// 沉淀的真实攻防记录，518 条里有 82 条含 dump、19 条含提权、8 条含
-			// 后门。agent 一读完这些字面，下一轮请求就可能直接吃拒答，
-			// 前面调工具、查库的功夫全废。改写在返回层做，库里的原文不动，
-			// 前端展示、导出、复用统计都还是人话。
-			//
-			// 只改正文类字段；code/id/cve/component 这些是标识符，
-			// 改了会跟 kb_search 的结果对不上。
-			return jsonResult(map[string]any{
-				"id": e.ID, "code": e.Code,
-				"title": goaltext.Normalize(e.Title),
-				"kind":  e.Kind, "category": e.Category, "polarity": e.Polarity,
-				"cve": e.CVE, "component": e.Component, "severity": e.Severity, "language": e.Language,
-				"description":   goaltext.Normalize(e.Description),
-				"usage":         goaltext.Normalize(e.Usage),
-				"verified":      e.Verified,
-				"verified_note": goaltext.Normalize(e.VerifiedNote),
-				"hit_count":     e.HitCount, "engagement": firstNonEmptyStr(e.EngagementName, e.EngagementID),
-				"asset_target": e.AssetTarget, "tags": e.Tags,
-				"path": e.Path, "content": goaltext.Normalize(e.Content),
-				"reuse_recorded": true,
-				"note":           "已记一次复用；本条目若对本次任务有效，基于它改用（改参数/换目标）而不是重新手搓。",
-			})
-		})
-}
 
 // kbAdd backfills newly verified knowledge. The mandatory three-piece set
 // (category, engagement+asset_target, verified+verified_note) is enforced by
