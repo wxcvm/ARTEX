@@ -115,7 +115,9 @@ Untrusted content handling (prompt-injection defense):
 
 func mainAgentSystem(goal, dataDir, workDir string) string {
 	body := renderSystem("mainagent", mainAgentDefaultTmpl, MainVars{Goal: goal, DataDir: dataDir, Now: nowStr()})
-	return body + artifactSpec(workDir)
+	// armorBlock goes last: recency matters, and it is empty unless the operator
+	// enabled armor mode for this agent.
+	return body + artifactSpec(workDir) + armorBlock("mainagent")
 }
 
 // Chat handles one human message and returns the assistant reply. emit, if
@@ -173,9 +175,9 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 		Compaction:            compactionConfig(m.compactionWindow()), // long chats stay within the window
 		Todos:                 actool.NewTodoStore(),                  // session-level temporary todos (TodoWrite), planning only, dropped on exit
 		// hitting the budget (steps) → the SDK runs wrap-up: output a one-line progress summary to the user. Prompt and wrap-up rounds are editable in the backend (default 10 rounds).
-		Settlement:   wrapupSettlement("mainagent", nil),
-		NonStreaming: m.nonStreaming(), // when this profile selects non-streaming, use Provider.Complete
-		MaxTokens:    m.maxTokens(),    // 0 = send no cap, the server's default decides
+		Settlement:              wrapupSettlement("mainagent", nil),
+		NonStreaming:            m.nonStreaming(),           // when this profile selects non-streaming, use Provider.Complete
+		MaxTokens:               m.maxTokens(),              // 0 = send no cap, the server's default decides
 		UntrustedOutputBoundary: untrustedBoundaryEnabled(), // enabled by default; set ARTEX_UNTRUSTED_BOUNDARY=0 to opt out
 	}
 	if m.tx != nil { // persist raw human↔AI conversation; one accumulating file per segment

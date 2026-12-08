@@ -17,10 +17,10 @@ func TestFindingsSARIFEmpty(t *testing.T) {
 	}
 	var doc struct {
 		Version string `json:"version"`
-		Runs []struct {
+		Runs    []struct {
 			Tool struct {
 				Driver struct {
-					Name string `json:"name"`
+					Name  string            `json:"name"`
 					Rules []json.RawMessage `json:"rules"`
 				} `json:"driver"`
 			} `json:"tool"`
@@ -68,23 +68,25 @@ func TestFindingsSARIFStableTriageAndSafeEvidence(t *testing.T) {
 		Runs []struct {
 			Tool struct {
 				Driver struct {
-					Rules []struct{ ID string `json:"id"` } `json:"rules"`
+					Rules []struct {
+						ID string `json:"id"`
+					} `json:"rules"`
 				} `json:"driver"`
 			} `json:"tool"`
 			Results []struct {
-				RuleID string `json:"ruleId"`
-				Level string `json:"level"`
-				Kind string `json:"kind"`
+				RuleID              string            `json:"ruleId"`
+				Level               string            `json:"level"`
+				Kind                string            `json:"kind"`
 				PartialFingerprints map[string]string `json:"partialFingerprints"`
-				Properties struct {
-					FindingID int64 `json:"findingId"`
-					TaskID *int64 `json:"taskId"`
-					AssetIDs []int64 `json:"assetIds"`
-					TrafficCount int `json:"trafficCount"`
-					EvidenceVersion int64 `json:"evidenceVersion"`
-					ReportEvidenceVersion int64 `json:"reportEvidenceVersion"`
-					ReportStale bool `json:"reportStale"`
-					ReportAvailable bool `json:"reportAvailable"`
+				Properties          struct {
+					FindingID             int64   `json:"findingId"`
+					TaskID                *int64  `json:"taskId"`
+					AssetIDs              []int64 `json:"assetIds"`
+					TrafficCount          int     `json:"trafficCount"`
+					EvidenceVersion       int64   `json:"evidenceVersion"`
+					ReportEvidenceVersion int64   `json:"reportEvidenceVersion"`
+					ReportStale           bool    `json:"reportStale"`
+					ReportAvailable       bool    `json:"reportAvailable"`
 				} `json:"properties"`
 			} `json:"results"`
 		} `json:"runs"`
@@ -125,12 +127,20 @@ func TestFindingsSARIFReportAvailability(t *testing.T) {
 		{ID: 1, Name: "Current", Report: "PRIVATE", EvidenceVersion: 2, ReportEvidenceVersion: 2},
 		{ID: 2, Name: "Blank", Report: "  ", EvidenceVersion: 2, ReportEvidenceVersion: 1},
 	})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	var doc sarifLog
-	if err := json.Unmarshal(out, &doc); err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(out, &doc); err != nil {
+		t.Fatal(err)
+	}
 	for _, r := range doc.Runs[0].Results {
 		p := r.Properties
-		if p.ReportStale || p.ReportAvailable != (p.FindingID == 1) { t.Fatalf("unexpected report metadata: %+v", p) }
+		if p.ReportStale || p.ReportAvailable != (p.FindingID == 1) {
+			t.Fatalf("unexpected report metadata: %+v", p)
+		}
 	}
-	if strings.Contains(string(out), "PRIVATE") { t.Fatal("report content exported") }
+	if strings.Contains(string(out), "PRIVATE") {
+		t.Fatal("report content exported")
+	}
 }

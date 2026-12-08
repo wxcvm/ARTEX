@@ -938,7 +938,9 @@ func (s *Server) pgRefreshMCP(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	if tools == nil { tools = []db.MCPTool{} }
+	if tools == nil {
+		tools = []db.MCPTool{}
+	}
 	writeJSON(w, 200, map[string]any{"tools": tools})
 }
 
@@ -975,6 +977,11 @@ type skillFileNode struct {
 	Tasks    int        `json:"tasks"`
 	Agents   []string   `json:"usage_agents"`
 	LastUsed *time.Time `json:"last_used,omitempty"`
+	// Category sidecar (page override > SKILL.md field > inferred). An invalid
+	// SKILL.md value is reported verbatim so the UI can flag it instead of hiding it.
+	Category        string `json:"category"`
+	CategorySource  string `json:"category_source"`
+	CategoryInvalid string `json:"category_invalid,omitempty"`
 }
 
 func (s *Server) fsListSkills(w http.ResponseWriter, r *http.Request) {
@@ -1005,6 +1012,15 @@ func (s *Server) fsListSkills(w http.ResponseWriter, r *http.Request) {
 			statBySkill[st.Skill] = st
 		}
 	}
+	// Category sidecar is best-effort decoration, same rationale as the usage stats.
+	var catBySkill map[string]db.SkillCategoryRow
+	if s.m.pg != nil {
+		cats, err := retryDB(s.m.pg.SkillCategories)
+		if err != nil {
+			log.Printf("[skills] failed to read the category sidecar: %v", err)
+		}
+		catBySkill = cats
+	}
 	nodes := []skillFileNode{}
 	for _, e := range entries {
 		if !e.IsDir() {
@@ -1025,9 +1041,17 @@ func (s *Server) fsListSkills(w http.ResponseWriter, r *http.Request) {
 		if node.Files == nil {
 			node.Files = []string{}
 		}
+		// Category: page sidecar > SKILL.md field > inferred sidecar.
+		var side db.SkillCategoryRow
+		if catBySkill != nil {
+			side = catBySkill[dirName]
+		}
+		md, _ := os.ReadFile(filepath.Join(s.skillDir, dirName, "SKILL.md"))
+		node.Category, node.CategorySource, node.CategoryInvalid =
+			skillCategoryEffective(side.Category, side.Source, skillCategoryFromFrontmatter(md))
 		nodes = append(nodes, node)
 	}
-	writeJSON(w, 200, map[string]any{"skills": nodes})
+	writeJSON(w, 200, map[string]any{"skills": nodes, "categories": skillCategories})
 }
 
 // fsSkillUsage returns one skill's recent invocations, newest first (detail panel).
@@ -1611,7 +1635,9 @@ func skillRelPath(file string) (string, string) {
 	if clean == "." || filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") {
 		return "", "invalid path"
 	}
-	return clean, ""
+	// Skill archives are written with forward slashes on every platform: the zip
+	// entry name must not depend on the host OS, and the UI renders the tree by "/".
+	return filepath.ToSlash(clean), ""
 }
 
 // walkSkillFiles returns all files under root (relative to root), sorted,

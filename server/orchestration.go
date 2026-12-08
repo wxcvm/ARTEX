@@ -513,6 +513,16 @@ func (s *Server) seedOrchestrationTools() {
 	s.upgradeReporterTriggerMessage() // backfill migration for old DBs: makes the reporter send evidence_version back (one-time)
 	s.seedFindingTrafficTools()       // adds optional evidence params and read-only evidence tools, preserving user config
 	s.seedFindingWorkflowTools()
+	// Private-fork specialists and the red-team VPS tool. Each seed is flag-guarded
+	// and first-insert-only, so re-running it on an existing install is a no-op.
+	s.seedVPSToolBinding()   // vps_exec → worker / worker.intranet / pentest (one-time)
+	s.seedExploitAgent()     // 「漏洞利用」agent: prompt + exploit-chain bindings + finding trigger
+	s.seedCloudAgent()       // 「云安全接管」agent: prompt + cloud-path bindings + credential trigger
+	s.seedAVEvasionAgent()   // 「免杀」agent: prompt + payload-rewrite bindings + webshell trigger
+	s.reseedExploitPrompt()  // exploit prompt: status wording now matches ARTEX's real vocabulary
+	// Re-assert the reporter's evidence chain last: the seeds above rewrite default
+	// agent lists, and the binding is additive, so this cannot undo a user's choice.
+	s.seedReporterEvidenceBindings()
 	// Note: pentest's default tool bindings need no migration — BuiltinToolSeeds already seeds
 	// list_assets/insert_assets/report_finding/list_findings/list_companies together with
 	// pentest at fresh initialization (no old DBs exist in this project, so no migration).

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Autumn-27/artex/agent/chainskel"
 	"strconv"
 	"strings"
 
@@ -47,9 +48,9 @@ const stagnationMinRepeats = 3
 
 func detectStagnation(done, findings []*db.Node) []map[string]any {
 	type dir struct {
-		firstID  int64
-		repeats  int
-		summary  string
+		firstID int64
+		repeats int
+		summary string
 	}
 	dirs := map[string]*dir{}
 	order := []string{}
@@ -416,7 +417,7 @@ func (t *ToolSet) writeExpTool(name, desc string, schema map[string]any, run fun
 func (t *ToolSet) needExploration(name string, run func(context.Context, json.RawMessage) (actool.Result, error)) func(context.Context, json.RawMessage) (actool.Result, error) {
 	return func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 		if t.ts == nil {
-			return actool.Errorf(name + " requires a task context (exploration graph): the current agent is not running inside a task, so the task's exploration graph is unavailable and this tool cannot be used. Use it inside a task, or switch to a cross-task read tool that takes a task_id (get_task_node_detail / list_task_findings / get_task_graph etc.)."), nil
+			return actool.Errorf(name + " 需要任务上下文（探索图）：当前 agent 不在任务里运行，本任务的探索图不可用，该工具无法使用。请在任务内调用，或改用接受 task_id 的跨任务读工具（get_task_node_detail / list_task_findings / get_task_graph 等）。"), nil
 		}
 		return run(ctx, in)
 	}
@@ -563,7 +564,7 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	// with the data so no prompt-template change is needed on deployed installs.
 	if stale := detectStagnation(recentDone, vulnNodes); len(stale) > 0 {
 		out["stagnation_warning"] = map[string]any{
-			"directions": stale,
+			"directions":  stale,
 			"instruction": "these directions were dispatched repeatedly with zero findings produced since their first attempt — do NOT re-dispatch the same approach again; open a materially different direction, or judge the goal on the existing evidence instead of grinding",
 		}
 	}
@@ -612,6 +613,11 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		var fp map[string]any
 		if json.Unmarshal(n.Payload, &fp) == nil {
 			if c, ok := fp["confidence"].(string); ok && c != "" {
+				// An inferred fact is flagged inline so the planner never reads a
+				// single-probe negative conclusion as settled.
+				if c == FactConfidenceInferred {
+					c += "（待复核）"
+				}
 				m["confidence"] = c
 			}
 		}
@@ -1198,6 +1204,7 @@ type intentItem struct {
 	AssetIDs  []json.RawMessage `json:"asset_ids"`
 	ParentIDs []json.RawMessage `json:"parent_ids"`
 	Priority  int               `json:"priority"`
+	ChainTags []string          `json:"chain_tags"`
 }
 
 // addOneIntent creates one intent node, links its upstream lineage, and returns the id.
@@ -1209,6 +1216,12 @@ type intentItem struct {
 func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 	if strings.TrimSpace(it.Summary) == "" {
 		return 0, fmt.Errorf("summary must not be empty")
+	}
+	// chain_tags route the chain skeleton (at most 2 categories); an unknown tag
+	// is a hard error so the planner cannot silently disable the routing.
+	tags := chainskel.NormalizeChainTags(it.ChainTags)
+	if err := chainskel.ValidateChainTags(tags); err != nil {
+		return 0, err
 	}
 	// Validate anchors first (before creating the node, so a bad anchor leaves no orphan intent).
 	parents := pidList(it.ParentIDs)
@@ -1252,6 +1265,9 @@ func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 	payload := map[string]any{"summary": it.Summary}
 	if len(anchors) > 0 {
 		payload["asset_ids"] = anchors
+	}
+	if len(tags) > 0 {
+		payload["chain_tags"] = tags
 	}
 	id, err := t.ts.AddIntent(payload, priority, anchors, "planner")
 	if err != nil {
@@ -1523,8 +1539,17 @@ type factItem struct {
 // defaultIntent is the default intent for batch mode (used when this item gives no
 // intent_id).
 func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error) {
+	id, _, err := t.recordOneFactWithNote(it, defaultIntent)
+	return id, err
+}
+
+// recordOneFactWithNote is recordOneFact plus the downgrade note ("" when the
+// caller's confidence survived as given). A negative conclusion self-reported as
+// observed is written as inferred, and the caller tells the model so it does not
+// build on a single negative probe as if it were settled.
+func (t *ToolSet) recordOneFactWithNote(it factItem, defaultIntent int64) (int64, string, error) {
 	if strings.TrimSpace(it.Summary) == "" {
-		return 0, fmt.Errorf("summary must not be empty")
+		return 0, "", fmt.Errorf("summary must not be empty")
 	}
 	payload := map[string]any{"summary": it.Summary}
 	if it.Source != "" {
@@ -1536,9 +1561,16 @@ func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error)
 	if e := strings.TrimSpace(it.Evidence); e != "" {
 		payload["evidence"] = e
 	}
-	if c := strings.TrimSpace(it.Confidence); c != "" {
-		payload["confidence"] = c
+	// Confidence is normalized to the three levels, and a negative conclusion
+	// claiming "observed" is downgraded to inferred: a single probe that saw
+	// nothing must not become a settled fact the planner builds on.
+	conf := normalizeFactConfidence(it.Confidence)
+	downgraded := false
+	if conf == FactConfidenceObserved && isNegativeConclusion(it.Summary+" "+it.Detail) {
+		conf = FactConfidenceInferred
+		downgraded = true
 	}
+	payload["confidence"] = conf
 	intent := pid(it.IntentID)
 	if intent <= 0 {
 		intent = defaultIntent
@@ -1546,19 +1578,23 @@ func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error)
 	if intent > 0 {
 		node, err := t.ts.GetNode(intent)
 		if err != nil || node == nil || node.Kind != db.KindIntent {
-			return 0, fmt.Errorf("intent_id must be an intent of this task (related-task intents are read-only)")
+			return 0, "", fmt.Errorf("intent_id must be an intent of this task (related-task intents are read-only)")
 		}
 	}
 	// a fact is its OWN node kind (distinct from a vuln finding).
 	id, err := t.ts.AddNode(db.KindFact, payload, 5, "confirmed", t.worker, pidList(it.AssetIDs))
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	if intent > 0 {
 		_ = t.ts.Link(intent, db.RelYields, id) // chain: intent -> fact
 	}
 	t.writes.Facts++
-	return id, nil
+	note := ""
+	if downgraded {
+		note = " ⚠️ 阴性结论证据不足，已按 inferred 落库（不是 observed）；真正验证后可用 confirm_fact 升级为 confirmed。"
+	}
+	return id, note, nil
 }
 
 func (t *ToolSet) recordFact() actool.CoreTool {
@@ -1593,24 +1629,31 @@ func (t *ToolSet) recordFact() actool.CoreTool {
 
 			ids := make([]int64, len(items))
 			errs := map[string]string{}
+			notes := map[string]string{}
 			for i, it := range items {
-				id, err := t.recordOneFact(it, defaultIntent)
+				id, note, err := t.recordOneFactWithNote(it, defaultIntent)
 				if err != nil {
 					errs[strconv.Itoa(i)] = err.Error()
 					continue
 				}
 				ids[i] = id
+				if note != "" {
+					notes[strconv.Itoa(i)] = strings.TrimSpace(note)
+				}
 			}
 
 			if !batch { // single: keep the original return
 				if e, bad := errs["0"]; bad {
 					return actool.Errorf(e), nil
 				}
-				return actool.Text(fmt.Sprintf("fact recorded: %d", ids[0])), nil
+				return actool.Text(fmt.Sprintf("fact recorded: %d", ids[0]) + notes["0"]), nil
 			}
 			out := map[string]any{"ids": ids}
 			if len(errs) > 0 {
 				out["errors"] = errs
+			}
+			if len(notes) > 0 {
+				out["notes"] = notes
 			}
 			return jsonResult(out)
 		})
@@ -2258,7 +2301,7 @@ func (t *ToolSet) listWorkerTraces() actool.CoreTool {
 
 // PlannerTools is the read + intent-generation + goal-judgement tool set.
 func (t *ToolSet) PlannerTools() []actool.CoreTool {
-	return withKB([]actool.CoreTool{
+	return t.withKB([]actool.CoreTool{
 		t.graphOverview(), t.listFindings(), t.listFacts(), t.nodeDetail(),
 		// cold-digest §6.1: restore folded cold nodes (digest body → members → detail).
 		t.expandDigest(),

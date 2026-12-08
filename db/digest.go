@@ -212,7 +212,12 @@ func (s *ExplorationStore) SupersedeDigests(ids []int64) error {
 			WHERE exploration_id=$1 AND src_id=$2 AND rel=$3`, s.expID, id, RelCovers); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`UPDATE exploration_nodes SET state=$1 WHERE id=$2 AND exploration_id=$3 AND kind=$4`,
+		// 同 finding dismissed：superseded 也是终态，补时间戳并递增版本，
+		// 否则 digest 的缓存体不会失效。
+		if _, err := tx.Exec(`UPDATE exploration_nodes
+SET state=$1, completed_at=COALESCE(completed_at, now()),
+    content_version=content_version+1
+WHERE id=$2 AND exploration_id=$3 AND kind=$4`,
 			StateDigestSuperseded, id, s.expID, KindDigest); err != nil {
 			return err
 		}

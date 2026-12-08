@@ -126,6 +126,9 @@ func (s *Server) archiveTask(job *pgdb.TaskArchive) (runErr error) {
 		}
 	}()
 	s.cancelTaskChat(taskID, agent.AbortTaskDeleted)
+	// 触发式专家跑在独立会话里，不归 execCancel 管：删除任务时必须一并取消，
+	// 否则正在跑的 exploit/cloud 等会在任务被删后继续执行。
+	s.cancelTaskExperts(taskID, agent.AbortTaskDeleted)
 	drainCtx, cancel := context.WithTimeout(s.ctx, taskDeleteDrainTimeout)
 	defer cancel()
 	if err := s.waitTaskQuiescent(drainCtx, taskID); err != nil {
@@ -404,7 +407,7 @@ func (s *Server) deleteTaskArchive(job *pgdb.TaskArchive) error {
 	_ = s.m.pg.UpdateTaskArchiveProgress(job.ID, "delete_metadata", 70)
 	if err := s.m.pg.DeleteTaskArchiveStub(job.ID); err != nil {
 		if moved {
-			_ = os.Rename(staged, job.ArchivePath)
+			_ = movePath(staged, job.ArchivePath)
 		}
 		return err
 	}

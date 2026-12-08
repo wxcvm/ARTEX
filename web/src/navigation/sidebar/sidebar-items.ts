@@ -85,6 +85,17 @@ export const sidebarItems: NavGroup[] = [
     ],
   },
   {
+    id: 3,
+    label: "内网作战",
+    items: [
+      { id: "intranet", title: "内网台账", url: "/intranet", icon: Network },
+      { id: "webshell", title: "WebShell", url: "/webshell", icon: Terminal },
+      { id: "c2", title: "C2", url: "/c2", icon: Radio },
+      { id: "proxy-pool", title: "代理池", url: "/proxy-pool", icon: Activity },
+      { id: "armor", title: "破甲模式", url: "/armor", icon: ShieldAlert },
+    ],
+  },
+  {
     id: 2,
     label: "系统与配置",
     items: [
@@ -110,7 +121,14 @@ export const sidebarItems: NavGroup[] = [
 export function localizedSidebarItems(locale: UiLocale): NavGroup[] {
   return sidebarItems.map(group => ({
     ...group,
-    label: group.id === 1 ? uiText(locale, "工作台", "Workspace") : group.id === 2 ? uiText(locale, "系统与配置", "System & configuration") : group.label,
+    label:
+      group.id === 1
+        ? uiText(locale, "工作台", "Workspace")
+        : group.id === 2
+          ? uiText(locale, "系统与配置", "System & configuration")
+          : group.id === 3
+            ? uiText(locale, "内网作战", "Intranet operations")
+            : group.label,
     items: group.items.map(item => item.subItems ? { ...item, title: navigationTitle(locale, item.id, item.title), subItems: item.subItems.map(sub => ({ ...sub, title: navigationTitle(locale, sub.id, sub.title) })) } : { ...item, title: navigationTitle(locale, item.id, item.title) }),
   }));
 }

@@ -24,6 +24,14 @@ func TestSkillGapsReport(t *testing.T) {
 	taskID, _ := strconv.ParseInt(task.ID, 10, 64)
 	defer func() { _ = m.pg.DeleteTask(taskID) }()
 	defer func() { _, _ = m.pg.Exec(`DELETE FROM skill_usage WHERE task_id=$1`, taskID) }()
+	// Hermetic fixture: rows left behind by an interrupted earlier run (whose
+	// per-task cleanup never executed) would compete for the top spot — the report
+	// is ordered by miss count, so a stale row with equal misses and a newer
+	// last_seen legitimately sorts first and the ordering assertion below would
+	// fail on state, not on behaviour.
+	if _, err := m.pg.Exec(`DELETE FROM skill_usage WHERE skill LIKE 'rsi-test-%'`); err != nil {
+		t.Fatal(err)
+	}
 
 	if _, err := m.pg.Exec(`
 INSERT INTO skill_usage(skill,agent_key,task_id,found) VALUES
@@ -142,7 +150,9 @@ INSERT INTO skill_usage(skill,agent_key,task_id,found) VALUES
 		t.Fatalf("missing list status=%d body=%s", rec.Code, rec.Body.String())
 	}
 	var missing struct {
-		Items []struct { Skill string `json:"skill"` } `json:"missing"`
+		Items []struct {
+			Skill string `json:"skill"`
+		} `json:"missing"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &missing); err != nil {
 		t.Fatal(err)

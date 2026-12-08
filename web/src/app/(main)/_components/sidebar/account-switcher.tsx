@@ -17,6 +17,7 @@ import { cn, getInitials } from "@/lib/utils";
 
 import { ChangePasswordDialog } from "./change-password-dialog";
 
+
 export function AccountSwitcher({
   users,
 }: {
@@ -30,6 +31,7 @@ export function AccountSwitcher({
 }) {
   const [activeUser, setActiveUser] = useState(users[0]);
   const [pwOpen, setPwOpen] = useState(false);
+
 
   function handleLogout() {
     auth.clearToken();

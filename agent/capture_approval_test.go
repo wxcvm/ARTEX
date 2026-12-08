@@ -37,7 +37,13 @@ func TestCaptureApprovalLifecycle(t *testing.T) {
 	if err := ic.SetEnabledTools([]string{"ApprovalAuditProbe"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := ic.SetJudgeConfig(intercept.JudgeConfig{Enabled: true, AskTimeoutSeconds: 1, AskTimeoutAction: "allow"}); err != nil {
+	// FailAction 必须显式设定：产品默认是 ask（无法解析的裁判输出交人工确认，
+	// 见 intercept.defaultJudgeFailAction），而线上库常被操作者改成 allow。
+	// 本用例要验证的是「模型回退 + 工具执行」的完整生命周期，不是失败策略本身——
+	// 不写死就会随环境里的 llm_judge_fail_action 时红时绿。
+	if err := ic.SetJudgeConfig(intercept.JudgeConfig{
+		Enabled: true, FailAction: "allow", AskTimeoutSeconds: 1, AskTimeoutAction: "allow",
+	}); err != nil {
 		t.Fatal(err)
 	}
 

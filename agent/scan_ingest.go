@@ -122,9 +122,9 @@ func (s *scanIngest) addHoneypot(host string, fields ...honeypotField) {
 	if len(s.Assets)+len(s.Facts) < scanMaxItems {
 		payload, _ := json.Marshal(assessment)
 		s.Facts = append(s.Facts, factItem{
-			Source: factSourceHoneypot,
-			Summary: "explicit honeypot fingerprint observed on " + host,
-			Detail: strconv.Quote(string(payload)),
+			Source:     factSourceHoneypot,
+			Summary:    "explicit honeypot fingerprint observed on " + host,
+			Detail:     strconv.Quote(string(payload)),
 			Confidence: "observed",
 		})
 	}
@@ -363,7 +363,7 @@ func (s *scanIngest) addNmapHost(h nmapHost) {
 		fingerprintFields = append(fingerprintFields,
 			honeypotField{name: "nmap.service.name", value: p.Svc.Name},
 			honeypotField{name: "nmap.service.product", value: p.Svc.Product},
-			)
+		)
 		for _, cpe := range p.Svc.CPE {
 			fingerprintFields = append(fingerprintFields, honeypotField{name: "nmap.service.cpe", value: cpe})
 		}

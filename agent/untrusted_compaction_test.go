@@ -94,8 +94,8 @@ func TestUntrustedCompactionBoundaryWrapsContextView(t *testing.T) {
 func TestApplyUntrustedCompactionBoundaryWrapsExistingAndBuiltInCompactors(t *testing.T) {
 	existing := agentcore.Options{
 		UntrustedOutputBoundary: true,
-		SystemPrompt:             []string{"base prompt"},
-		Compactor:                stubCompactor{},
+		SystemPrompt:            []string{"base prompt"},
+		Compactor:               stubCompactor{},
 	}
 	applyUntrustedCompactionBoundary(&existing)
 	if _, ok := existing.Compactor.(untrustedCompactionBoundary); !ok {
@@ -125,8 +125,8 @@ func TestApplyUntrustedCompactionBoundaryWrapsExistingAndBuiltInCompactors(t *te
 func TestApplyUntrustedCompactionBoundaryRespectsOptOut(t *testing.T) {
 	opts := agentcore.Options{
 		UntrustedOutputBoundary: false,
-		SystemPrompt:             []string{"base prompt"},
-		Compactor:                stubCompactor{},
+		SystemPrompt:            []string{"base prompt"},
+		Compactor:               stubCompactor{},
 	}
 	applyUntrustedCompactionBoundary(&opts)
 	if _, ok := opts.Compactor.(untrustedCompactionBoundary); ok {

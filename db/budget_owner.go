@@ -205,4 +205,3 @@ func (d *DB) ReadUnclosedBudgetRun(taskID int64) (BudgetRun, error) {
 	return scanBudgetRun(d.QueryRow(`SELECT `+budgetRunColumns+`
 FROM task_budget_runs WHERE task_id=$1 AND state <> 'closed'`, taskID))
 }
-

@@ -67,7 +67,9 @@ func TestGlobalProxyProbeRejectsMissingOrInvalidProxy(t *testing.T) {
 			r := httptest.NewRequest(http.MethodPost, "/api/settings/global-proxy/test", strings.NewReader(tc.payload))
 			w := httptest.NewRecorder()
 			s.testGlobalProxy(w, r)
-			var got struct{ OK bool `json:"ok"` }
+			var got struct {
+				OK bool `json:"ok"`
+			}
 			if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || w.Code != http.StatusOK || got.OK {
 				t.Fatalf("status=%d payload=%s decode=%v", w.Code, w.Body.String(), err)
 			}

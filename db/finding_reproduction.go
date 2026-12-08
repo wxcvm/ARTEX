@@ -1,109 +1,103 @@
 package db
 
 import (
-	"context"
-	"database/sql"
+	"encoding/json"
 	"errors"
-	"strconv"
+	"fmt"
 	"strings"
 )
 
-type FindingReproductionStep struct {
-	Title       string `json:"title"`
-	Observation string `json:"observation"`
-	BindingID   string `json:"binding_id,omitempty"`
+// Reproduction 是 report_finding 产出的结构化复现配方。
+//
+// 为什么要有它：原来只有一段 evidence 长文本，客户拿到报告得自己从文字里猜
+// 复现顺序。结构化之后每一步能挂自己的请求/响应，前端可以逐步展开。
+type Reproduction struct {
+	EntryPoint    string      `json:"entry_point,omitempty"`   // 入口 URL / 接口
+	Prerequisites []string    `json:"prerequisites,omitempty"` // 前置条件（账号、环境）
+	Steps         []ReproStep `json:"steps,omitempty"`         // 步骤序列
+	Provenance    string      `json:"provenance,omitempty"`    // 证据来源说明
 }
 
-type reproductionQueryer interface {
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+// ReproStep 是一步复现动作。
+type ReproStep struct {
+	Request    string   `json:"request"`               // 原始 HTTP 请求
+	Response   string   `json:"response,omitempty"`    // 关键响应片段
+	Expected   string   `json:"expected,omitempty"`    // 预期现象
+	Proves     string   `json:"proves,omitempty"`      // 这一步证明了什么
+	TrafficIDs []string `json:"traffic_ids,omitempty"` // 该步骤绑定的流量快照 id
 }
 
-func listFindingReproduction(ctx context.Context, q reproductionQueryer, findingID int64) ([]FindingReproductionStep, error) {
-	rows, err := q.QueryContext(ctx, `SELECT title,observation,COALESCE(binding_id::text,'') FROM finding_reproduction_steps WHERE finding_id=$1 ORDER BY position`, findingID)
+// MaxReproSteps 限制步骤数，避免模型输出失控。
+const MaxReproSteps = 50
+
+// NormalizeReproduction 清洗并校验结构化复现，返回可落库的 JSON。
+// 传 nil / 空对象返回 nil, nil（表示未提供）。
+func NormalizeReproduction(raw json.RawMessage) (json.RawMessage, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, nil
+	}
+	var rep Reproduction
+	if err := json.Unmarshal(raw, &rep); err != nil {
+		return nil, fmt.Errorf("reproduction 不是合法 JSON: %w", err)
+	}
+	rep.EntryPoint = strings.TrimSpace(rep.EntryPoint)
+	rep.Provenance = strings.TrimSpace(rep.Provenance)
+
+	// 前置条件去空行
+	pre := rep.Prerequisites[:0]
+	for _, p := range rep.Prerequisites {
+		if s := strings.TrimSpace(p); s != "" {
+			pre = append(pre, s)
+		}
+	}
+	rep.Prerequisites = pre
+
+	// 步骤：至少一步，且每步要有 request
+	if len(rep.Steps) == 0 {
+		return nil, nil // 空复现等价于未提供
+	}
+	if len(rep.Steps) > MaxReproSteps {
+		return nil, errors.New("复现步骤过多（上限 " + fmt.Sprint(MaxReproSteps) + "）")
+	}
+	steps := make([]ReproStep, 0, len(rep.Steps))
+	for i, st := range rep.Steps {
+		st.Request = strings.TrimSpace(st.Request)
+		if st.Request == "" {
+			return nil, fmt.Errorf("第 %d 步缺少 request", i+1)
+		}
+		st.Response = strings.TrimSpace(st.Response)
+		st.Expected = strings.TrimSpace(st.Expected)
+		st.Proves = strings.TrimSpace(st.Proves)
+		ids := st.TrafficIDs[:0]
+		for _, id := range st.TrafficIDs {
+			if s := strings.TrimSpace(id); s != "" {
+				ids = append(ids, s)
+			}
+		}
+		st.TrafficIDs = ids
+		steps = append(steps, st)
+	}
+	rep.Steps = steps
+
+	out, err := json.Marshal(rep)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []FindingReproductionStep{}
-	for rows.Next() {
-		var step FindingReproductionStep
-		if err := rows.Scan(&step.Title, &step.Observation, &step.BindingID); err != nil {
-			return nil, err
-		}
-		out = append(out, step)
-	}
-	return out, rows.Err()
+	return out, nil
 }
 
-func (d *DB) ListFindingReproduction(ctx context.Context, findingID int64) ([]FindingReproductionStep, error) {
-	return listFindingReproduction(ctx, d.DB, findingID)
-}
-
-func (d *DB) ReplaceFindingReproduction(ctx context.Context, findingID int64, steps []FindingReproductionStep) error {
-	return d.WithEvidenceTx(ctx, func(tx *sql.Tx) error {
-		if err := LockFindingEvidenceTx(tx, findingID, nil); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`DELETE FROM finding_reproduction_steps WHERE finding_id=$1`, findingID); err != nil {
-			return err
-		}
-		for i, step := range steps {
-			if strings.TrimSpace(step.Title) == "" {
-				return errors.New("reproduction step title is required")
-			}
-			var binding *int64
-			if step.BindingID != "" {
-				id, err := strconv.ParseInt(step.BindingID, 10, 64)
-				if err != nil || id <= 0 {
-					return ErrEvidenceNotFound
-				}
-				var owned bool
-				if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM finding_traffic_bindings WHERE id=$1 AND finding_id=$2)`, id, findingID).Scan(&owned); err != nil {
-					return err
-				}
-				if !owned {
-					return ErrEvidenceNotFound
-				}
-				binding = &id
-			}
-			if _, err := tx.Exec(`INSERT INTO finding_reproduction_steps(finding_id,position,title,observation,binding_id) VALUES($1,$2,$3,$4,$5)`, findingID, i, step.Title, step.Observation, binding); err != nil {
-				return err
-			}
-		}
+// reproArg 把变参摊平成 SQL 参数：没传 → nil（落 NULL），传了 → 字符串。
+func reproArg(reproduction []json.RawMessage) any {
+	if len(reproduction) == 0 || len(reproduction[0]) == 0 || string(reproduction[0]) == "null" {
 		return nil
-	})
+	}
+	return string(reproduction[0])
 }
 
-func restoreFindingReproductionTx(tx *sql.Tx, snapshot *TaskArchiveSnapshot) error {
-	raw := snapshot.Tables["finding_reproduction_steps"]
-	rows, err := decodeArchiveRows(raw)
-	if err != nil {
-		return err
+// reproArg2 同 reproArg，但入参不是变参（RecordFindingInput 用的是单字段）。
+func reproArg2(raw json.RawMessage) any {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
 	}
-	for _, row := range rows {
-		fid, ok := jsonInt64(row["finding_id"])
-		if !ok || fid <= 0 {
-			return errors.New("invalid archived reproduction finding id")
-		}
-		var owned bool
-		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM findings WHERE id=$1 AND task_id=$2)`, fid, snapshot.TaskID).Scan(&owned); err != nil {
-			return err
-		}
-		if !owned {
-			return errors.New("archived reproduction step belongs to another task")
-		}
-		if row["binding_id"] != nil {
-			bid, ok := jsonInt64(row["binding_id"])
-			if !ok || bid <= 0 {
-				return errors.New("invalid archived reproduction binding")
-			}
-			if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM finding_traffic_bindings WHERE id=$1 AND finding_id=$2)`, bid, fid).Scan(&owned); err != nil {
-				return err
-			}
-			if !owned {
-				return errors.New("archived reproduction binding belongs to another finding")
-			}
-		}
-	}
-	return insertArchiveRows(tx, "finding_reproduction_steps", raw)
+	return string(raw)
 }

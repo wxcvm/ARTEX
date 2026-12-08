@@ -81,7 +81,6 @@ func TestRunFailsClosedWhenDurableOwnerCannotBeAcquired(t *testing.T) {
 	}
 }
 
-
 func TestEngineRuntimeReleasesDurableOwnerAfterDrain(t *testing.T) {
 	for _, key := range []string{"ARTEX_TASK_BUDGET_TOKENS", "ARTEX_TASK_BUDGET_TURNS", "ARTEX_INTENT_BUDGET_TOKENS", "ARTEX_INTENT_BUDGET_TURNS"} {
 		t.Setenv(key, "")

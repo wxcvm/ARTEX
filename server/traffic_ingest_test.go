@@ -108,41 +108,53 @@ func TestTrafficIngestRequiresAuth(t *testing.T) {
 }
 
 func TestTrafficIngestCaptureGroup(t *testing.T) {
-    s,request:=ingestServer(t)
-    id:="00000000-0000-4000-8000-000000000099"
-    body:=`{"exchanges":[{"captureId":"`+id+`","method":"GET","url":"https://browser.example.test/record","status":200,"responseBody":"captured"}]}`
-    w:=request("POST","/api/traffic/ingest",body)
-    if w.Code!=200||!strings.Contains(w.Body.String(),`"ingested":1`){t.Fatalf("ingest: %d %s",w.Code,w.Body)}
-    rows,total,err:=s.m.Traffic().Page(traffic.PageQuery{Host:"browser.example.test",RespMin:-1,RespMax:-1},0,10)
-    if err!=nil||total!=1||len(rows)!=1{t.Fatalf("rows: %+v %d %v",rows,total,err)}
-    if err:=s.m.Traffic().ReadEvidence(context.Background(),[]string{rows[0].ID},func(e traffic.EvidenceExchange)error{
-        if e.CaptureID!=id{t.Fatalf("capture ID lost on HTTP ingest: %q",e.CaptureID)}
-        return nil
-    });err!=nil{t.Fatal(err)}
+	s, request := ingestServer(t)
+	id := "00000000-0000-4000-8000-000000000099"
+	body := `{"exchanges":[{"captureId":"` + id + `","method":"GET","url":"https://browser.example.test/record","status":200,"responseBody":"captured"}]}`
+	w := request("POST", "/api/traffic/ingest", body)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"ingested":1`) {
+		t.Fatalf("ingest: %d %s", w.Code, w.Body)
+	}
+	rows, total, err := s.m.Traffic().Page(traffic.PageQuery{Host: "browser.example.test", RespMin: -1, RespMax: -1}, 0, 10)
+	if err != nil || total != 1 || len(rows) != 1 {
+		t.Fatalf("rows: %+v %d %v", rows, total, err)
+	}
+	if err := s.m.Traffic().ReadEvidence(context.Background(), []string{rows[0].ID}, func(e traffic.EvidenceExchange) error {
+		if e.CaptureID != id {
+			t.Fatalf("capture ID lost on HTTP ingest: %q", e.CaptureID)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 }
 
-
 func TestTrafficListCaptureGroupFilter(t *testing.T) {
-    _,request:=ingestServer(t)
-    body:=`{"exchanges":[
+	_, request := ingestServer(t)
+	body := `{"exchanges":[
        {"captureId":"batch-alpha","method":"GET","url":"https://example.invalid/a","status":200},
        {"captureId":"batch-beta","method":"GET","url":"https://example.invalid/b","status":200},
        {"method":"GET","url":"https://example.invalid/legacy","status":200}
     ]}`
-    if w:=request("POST","/api/traffic/ingest",body);w.Code!=200{
-        t.Fatalf("ingest: %d %s",w.Code,w.Body)
-    }
-    for _,tc:=range []struct{query string; want int}{
-        {"capture_id=batch-alpha",1},{"capture_id=batch-beta",1},
-        {"capture_id=unknown",0},{"",3},
-    }{
-        url:="/api/traffic"
-        if tc.query!=""{url+="?"+tc.query}
-        w:=request("GET",url,"")
-        if w.Code!=200||!strings.Contains(w.Body.String(),fmt.Sprintf(`"total":%d`,tc.want)){
-            t.Fatalf("filter %q: %d %s",tc.query,w.Code,w.Body)
-        }
-    }
+	if w := request("POST", "/api/traffic/ingest", body); w.Code != 200 {
+		t.Fatalf("ingest: %d %s", w.Code, w.Body)
+	}
+	for _, tc := range []struct {
+		query string
+		want  int
+	}{
+		{"capture_id=batch-alpha", 1}, {"capture_id=batch-beta", 1},
+		{"capture_id=unknown", 0}, {"", 3},
+	} {
+		url := "/api/traffic"
+		if tc.query != "" {
+			url += "?" + tc.query
+		}
+		w := request("GET", url, "")
+		if w.Code != 200 || !strings.Contains(w.Body.String(), fmt.Sprintf(`"total":%d`, tc.want)) {
+			t.Fatalf("filter %q: %d %s", tc.query, w.Code, w.Body)
+		}
+	}
 }
 
 func TestTrafficCaptureGroupsAPI(t *testing.T) {
@@ -191,24 +203,36 @@ func TestTrafficCaptureGroupsAPI(t *testing.T) {
 }
 
 func TestTrafficIngestReceiptDeduplicatesLostReply(t *testing.T) {
-	s,request:=ingestServer(t)
-	body:=`{"exchanges":[
+	s, request := ingestServer(t)
+	body := `{"exchanges":[
 		{"captureId":"group-retry","exchangeId":"request-one","method":"GET","url":"https://example.invalid/a","status":0},
 		{"captureId":"group-retry","exchangeId":"request-two","method":"GET","url":"https://example.invalid/b","status":404}
 	]}`
-	check:=func(wantIngested,wantDuplicates int){
+	check := func(wantIngested, wantDuplicates int) {
 		t.Helper()
-		w:=request("POST","/api/traffic/ingest",body)
-		if w.Code!=200{t.Fatalf("ingest status=%d %s",w.Code,w.Body)}
-		var result struct{Ingested int `json:"ingested"`;Duplicates int `json:"duplicates"`;Failed int `json:"failed"`}
-		if err:=json.Unmarshal(w.Body.Bytes(),&result);err!=nil{t.Fatal(err)}
-		if result.Ingested!=wantIngested||result.Duplicates!=wantDuplicates||result.Failed!=0{t.Fatalf("receipt: %+v",result)}
+		w := request("POST", "/api/traffic/ingest", body)
+		if w.Code != 200 {
+			t.Fatalf("ingest status=%d %s", w.Code, w.Body)
+		}
+		var result struct {
+			Ingested   int `json:"ingested"`
+			Duplicates int `json:"duplicates"`
+			Failed     int `json:"failed"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		if result.Ingested != wantIngested || result.Duplicates != wantDuplicates || result.Failed != 0 {
+			t.Fatalf("receipt: %+v", result)
+		}
 	}
-	check(2,0)
-	check(0,2)
-	if n,err:=s.m.Traffic().Count();err!=nil||n!=2{t.Fatalf("retry duplicated evidence: %d %v",n,err)}
-	groups,_,err:=s.m.Traffic().CaptureGroups(0,10)
-	if err!=nil||len(groups)!=1||groups[0].Count!=2||groups[0].UnknownStatuses!=1||groups[0].ErrorResponses!=1{
-		t.Fatalf("capture group after retry: %+v %v",groups,err)
+	check(2, 0)
+	check(0, 2)
+	if n, err := s.m.Traffic().Count(); err != nil || n != 2 {
+		t.Fatalf("retry duplicated evidence: %d %v", n, err)
+	}
+	groups, _, err := s.m.Traffic().CaptureGroups(0, 10)
+	if err != nil || len(groups) != 1 || groups[0].Count != 2 || groups[0].UnknownStatuses != 1 || groups[0].ErrorResponses != 1 {
+		t.Fatalf("capture group after retry: %+v %v", groups, err)
 	}
 }

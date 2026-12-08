@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/Autumn-27/artex/agent/chainskel"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -88,6 +89,15 @@ type Worker struct {
 	// maxTokensFn resolves the per-reply output cap in tokens, on the same
 	// per-run basis. nil or 0 = send no cap and let the endpoint decide.
 	maxTokensFn func() int
+	// uaFn resolves the task-stable client UA injected as ARTEX_UA (honeypot
+	// self-protection). nil or empty = inject nothing.
+	uaFn func(taskID int64) string
+	// taskProxyFn resolves the per-task MITM instance (addr, CA cert) when a
+	// task has a live tunnel; nil or empty addr = fall back to the global proxy.
+	taskProxyFn func(taskID int64) (string, string)
+	// intranetFn resolves whether a task is in its intranet phase (live foothold
+	// session or active tunnel), which switches the worker prompt variant.
+	intranetFn func(taskID int64) bool
 	// lessonsBlock is the code-owned RSI evidence block appended verbatim after
 	// the rendered system prompt. Empty = off. It is data, not instructions:
 	// the server renders it from outcome records and sets it before the run.
@@ -133,6 +143,38 @@ func (w *Worker) SetNoaEnabled(fn func() bool) { w.noaEnabledFn = fn }
 // SetMaxTokens wires a resolver for the per-reply output cap. nil/unset or 0 =
 // send no cap and let the endpoint decide. Read per run, like nonStreaming.
 func (w *Worker) SetMaxTokens(fn func() int) { w.maxTokensFn = fn }
+
+// SetUAResolver wires the task-stable UA resolver. Read per run.
+func (w *Worker) SetUAResolver(fn func(taskID int64) string) { w.uaFn = fn }
+
+// SetTaskProxyResolver wires the per-task MITM resolver (tunnel phase). Read per run.
+func (w *Worker) SetTaskProxyResolver(fn func(taskID int64) (string, string)) { w.taskProxyFn = fn }
+
+// SetIntranetResolver wires the intranet-phase resolver (foothold session or live
+// tunnel). Read per run, so a handoff takes effect on the next run.
+func (w *Worker) SetIntranetResolver(fn func(taskID int64) bool) { w.intranetFn = fn }
+
+func (w *Worker) uaForTask(taskID int64) string {
+	if w.uaFn == nil {
+		return ""
+	}
+	return w.uaFn(taskID)
+}
+
+func (w *Worker) intranetForTask(taskID int64) bool {
+	return w.intranetFn != nil && w.intranetFn(taskID)
+}
+
+// proxyForTask resolves the per-task MITM instance; empty addr means the caller
+// falls back to the global proxy.
+func (w *Worker) proxyForTask(taskID int64) (string, string) {
+	if w.taskProxyFn != nil {
+		if a, c := w.taskProxyFn(taskID); a != "" {
+			return a, c
+		}
+	}
+	return w.proxyAddr, w.proxyCACert
+}
 
 func (w *Worker) maxTokens() int {
 	if w.maxTokensFn == nil {
@@ -296,14 +338,14 @@ func workerTrafficBlock(recording bool) string {
 // pentest agent's prompt — intermediate artifacts must land in the shared work
 // dir, never /tmp. Guaranteed present regardless of how the DB body is edited.
 func artifactSpec(dir string) string {
-	return "\n\n**Intermediate artifact output rules**: all intermediate artifacts — scripts, payloads, captured response bodies, temporary data — **must be written to this task's work directory " + dir + "** (a relative path writes here; the absolute path works too) — **do NOT write to /tmp, do NOT use other absolute paths**."
+	return "\n\n**中间产物输出规约**：脚本、payload、抓到的响应体、临时数据等一切中间产物，**一律写到本任务工作目录 " + dir + "**（相对路径即写在这里，也可用该绝对路径）——**不要写 /tmp、不要用其它绝对路径**。"
 }
 
 // workerArtifactSpec is the worker's section [C]: its per-intent run dir is
 // pre-created by the engine (ensureRunDir), so it just writes relative paths there
 // — no manual mkdir, no cross-worker name collisions.
 func workerArtifactSpec(runDir string) string {
-	return "\n\n**Intermediate artifact output rules**: all intermediate artifacts — scripts, payloads, captured response bodies, temporary data — **must be written to this intent's dedicated work directory " + runDir + "** (already created automatically; just write with relative paths there — no manual mkdir needed) — **do NOT write to /tmp, do NOT use other absolute paths**."
+	return "\n\n**中间产物输出规约**：脚本、payload、抓到的响应体、临时数据等一切中间产物，**一律写到本次意图的专属工作目录 " + runDir + "**（已自动建好，直接用相对路径写在这里即可，无需再手动建目录）——**不要写 /tmp、不要用其它绝对路径**。"
 }
 
 // ensureRunDir builds and creates an agent's working directory under base:
@@ -323,12 +365,23 @@ func ensureRunDir(base string, taskID, intentID int64) string {
 // cmdOutDir is the SDK large-tool-output spill dir under an agent's run dir.
 func cmdOutDir(dir string) string { return filepath.Join(dir, "cmd-output") }
 
-func workerSystem(proxyAddr, caCert, dataDir, runDir string) string {
-	body := renderSystem("worker", workerDefaultTmpl, WorkerVars{ProxyAddr: proxyAddr, DataDir: dataDir, Now: nowStr()})
-	// caCert is present only when the recording MITM is on, which is exactly when
-	// the traffic_* tools are registered — so it gates the traffic-tool note.
-	// Optional finding guidance is added for every role after tool resolution.
-	return body + workerTrafficBlock(caCert != "") + workerArtifactSpec(runDir)
+func workerSystem(proxyAddr, caCert, dataDir, runDir string, intranet bool) string {
+	vars := WorkerVars{ProxyAddr: proxyAddr, DataDir: dataDir, Now: nowStr(), Intranet: intranet}
+	body := renderSystem("worker", workerDefaultTmpl, vars)
+	tail := ""
+	agentKey := "worker"
+	if intranet {
+		// Intranet phase: swap the body for the "worker.intranet" variant (falling
+		// back to the worker chain when no DB override exists) and append the
+		// code-owned intranet rules tail so a DB edit cannot remove it.
+		body = renderSystemVariant("worker", "intranet", workerDefaultTmpl, vars)
+		tail = workerIntranetRules
+		agentKey = "worker.intranet"
+	}
+	// Ordering is the cache prefix: everything that changes per intent goes last.
+	// runDir is per-intent, and armorBlock is placed after it so the armor text is
+	// the model's most recent context (recency beats cache savings here).
+	return body + workerTrafficBlock(caCert != "") + untrustedDataRule + evidenceFirstRule + toolchainRule + shellDialectRule() + workerShellOpportunityRule + workerSessionLedgerRule + chainskel.WorkerMetaRules + workerAntiTrapRules + tail + workerArtifactSpec(runDir) + armorBlock(agentKey)
 }
 
 // renderIntentTask formats the claimed intent for the worker's launch USER message:
@@ -450,7 +503,14 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	// inherit a parent run's background into the action reviewer.
 	ctx = intercept.WithReviewContext(ctx, runDir, intercept.ReviewBackground{})
 	overview := renderWorkerGraphOverview(tsx.graphOverviewData())
-	sysBody := workerSystem(w.proxyAddr, w.proxyCACert, w.workDir, runDir) + w.lessonsBlock
+	// Per-task MITM instance wins when the task has a live tunnel; otherwise the
+	// global recording proxy stays in charge.
+	proxyAddr, proxyCA := w.proxyForTask(taskID)
+	sysBody := workerSystem(proxyAddr, proxyCA, w.workDir, runDir, w.intranetForTask(taskID)) + w.lessonsBlock
+	// Chain-skeleton routing: the intent's chain_tags (or a keyword fallback)
+	// select up to two reflective skeletons, capped in the chainskel package.
+	sysBody += chainskel.ForIntent(intent.Payload)
+	sysBody += chainskel.RefsGuideForIntent(intent.Payload)
 	if w.wantConstraints() {
 		sysBody += constraintBlock(ts) // inject the operation constraints (if any) into the system prompt; the worker strictly obeys them during execution
 	}
@@ -513,7 +573,7 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 		WebSearchProxy:        w.webSearch.Proxy,
 		// Bash subcommands' HTTP goes through the recording proxy + trusts its CA by
 		// default (tools need no -x/-k).
-		BashEnv:    proxyEnv(w.proxyAddr, w.proxyCACert),
+		BashEnv:    uaEnv(proxyEnv(proxyAddr, proxyCA), w.uaForTask(taskID)),
 		WorkingDir: runDir,
 		MaxTurns:   w.turnCap(ctx), // optional intent budget; otherwise existing turn setting
 		// Wall-clock budget, judged at turn boundaries without interrupting mid-flight;
@@ -530,12 +590,12 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 		// large tool output spills to cmd-output/ with a head + pointer (SDK tool.Capture);
 		// full output preserved on disk. The truncation cap uses the SDK default (30000
 		// chars).
-		ToolOutputDir: cmdOutDir(runDir),
-		Compaction:    compactionConfig(w.compactionWindow()), // long tool-heavy runs stay within the window
-		Todos:         actool.NewTodoStore(),                  // session-level scratch todos (TodoWrite), pure planning, discarded on exit
-		NonStreaming:  w.nonStreaming(),                       // when this profile selects non-streaming, use Provider.Complete
-		MaxTokens:     w.maxTokens(),                          // 0 = send no cap; the server default decides
-		UntrustedOutputBoundary: untrustedBoundaryEnabled(), // enabled by default; set ARTEX_UNTRUSTED_BOUNDARY=0 to opt out
+		ToolOutputDir:           cmdOutDir(runDir),
+		Compaction:              compactionConfig(w.compactionWindow()), // long tool-heavy runs stay within the window
+		Todos:                   actool.NewTodoStore(),                  // session-level scratch todos (TodoWrite), pure planning, discarded on exit
+		NonStreaming:            w.nonStreaming(),                       // when this profile selects non-streaming, use Provider.Complete
+		MaxTokens:               w.maxTokens(),                          // 0 = send no cap; the server default decides
+		UntrustedOutputBoundary: untrustedBoundaryEnabled(),             // enabled by default; set ARTEX_UNTRUSTED_BOUNDARY=0 to opt out
 	}
 	if hooks != nil { // typed-nil guard: only set when concrete (avoids harness panic)
 		opts.Hooks = hooks

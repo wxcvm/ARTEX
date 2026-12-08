@@ -267,7 +267,18 @@ ON CONFLICT (exploration_id, src_id, rel, dst_id) DO NOTHING`, s.expID, from, re
 // SetNodeState updates any node's state (never deletes). content_version bumps
 // so a folded member's state flip invalidates its digest's cached body (§5.3).
 func (s *ExplorationStore) SetNodeState(id int64, state string) error {
-	_, err := s.db.Exec(`UPDATE exploration_nodes SET state=$1, blocked_reason=NULL, content_version=content_version+1 WHERE id=$2 AND exploration_id=$3`, state, id, s.expID)
+	// 终态要盖 completed_at，回到 open/running 要清掉 —— 和 SetIntentState 一致。
+	//
+	// 之前这里不碰 completed_at，导致 prove_goal 标 met 之后时间是空的
+	// （实测 8 条 goal met 但 completed_at 为 NULL），前端算耗时、按完成时间
+	// 排序全都不准。
+	terminal := state == "met" || state == "done" || state == "blocked" ||
+		state == "exhausted" || state == "stopped" || state == "superseded" ||
+		state == "cancelled" || state == "dismissed"
+	_, err := s.db.Exec(`UPDATE exploration_nodes
+SET state=$1, blocked_reason=NULL, content_version=content_version+1,
+    completed_at = CASE WHEN $4 THEN COALESCE(completed_at, now()) ELSE NULL END
+WHERE id=$2 AND exploration_id=$3`, state, id, s.expID, terminal)
 	return err
 }
 
@@ -286,6 +297,28 @@ func (s *ExplorationStore) UpdateGoalPayload(id int64, text, vulnclass string) e
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return fmt.Errorf("goal does not exist")
+	}
+	return nil
+}
+
+// ConfirmFact 把本 exploration 的一条 fact 节点 confidence 升级为 confirmed，并写入审计
+// 字段（confirmed_by/confirmed_at）。scoped 到 kind='fact'，不会误改 intent/goal；无此
+// 事实时报错。content_version 与 SetNodeState 同步 bump，让已折叠 digest 的缓存体失效。
+func (s *ExplorationStore) ConfirmFact(id int64, origin string) error {
+	if origin == "" {
+		origin = "system"
+	}
+	audit, _ := json.Marshal(map[string]any{
+		"confidence":   "confirmed",
+		"confirmed_by": origin,
+		"confirmed_at": time.Now().UTC().Format(time.RFC3339),
+	})
+	res, err := s.db.Exec(`UPDATE exploration_nodes SET payload = payload || $1::jsonb, content_version=content_version+1 WHERE id=$2 AND exploration_id=$3 AND kind='fact'`, string(audit), id, s.expID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("事实不存在")
 	}
 	return nil
 }
@@ -860,6 +893,13 @@ func (s *ExplorationStore) Nodes(limit int) ([]*Node, error) {
 	return scanNodes(rows)
 }
 
+// Edge is one row from exploration_edges.
+type Edge struct {
+	From int64
+	Rel  string
+	To   int64
+}
+
 // NodeFilter narrows a NodesPage query. Empty fields include every value.
 type NodeFilter struct {
 	Kinds  []string // exploration_nodes.kind
@@ -991,13 +1031,6 @@ WHERE exploration_id=$1 AND (src_id IN (`+list+`) OR dst_id IN (`+list+`))`, arg
 		out = append(out, e)
 	}
 	return out, rows.Err()
-}
-
-// Edge is one row from exploration_edges.
-type Edge struct {
-	From int64
-	Rel  string
-	To   int64
 }
 
 // Edges lists exploration edges (for graph viz).
@@ -2121,4 +2154,34 @@ func (s *ExplorationStore) ActivityByIDsForTerminalIntents(ids []int64) ([]Activ
 // exploration node is deleted). taskID and nodeID may be 0 (stored as NULL).
 func (s *ExplorationStore) AddStandaloneFinding(taskID, nodeID int64, vulnclass, name, severity, summary, evidence, worker string, assetIDs []int64) (int64, error) {
 	return s.db.AddFinding(taskID, nodeID, vulnclass, name, severity, summary, evidence, worker, assetIDs)
+}
+
+// ListIntentsByState 只取指定状态的意图（含 payload 全文），用于回滚快照。
+//
+// 替代 ListByKind(KindIntent, 1000000) 那种"全表读进来再内存过滤"的写法：
+// 长跑任务上万条意图时，那是可控的内存尖峰 + 无索引全扫。
+func (s *ExplorationStore) ListIntentsByState(state string) ([]*Node, error) {
+	rows, err := s.db.Query(`SELECT `+nodeCols+` FROM exploration_nodes
+WHERE exploration_id=$1 AND kind='intent' AND state=$2 ORDER BY id`, s.expID, state)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanNodes(rows)
+}
+
+// CountIntentsAndBlocked 返回该探索的意图总数与「blocked 且 blocked_reason
+// 是 model_error 一类外部故障」的数量。
+//
+// 为什么需要：frontier 硬上限只数 open（MaxOpenIntents=8），但 614 长出 666 条
+// 意图、其中 51 条 model_error —— 因为 blocked → planner 立刻重派同方向 →
+// worker 又失败，每一轮 open 数都不超限，门卫全程放行。累计条数与"同一方向
+// 栽了几次"完全没被约束。
+func (s *ExplorationStore) CountIntentsAndFailed() (total, failed int, err error) {
+	err = s.db.QueryRow(`
+SELECT COUNT(*),
+       COUNT(*) FILTER (WHERE state='blocked')
+FROM exploration_nodes
+WHERE exploration_id=$1 AND kind='intent'`, s.expID).Scan(&total, &failed)
+	return
 }

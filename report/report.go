@@ -14,48 +14,52 @@ import (
 
 // Input bundles what the report needs.
 type Input struct {
-	Title          string
-	Goal           string
-	GeneratedAt    time.Time
-	AssetCounts    map[string]int
-	Findings       []*db.Node
-	Coverage       *db.CoverageLedger
-	FindingMeta    map[int64]db.FindingMeta // authoritative standalone finding status
-	FindingDetails map[int64]*db.DBFinding // existing report and linked evidence, keyed by node
-	ConfirmedOnly  bool
-	ToolUsage []db.ReportToolUsage
+	Title                string
+	Goal                 string
+	GeneratedAt          time.Time
+	AssetCounts          map[string]int
+	Findings             []*db.Node
+	Coverage             *db.CoverageLedger
+	FindingMeta          map[int64]db.FindingMeta // authoritative standalone finding status
+	FindingDetails       map[int64]*db.DBFinding  // existing report and linked evidence, keyed by node
+	ConfirmedOnly        bool
+	ToolUsage            []db.ReportToolUsage
 	ToolUsageUnavailable bool
 }
 
 type findingView struct {
-	VulnClass string
-	Name      string
-	Severity  string
-	Summary   string
-	PoC       string
-	Status    string
-	Detail    *db.DBFinding
+	VulnClass    string
+	Name         string
+	Severity     string
+	Summary      string
+	PoC          string
+	Status       string
+	Detail       *db.DBFinding
+	Reproduction db.Reproduction
 }
 
 func parseFinding(n *db.Node) findingView {
 	var p struct {
-		VulnClass string `json:"vulnclass"`
-		Name      string `json:"name"`
-		Severity  string `json:"severity"`
-		Summary   string `json:"summary"`
-		Evidence  struct {
+		VulnClass    string          `json:"vulnclass"`
+		Name         string          `json:"name"`
+		Severity     string          `json:"severity"`
+		Summary      string          `json:"summary"`
+		Reproduction db.Reproduction `json:"reproduction"`
+		Evidence     struct {
 			PoC string `json:"poc"`
 		} `json:"evidence"`
 	}
 	_ = json.Unmarshal(n.Payload, &p)
-	return findingView{VulnClass: p.VulnClass, Name: p.Name, Severity: p.Severity, Summary: p.Summary, PoC: p.Evidence.PoC}
+	return findingView{VulnClass: p.VulnClass, Name: p.Name, Severity: p.Severity, Summary: p.Summary, PoC: p.Evidence.PoC, Reproduction: p.Reproduction}
 }
 
 var sevRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4, "unknown": 5}
 
 func severityKey(value string) string {
 	v := strings.ToLower(strings.TrimSpace(value))
-	if _, ok := sevRank[v]; ok { return v }
+	if _, ok := sevRank[v]; ok {
+		return v
+	}
 	return "unknown"
 }
 
@@ -113,7 +117,7 @@ func MarkdownLocalized(in Input, locale string) string {
 
 	writeFindingSummary(&b, fs, locale)
 
-	writeReportToolUsage(&b,in.ToolUsage,in.ToolUsageUnavailable,locale)
+	writeReportToolUsage(&b, in.ToolUsage, in.ToolUsageUnavailable, locale)
 
 	// findings
 	b.WriteString(tr("## 发现结果\n\n", "## Findings\n\n"))
@@ -132,6 +136,9 @@ func MarkdownLocalized(in Input, locale string) string {
 			if f.PoC != "" {
 				fmt.Fprintf(&b, tr("**PoC / 证据：**\n\n```\n%s\n```\n\n", "**PoC / Evidence:**\n\n```\n%s\n```\n\n"), f.PoC)
 			}
+			if len(f.Reproduction.Steps) > 0 {
+				b.WriteString(reproductionSection(f.Reproduction))
+			}
 			if f.Detail != nil {
 				b.WriteString(findingTrafficMarkdownSection(f.Detail, false, locale, "####"))
 				b.WriteString(findingScreenshotsMarkdown(f.Detail, false, locale, "####"))
@@ -147,7 +154,7 @@ func MarkdownLocalized(in Input, locale string) string {
 		if c.Completeness != nil && !c.Completeness.Complete {
 			b.WriteString(tr("- 本次任务未正常完成。\n", "- This run did not complete normally.\n"))
 		}
-		writeCoverageEntries(&b,c,locale)
+		writeCoverageEntries(&b, c, locale)
 		for _, g := range c.Gaps {
 			fmt.Fprintf(&b, "- %s\n", g)
 		}
@@ -182,7 +189,9 @@ func reportText(locale, zh, en string) string {
 }
 
 func reportSeverity(locale, value string) string {
-	if value == "unknown" { return reportText(locale,"未知","Unknown") }
+	if value == "unknown" {
+		return reportText(locale, "未知", "Unknown")
+	}
 	if locale == "en" {
 		return strings.ToUpper(value)
 	}

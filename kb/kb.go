@@ -35,6 +35,15 @@ type Hit struct {
 	Tier     string `json:"tier"` // ammo | playbook | negative | reference
 	Verified bool   `json:"verified"`
 	Snippet  string `json:"snippet,omitempty"`
+	// Source names which store answered: "deployment" (this curated knowledge.db)
+	// or "cross-target" (the DSH knowledge base behind kb_add). Agents read one
+	// merged list, so the origin has to be explicit when both are configured.
+	Source string `json:"source,omitempty"`
+	// Code is the cross-target entry's stable slug; kb_get accepts it directly.
+	// Empty for deployment entries, whose numeric id is the only handle.
+	Code string `json:"code,omitempty"`
+	// Polarity carries the cross-target entry's verdict (positive|negative|context).
+	Polarity string `json:"polarity,omitempty"`
 }
 
 // Entry is one full record.

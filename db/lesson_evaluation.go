@@ -7,18 +7,18 @@ import (
 // LessonEvaluationGroup reports observed outcomes across completed tasks in a
 // single exposure group. Totals are descriptive, not causal attribution.
 type LessonEvaluationGroup struct {
-	Exposure       string `json:"exposure"` // inject | shadow | mixed | none
-	Tasks          int64  `json:"tasks"`
-	Findings       int64  `json:"findings"`
-	Confirmed      int64  `json:"confirmed"`
-	FalsePositive  int64  `json:"false_positive"`
-	Duplicate      int64  `json:"duplicate"`
-	ToolCalls      int64  `json:"tool_calls"`
-	SkillLoads     int64  `json:"skill_loads"`
-	SkillMisses    int64  `json:"skill_misses"`
-	InputTokens    int64  `json:"input_tokens"`
-	OutputTokens   int64  `json:"output_tokens"`
-	WallSeconds    int64  `json:"wall_seconds"`
+	Exposure      string `json:"exposure"` // inject | shadow | mixed | none
+	Tasks         int64  `json:"tasks"`
+	Findings      int64  `json:"findings"`
+	Confirmed     int64  `json:"confirmed"`
+	FalsePositive int64  `json:"false_positive"`
+	Duplicate     int64  `json:"duplicate"`
+	ToolCalls     int64  `json:"tool_calls"`
+	SkillLoads    int64  `json:"skill_loads"`
+	SkillMisses   int64  `json:"skill_misses"`
+	InputTokens   int64  `json:"input_tokens"`
+	OutputTokens  int64  `json:"output_tokens"`
+	WallSeconds   int64  `json:"wall_seconds"`
 }
 
 type LessonEvaluation struct {

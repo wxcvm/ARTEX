@@ -654,11 +654,11 @@ func splitLines(s string) []string {
 
 // WorkerTools returns the tool set for a work agent.
 func (t *ToolSet) WorkerTools() []actool.CoreTool {
-	return withKB([]actool.CoreTool{
+	return t.withKB([]actool.CoreTool{
 		// list_findings stays: check the task's confirmed findings before reporting, to
 		// avoid reporting the same finding twice.
 		t.listFindings(),
-		t.addFinding(), t.recordFact(), t.recordCoverage(),
+		t.addFinding(), t.recordFact(), t.confirmFact(), t.recordCoverage(),
 		// asset management (handlers guard nil store internally).
 		// add_company_scope is not given to workers: defining a company's asset scope is
 		// the duty of planning/main-control/Auto; a worker only executes exploration.
@@ -685,13 +685,21 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 
 // MainAgentTools returns the human-interface tool set.
 func (t *ToolSet) MainAgentTools() []actool.CoreTool {
-	return withKB([]actool.CoreTool{
+	return t.withKB([]actool.CoreTool{
 		t.graphOverview(), t.listFindings(), t.listFacts(), t.nodeDetail(),
 		t.expandDigest(), // cold-digest §6.1
 		t.getWorkerOutput(), t.getWorkerTrace(), t.searchAllWorkerTraces(), t.addHint(), t.addIntent(),
 		// steer_work: the human can inject a course-correction instruction into a running
 		// intent (work) in real time (no interruption, no lost progress).
 		t.steerWorkTool(),
+		// kill_work: the human can stop a running intent at once. The description is
+		// rewritten to spell out the boundary against steer_work (non-interrupting)
+		// and cancel_intent (open intents only); the handler is unchanged and the
+		// engine callback carries the named killed_by_mainagent cause (wired in server).
+		DecorateTool(t.killWorkTool(), "【立即终止】一条正在运行(running)的意图(work):worker 被立刻叫停,意图标记为 stopped、不再自动重领。用于人判断方向跑偏/已无继续价值时止损。与 steer_work 的区别:steer_work 不打断、只注入纠偏指令;与 cancel_intent 的区别:cancel_intent 只作废【未开始(open)】的意图,kill_work 终止【正在运行】的。先用 get_worker_output 看看它在干嘛再决定。", nil),
+		// cancel_intent: the human can void backlogged open intents (the reason is
+		// recorded as a fact on the graph).
+		t.cancelIntentTool(),
 		// set_goals: the human can add a new final goal to this task at runtime (the
 		// planner re-judges completion accordingly).
 		t.setGoals(),
@@ -700,7 +708,7 @@ func (t *ToolSet) MainAgentTools() []actool.CoreTool {
 		t.setConstraints(),
 		// asset management (handlers guard nil store internally)
 		t.insertAssets(), t.addCompanyScope(), t.listAssets(),
-		t.addFinding(), t.recordFact(),
+		t.addFinding(), t.recordFact(), t.confirmFact(),
 		t.addTaskScope(),
 		// list_untested_assets: query untested assets in this task's scope on demand
 		// (by type + paginated), and decide on supplementary testing yourself.

@@ -19,12 +19,16 @@ func TestFilteredFindingStatsMatchesList(t *testing.T) {
 		{"low", FindingPending, "needle second"},
 	} {
 		id, err := d.AddFinding(0, 0, marker, tc.name, tc.severity, "summary", "evidence", "test", nil)
-		if err != nil { t.Fatal(err) }
-		if _, err := d.SetFindingStatus(id, tc.status); err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.SetFindingStatus(id, tc.status); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for _, tc := range []struct {
-		name string
-		filter FindingFilter
+		name                                string
+		filter                              FindingFilter
 		total, pending, critical, high, low int
 	}{
 		{"class", FindingFilter{VulnClass: marker}, 3, 2, 1, 1, 1},
@@ -35,15 +39,25 @@ func TestFilteredFindingStatsMatchesList(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			st, err := d.FilteredFindingStats(tc.filter)
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			_, total, err := d.ListFindingsPage(tc.filter, 1, 1)
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			if st.Total != tc.total || total != tc.total || st.Pending != tc.pending || st.Critical != tc.critical || st.High != tc.high || st.Low != tc.low {
 				t.Fatalf("stats=%+v list=%d want=%d", st, total, tc.total)
 			}
 			found := false
-			for _, option := range st.VulnClasses { if option == marker { found = true } }
-			if !found { t.Fatal("global filter options lost") }
+			for _, option := range st.VulnClasses {
+				if option == marker {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatal("global filter options lost")
+			}
 		})
 	}
 }

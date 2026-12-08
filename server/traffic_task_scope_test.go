@@ -13,8 +13,8 @@ func TestTaskTrafficBounds(t *testing.T) {
 	finished := time.Unix(400, 0)
 	now := time.Unix(500, 0)
 	for _, tc := range []struct {
-		name string
-		task db.Task
+		name     string
+		task     db.Task
 		min, max int64
 	}{
 		{"never started", db.Task{CreatedAt: created}, 100, 500},

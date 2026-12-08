@@ -85,7 +85,13 @@ func TestPauseShiftsTaskDeadlineOnResume(t *testing.T) {
 	if err := pg.QueryRow(`SELECT paused_at FROM tasks WHERE id=$1`, id).Scan(&pausedAt); err != nil {
 		t.Fatal(err)
 	}
-	if !pausedAt.Valid || pausedAt.Time.After(time.Now()) {
+	// paused_at is stamped by PostgreSQL's now(), and this check reads the Go
+	// process clock: two clock sources whose offset is tens of microseconds (and
+	// grows slowly while NTP slews). A strict "not after time.Now()" therefore
+	// flakes. Assert the stamp is fresh instead — that is what the contract means
+	// ("stamped at the current time"), and a stale or zero value still fails.
+	now := time.Now()
+	if !pausedAt.Valid || pausedAt.Time.After(now.Add(2*time.Second)) || pausedAt.Time.Before(now.Add(-2*time.Minute)) {
 		t.Fatalf("pause should stamp paused_at at the current time, got %v", pausedAt.Time)
 	}
 

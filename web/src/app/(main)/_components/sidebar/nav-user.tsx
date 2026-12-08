@@ -21,6 +21,7 @@ import { getInitials } from "@/lib/utils";
 
 import { ChangePasswordDialog } from "./change-password-dialog";
 
+
 export function NavUser({
   user,
 }: {
@@ -33,6 +34,8 @@ export function NavUser({
   const { isMobile } = useSidebar();
   const locale = useUiLocale();
   const [pwOpen, setPwOpen] = React.useState(false);
+
+
 
   function handleLogout() {
     auth.clearToken();

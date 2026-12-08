@@ -3,11 +3,12 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
-	actool "github.com/Autumn-27/norma/tool"
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
+	actool "github.com/Autumn-27/norma/tool"
 )
 
 func names(tools []actool.CoreTool) map[string]actool.CoreTool {
@@ -56,11 +57,19 @@ func TestWireTools(t *testing.T) {
 	if _, ok := worker["record_fact"]; !ok {
 		t.Error("worker lost record_fact")
 	}
-	// SDK generic tools aren't seeded → ToolResolve passes them through unchanged
-	// (same object, original description — not decorated). No startup prune touches
-	// non-catalog rows, so future user-defined custom tools survive too.
+	// worker 的 Bash 是**故意带装饰**的：worker 会拿到 UA 纪律说明（bashUANote，
+	// 批 5 B4：worker 的 BashEnv 注入了 ARTEX_UA）；shell 行存在时还会追加已装工具清单、
+	// 交互式 shell 打开时会追加 shell_open 说明。这里钉住「UA 说明在」——
+	// 它掉了才是回归。
 	if bash, ok := worker["Bash"]; !ok {
-		t.Error("worker lost Bash (should pass through)")
+		t.Error("worker lost Bash")
+	} else if !strings.Contains(bash.Description(), bashUANote) {
+		t.Error("worker 的 Bash 描述丢了 UA 纪律说明（bashUANote）")
+	}
+	// 没有目录行、没有 shell 行、也没有 UA 注入的 agent：Bash 必须原样透传
+	// （同一对象、原描述）。这保证非目录工具（自定义/宿主工具）不会被 ToolResolve 动刀。
+	if bash, ok := names(agent.ToolResolve(ctx, "wire-tools-probe", base))["Bash"]; !ok {
+		t.Error("probe agent lost Bash (should pass through)")
 	} else if bash.Description() != actool.NewBash().Description() {
 		t.Error("Bash should pass through undecorated, but description changed")
 	}

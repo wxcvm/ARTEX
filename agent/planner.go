@@ -2,9 +2,10 @@ package agent
 
 import (
 	"context"
-	"errors"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"github.com/Autumn-27/artex/agent/chainskel"
 	"strings"
 	"sync"
 
@@ -377,8 +378,10 @@ Task goal: {{.Goal}}
 No duplicates, no padding; but when the goal is unmet and there are uncovered, deeper plays, dispatch them. Concise, focused, efficient.`
 
 func plannerSystem(goal, dataDir, workDir string) string {
-	body := renderSystem("planner", plannerDefaultTmpl, PlannerVars{Goal: goal, DataDir: dataDir, Now: nowStr()})
-	return body + artifactSpec(workDir)
+	body := renderSystem("planner", plannerDefaultTmpl, PlannerVars{Goal: armorGoalView(goal), DataDir: dataDir, Now: nowStr()})
+	// untrustedDataRule and the L2 meta rules are static text appended at the
+	// code-owned tail: no per-round variables, so the prompt cache prefix holds.
+	return body + artifactSpec(workDir) + untrustedDataRule + chainskel.PlannerMetaRules + plannerHoneypotRules
 }
 
 // Plan runs one planning round. emit, if non-nil, receives the planner's execution
@@ -542,9 +545,9 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		// serial chain in TodoWrite) rather than stopping planning — the planner keeps
 		// being woken afterwards. When clamped (by the task deadline), use PromptByReason
 		// instead (see wrapupSettlementForTask).
-		Settlement:   settle,
-		NonStreaming: p.nonStreaming(), // when this profile selects non-streaming, use Provider.Complete
-		MaxTokens:    p.maxTokens(),    // 0 = send no cap; the server default decides
+		Settlement:              settle,
+		NonStreaming:            p.nonStreaming(),           // when this profile selects non-streaming, use Provider.Complete
+		MaxTokens:               p.maxTokens(),              // 0 = send no cap; the server default decides
 		UntrustedOutputBoundary: untrustedBoundaryEnabled(), // enabled by default; set ARTEX_UNTRUSTED_BOUNDARY=0 to opt out
 	}
 	if p.tx != nil { // persist raw LLM conversation; one accumulating file per task's planner

@@ -100,9 +100,9 @@ func TestDOCXWithScreenshots(t *testing.T) {
 		t.Fatal("image bytes not embedded")
 	}
 	for part, values := range map[string][]string{
-		"word/document.xml": {"附录：截图证据", "截图 &lt;&amp;&gt;", "关联证据 #91", "r:embed=\"rId2\"", "wp:extent"},
+		"word/document.xml":            {"附录：截图证据", "截图 &lt;&amp;&gt;", "关联证据 #91", "r:embed=\"rId2\"", "wp:extent"},
 		"word/_rels/document.xml.rels": {"rId2", "media/screenshot-1.png", "/image"},
-		"[Content_Types].xml": {"image/png"},
+		"[Content_Types].xml":          {"image/png"},
 	} {
 		for _, want := range values {
 			if !bytes.Contains(parts[part], []byte(want)) {
@@ -143,12 +143,12 @@ func TestProfessionalDOCXLayout(t *testing.T) {
 		parts[f.Name] = string(raw)
 	}
 	for part, values := range map[string][]string{
-		"word/document.xml": {"CoverTitle", "Client &lt;&amp;&gt; report", "Contents", "TOC", "rIdFooter"},
-		"word/footer1.xml": {"PAGE", "ARTEX"},
-		"word/settings.xml": {"updateFields"},
+		"word/document.xml":            {"CoverTitle", "Client &lt;&amp;&gt; report", "Contents", "TOC", "rIdFooter"},
+		"word/footer1.xml":             {"PAGE", "ARTEX"},
+		"word/settings.xml":            {"updateFields"},
 		"word/_rels/document.xml.rels": {"footer1.xml", "settings.xml"},
-		"[Content_Types].xml": {"footer+xml", "settings+xml"},
-		"word/styles.xml": {"CoverTitle", "CoverKicker"},
+		"[Content_Types].xml":          {"footer+xml", "settings+xml"},
+		"word/styles.xml":              {"CoverTitle", "CoverKicker"},
 	} {
 		for _, want := range values {
 			if !strings.Contains(parts[part], want) {

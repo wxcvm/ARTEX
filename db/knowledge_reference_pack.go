@@ -21,23 +21,23 @@ var cyberStrikeThirdPackJSON []byte
 var cyberStrikeFourthPackJSON []byte
 
 type knowledgeReferencePack struct {
-	ID string `json:"id"`
-	Framework string `json:"framework"`
-	Authority string `json:"authority"`
-	Upstream string `json:"upstream"`
-	Revision string `json:"revision"`
-	UpstreamLicense string `json:"upstream_license"`
-	Category string `json:"category"`
-	Entries []knowledgeReferenceEntry `json:"entries"`
+	ID              string                    `json:"id"`
+	Framework       string                    `json:"framework"`
+	Authority       string                    `json:"authority"`
+	Upstream        string                    `json:"upstream"`
+	Revision        string                    `json:"revision"`
+	UpstreamLicense string                    `json:"upstream_license"`
+	Category        string                    `json:"category"`
+	Entries         []knowledgeReferenceEntry `json:"entries"`
 }
 
 type knowledgeReferenceEntry struct {
-	Code string `json:"code"`
-	Title string `json:"title"`
+	Code       string `json:"code"`
+	Title      string `json:"title"`
 	SourcePath string `json:"source_path"`
 	SourceBlob string `json:"source_blob"`
-	Keywords string `json:"keywords"`
-	Body string `json:"body"`
+	Keywords   string `json:"keywords"`
+	Body       string `json:"body"`
 }
 
 func referencePackMarker(pack knowledgeReferencePack) string {
@@ -45,7 +45,7 @@ func referencePackMarker(pack knowledgeReferencePack) string {
 }
 
 func referenceDocumentID(pack knowledgeReferencePack, entry knowledgeReferenceEntry) string {
-	return uuid.NewSHA1(uuid.NameSpaceURL, []byte("artex:knowledge-reference:" + pack.ID + ":" + entry.Code)).String()
+	return uuid.NewSHA1(uuid.NameSpaceURL, []byte("artex:knowledge-reference:"+pack.ID+":"+entry.Code)).String()
 }
 
 func referenceDocumentContent(pack knowledgeReferencePack, entry knowledgeReferenceEntry) string {

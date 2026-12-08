@@ -155,7 +155,6 @@ func (s *Server) poolForBinding(id int64, prov llm.Provider, cfg agent.Config) l
 	return prov
 }
 
-
 // poolCompactionWindow keeps the prompt within the smallest context window
 // of any model that can receive it after a pre-stream failover. A fallback
 // cannot shrink a prompt already built for the larger primary model.

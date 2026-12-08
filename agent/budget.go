@@ -131,11 +131,11 @@ type BudgetLedger struct {
 // run epoch and idempotent call journal remain separate: this value alone is
 // not a durable transaction or proof of which model calls completed.
 type BudgetCheckpoint struct {
-	Task, Intent     Budget
-	Spent            Spend
-	WorkerRuns       int64
-	WorkerSpent      Spend
-	WrapupStarted    bool
+	Task, Intent  Budget
+	Spent         Spend
+	WorkerRuns    int64
+	WorkerSpent   Spend
+	WrapupStarted bool
 }
 
 // Checkpoint creates a consistent snapshot while planner and workers meter

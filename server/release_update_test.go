@@ -4,205 +4,149 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
+
+	"github.com/Autumn-27/artex/selfupdate"
 )
 
-func TestReleaseUpdateSelection(t *testing.T) {
-	var rel githubRelease
-	rel.Tag = "v0.5.2"
-	rel.PublishedAt = "2026-11-16T00:00:00Z"
-	for _, name := range []string{"artex-0.5.2-windows-amd64.zip", "artex-0.5.2-linux-amd64.zip", "ARTEX-Windows-Setup-amd64.exe", "ARTEX-Windows-Desktop-amd64.zip", "SHA256SUMS", "unrelated.exe"} {
-		rel.Assets = append(rel.Assets, struct {
-			Name string `json:"name"`
-			Size int64  `json:"size"`
-		}{name, 100})
-	}
-	for _, tc := range []struct {
-		current    string
-		comparable bool
-		update     bool
-	}{
-		{"v0.5.1", true, true}, {"0.5.2", true, false}, {"v0.5.3", true, false}, {"v0.5.2-beta.1", true, true}, {"dev", false, false}, {"v0.5", false, false},
-	} {
-		got, err := describeRelease(tc.current, "windows", "amd64", rel)
-		if err != nil || got.Comparable != tc.comparable || got.HasUpdate != tc.update || len(got.Assets) != 4 || got.Assets[0].Name != "ARTEX-Windows-Setup-amd64.exe" {
-			t.Fatal(tc, got, err)
-		}
-		for _, asset := range got.Assets {
-			if !strings.HasPrefix(asset.URL, releasePage+"/download/v0.5.2/") {
-				t.Fatal(asset)
-			}
-		}
-	}
-	got, err := describeRelease("v0.5.1", "linux", "amd64", rel)
-	if err != nil || len(got.Assets) != 2 || got.Assets[0].Name != "artex-0.5.2-linux-amd64.zip" {
-		t.Fatal(got, err)
-	}
-	rel.Prerelease = true
-	if _, err := describeRelease("v0.5.1", "windows", "amd64", rel); err == nil {
-		t.Fatal("accepted prerelease")
-	}
-}
-func TestFetchReleaseProtocol(t *testing.T) {
-	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Accept") != "application/vnd.github+json" {
-			t.Error("missing GitHub accept header")
-		}
-		_, _ = w.Write([]byte(`{"tag_name":"v0.5.2","assets":[{"name":"ARTEX-Windows-Setup-amd64.exe","size":100}]}`))
-	}))
-	defer mock.Close()
-	rel, err := fetchStableRelease(context.Background(), mock.Client(), mock.URL)
-	if err != nil || rel.Tag != "v0.5.2" || len(rel.Assets) != 1 {
-		t.Fatal(rel, err)
-	}
-}
-
-// The mirror chain must answer when the first endpoint refuses (403/timeout)
-// and must report source=mirror so the UI can label the answer.
-func TestFetchReleaseFallbackToMirror(t *testing.T) {
-	official := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusForbidden)
-	}))
-	defer official.Close()
-	payload := `{"tag_name":"v0.6.0","published_at":"2026-11-18T02:09:04Z","assets":[` +
-		`{"name":"ARTEX-Windows-Setup-amd64.exe","size":50824851},` +
-		`{"name":"ARTEX-Windows-Desktop-amd64.zip","size":70664366},` +
-		`{"name":"artex-0.6.0-windows-amd64.zip","size":16731871},` +
-		`{"name":"SHA256SUMS","size":668}]}`
-	mirror := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasPrefix(r.URL.Path, "/repos/wxcvm/ARTEX/releases/latest") {
-			http.NotFound(w, r)
-			return
-		}
-		_, _ = w.Write([]byte(payload))
-	}))
-	defer mirror.Close()
-	endpoints := []string{official.URL, mirror.URL}
-	result, source, errs := fetchStableReleaseWithFallback(context.Background(), mockClientFor(official, mirror), endpoints, "v0.5.2", "windows", "amd64")
-	if len(errs) != 1 || source != "mirror" || result.Latest != "v0.6.0" || !result.HasUpdate {
-		t.Fatal(result, source, errs)
-	}
-	if result.Source != "" { // source is set by the handler, not the fetch helper
-		t.Fatal("unexpected pre-set source")
-	}
-	if len(result.Assets) != 4 {
-		t.Fatal("asset selection changed", result.Assets)
-	}
-}
-
-// A mirror that serves a broken payload must not end the chain: the next
-// endpoint still gets probed and errors accumulate.
-func TestFetchReleaseFallbackSkipsBrokenMirror(t *testing.T) {
-	broken := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte("not json at all"))
-	}))
-	defer broken.Close()
-	good := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"tag_name":"v0.6.0","assets":[{"name":"artex-0.6.0-linux-amd64.zip","size":10}]}`))
-	}))
-	defer good.Close()
-	result, source, errs := fetchStableReleaseWithFallback(context.Background(), mockClientFor(broken, good), []string{broken.URL, good.URL}, "v0.5.0", "linux", "amd64")
-	if source != "mirror" || result.Latest != "v0.6.0" {
-		t.Fatal(result, source, errs)
-	}
-	if len(errs) != 1 {
-		t.Fatal("expected the broken endpoint to be reported", errs)
-	}
-}
-
-// When every endpoint fails the caller gets all errors, so the API response
-// can explain each failed hop instead of a bare 502.
-func TestFetchReleaseAllEndpointsFail(t *testing.T) {
-	dead := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusForbidden)
-	}))
-	defer dead.Close()
-	result, source, errs := fetchStableReleaseWithFallback(context.Background(), dead.Client(), []string{dead.URL, dead.URL}, "v0.5.0", "linux", "amd64")
-	if source != "" || result.Latest != "" || len(errs) != 2 {
-		t.Fatal(result, source, errs)
-	}
-	joined := joinErrors(errs)
-	if !strings.Contains(joined, "403") || !strings.Contains(joined, ";") {
-		t.Fatal(joined)
-	}
-}
-
-// endpointShort keeps multi-hop mirror URLs readable in error text.
-func TestEndpointShort(t *testing.T) {
-	if got := endpointShort("https://gh-proxy.com/https://api.github.com"); got != "gh-proxy.com" {
-		t.Fatal(got)
-	}
-	if got := endpointShort("https://api.github.com"); got != "api.github.com" {
-		t.Fatal(got)
-	}
-}
-
-// ARTEX_RELEASE_API_MIRRORS replaces the whole chain (override mode); invalid
-// entries are dropped and a fully invalid value falls back to the default.
+// ARTEX_RELEASE_API_MIRRORS replaces the whole chain, first entry first.
 func TestReleaseAPIEndpointsOverride(t *testing.T) {
-	t.Setenv("ARTEX_RELEASE_API_MIRRORS", " https://mirror.example/ , ,https://mirror2.example ")
+	t.Setenv("ARTEX_RELEASE_API_MIRRORS", "https://a.example/, https://b.example")
 	got := releaseAPIEndpoints()
-	if len(got) != 2 || got[0] != "https://mirror.example" || got[1] != "https://mirror2.example" {
-		t.Fatal(got)
-	}
-	t.Setenv("ARTEX_RELEASE_API_MIRRORS", " , ")
-	if got := releaseAPIEndpoints(); len(got) == 0 || got[0] != "https://api.github.com" {
-		t.Fatal(got)
+	if len(got) != 2 || got[0] != "https://a.example" || got[1] != "https://b.example" {
+		t.Fatalf("override chain = %v", got)
 	}
 }
 
-// The HTTP handler: first hop 403, mirror answers, response carries
-// source=mirror and the note, and no 502 is returned.
-func TestCheckReleaseUpdateHandlerMirror(t *testing.T) {
-	official := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusForbidden)
-	}))
-	defer official.Close()
-	mirror := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"tag_name":"v0.6.0","assets":[{"name":"SHA256SUMS","size":668}]}`))
-	}))
-	defer mirror.Close()
-	s := &Server{}
-	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/update/check", nil)
-	req = req.WithContext(withReleaseEndpoints(req.Context(), official.URL, mirror.URL))
-	s.checkReleaseUpdate(rr, req)
-	if rr.Code != 200 {
-		t.Fatal(rr.Code, rr.Body.String())
-	}
-	if !strings.Contains(rr.Body.String(), `"source":"mirror"`) {
-		t.Fatal(rr.Body.String())
-	}
-	if !strings.Contains(rr.Body.String(), "镜像") {
-		t.Fatal("missing mirror note", rr.Body.String())
+// The default chain is canonical GitHub followed by the built-in mirrors.
+func TestReleaseAPIEndpointsDefaultChain(t *testing.T) {
+	os.Unsetenv("ARTEX_RELEASE_API_MIRRORS")
+	got := releaseAPIEndpoints()
+	if len(got) < 2 || !strings.HasSuffix(got[0], "api.github.com") {
+		t.Fatalf("default chain = %v", got)
 	}
 }
 
-// All hops down → 502 whose body lists every endpoint that failed.
-func TestCheckReleaseUpdateHandlerAllFail(t *testing.T) {
+func TestEndpointShort(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://api.github.com":                     "api.github.com",
+		"https://gh-proxy.com/https://api.github.com": "gh-proxy.com",
+		"not a url":                                  "not a url",
+	} {
+		if got := endpointShort(in); got != want {
+			t.Fatalf("endpointShort(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// resetRelCache isolates the process-wide release cache between tests.
+func resetRelCache(t *testing.T) {
+	t.Helper()
+	old := relCache
+	relCache = &releaseCache{}
+	t.Cleanup(func() { relCache = old })
+}
+
+func releaseJSON(tag string) string {
+	return `{"tag_name":"` + tag + `","body":"notes","html_url":"https://example/` + tag +
+		`","published_at":"2026-12-01T00:00:00Z","assets":[{"name":"SHA256SUMS","size":668,"browser_download_url":"https://example/SHA256SUMS"}]}`
+}
+
+// A dead first hop falls through to the mirror, and the result keeps the shape the
+// self-update engine expects (tag, assets with download URLs).
+func TestFetchLatestFallsBackToMirror(t *testing.T) {
 	dead := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
 	}))
 	defer dead.Close()
-	s := &Server{}
-	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/update/check", nil)
-	req = req.WithContext(withReleaseEndpoints(req.Context(), dead.URL))
-	s.checkReleaseUpdate(rr, req)
-	if rr.Code != 502 {
-		t.Fatal(rr.Code, rr.Body.String())
+	mirror := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/repos/"+selfupdate.Repo+"/releases/latest") {
+			t.Errorf("unexpected mirror path %q", r.URL.Path)
+		}
+		_, _ = w.Write([]byte(releaseJSON("v0.7.0")))
+	}))
+	defer mirror.Close()
+
+	ctx := withReleaseEndpoints(context.Background(), dead.URL, mirror.URL)
+	rel, err := fetchLatestWithMirrors(ctx, http.DefaultClient)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(rr.Body.String(), "release check failed on all endpoints") {
-		t.Fatal(rr.Body.String())
-	}
-	if !strings.Contains(rr.Body.String(), "127.0.0.1") {
-		t.Fatal("joined errors should name the failing hosts", rr.Body.String())
+	if rel.TagName != "v0.7.0" || rel.HTMLURL != "https://example/v0.7.0" || len(rel.Assets) != 1 || rel.Assets[0].URL == "" {
+		t.Fatalf("mirror release = %+v", rel)
 	}
 }
 
-func mockClientFor(_ ...*httptest.Server) *http.Client {
-	return &http.Client{}
+// Every hop down: the error names each endpoint that failed.
+func TestFetchLatestAllEndpointsFail(t *testing.T) {
+	dead := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer dead.Close()
+	ctx := withReleaseEndpoints(context.Background(), dead.URL)
+	_, err := fetchLatestWithMirrors(ctx, http.DefaultClient)
+	if err == nil {
+		t.Fatal("all endpoints dead must fail")
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, "release check failed on all endpoints") || !strings.Contains(msg, "127.0.0.1") {
+		t.Fatalf("joined error should name the failing hosts: %s", msg)
+	}
+}
+
+// The HTTP handler reports the mirror result in the self-update shape the UI reads.
+func TestUpdateCheckUsesMirror(t *testing.T) {
+	resetRelCache(t)
+	mirror := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(releaseJSON("v0.7.0")))
+	}))
+	defer mirror.Close()
+
+	s := &Server{}
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/update/check", nil).
+		WithContext(withReleaseEndpoints(context.Background(), mirror.URL))
+	s.updateCheck(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", rr.Code, rr.Body.String())
+	}
+	body := rr.Body.String()
+	for _, want := range []string{`"latest":"v0.7.0"`, `"repo":"`, `"mode":"`, `"asset"`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("update check body missing %s: %s", want, body)
+		}
+	}
+	if strings.Contains(body, `"error":`) {
+		t.Fatalf("reachable mirror must not report an error: %s", body)
+	}
+}
+
+// Total failure stays a 200 with an error field — the card renders the reason
+// instead of a transport failure, and the endpoint list is still named.
+func TestUpdateCheckReportsAllEndpointsFailed(t *testing.T) {
+	resetRelCache(t)
+	dead := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer dead.Close()
+
+	s := &Server{}
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/update/check", nil).
+		WithContext(withReleaseEndpoints(context.Background(), dead.URL))
+	s.updateCheck(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", rr.Code, rr.Body.String())
+	}
+	body := rr.Body.String()
+	if !strings.Contains(body, `"error"`) || !strings.Contains(body, "release check failed on all endpoints") {
+		t.Fatalf("expected a joined failure reason: %s", body)
+	}
+	if !strings.Contains(body, "127.0.0.1") {
+		t.Fatalf("joined errors should name the failing hosts: %s", body)
+	}
 }
 
 func withReleaseEndpoints(ctx context.Context, endpoints ...string) context.Context {

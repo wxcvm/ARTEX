@@ -66,4 +66,3 @@ WHERE task_id=$1 AND session_id=$2 AND tool_use_id=$3`,
 		t.Fatalf("duplicate replay created %d usage rows; want 1", count)
 	}
 }
-

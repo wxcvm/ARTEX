@@ -27,7 +27,9 @@ func TestCompleteNonFailoverErrorPreservesHealth(t *testing.T) {
 		{"cancelled context", cancelled, errors.New("request interrupted")},
 		{"expired context", expired, errors.New("request interrupted")},
 		{"cancellation error", context.Background(), fmt.Errorf("provider: %w", context.Canceled)},
-		{"deadline error", context.Background(), fmt.Errorf("provider: %w", context.DeadlineExceeded)},
+		// A DeadlineExceeded with a still-live caller context is the call wall-clock
+		// timeout (ARTEX_LLM_CALL_TIMEOUT): the private fork classifies it as a
+		// transferable transient failure, covered by TestFailoverOnCallTimeout.
 		{"bad request", context.Background(), errors.New("openai: status 400: invalid request")},
 		{"unprocessable request", context.Background(), errors.New("openai: status 422: invalid payload")},
 	}

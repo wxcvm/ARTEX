@@ -20,8 +20,8 @@ import (
 // casing is accepted; bodies are raw text (binary capture is skipped by the
 // extension, not handled here).
 type ExternalExchange struct {
-	CaptureID string `json:"captureId,omitempty"`
-	ExchangeID string `json:"exchangeId,omitempty"` // source request ID, scoped by capture ID
+	CaptureID       string            `json:"captureId,omitempty"`
+	ExchangeID      string            `json:"exchangeId,omitempty"` // source request ID, scoped by capture ID
 	Method          string            `json:"method"`
 	URL             string            `json:"url"`
 	Status          int               `json:"status"`
@@ -47,7 +47,9 @@ func (t *Traffic) RecordExternalWithReceipt(e ExternalExchange) (duplicate bool,
 	if err != nil || u.Host == "" {
 		return false, fmt.Errorf("invalid url %q", e.URL)
 	}
-	if len(e.CaptureID) > 128 { return false, fmt.Errorf("capture ID too long") }
+	if len(e.CaptureID) > 128 {
+		return false, fmt.Errorf("capture ID too long")
+	}
 	method := strings.ToUpper(strings.TrimSpace(e.Method))
 	if method == "" {
 		return false, fmt.Errorf("empty method for %q", e.URL)
@@ -76,8 +78,12 @@ func (t *Traffic) RecordExternalWithReceipt(e ExternalExchange) (duplicate bool,
 		id = "ext-" + hex.EncodeToString(sum[:])
 		var present int
 		err := t.db.QueryRow(`SELECT 1 FROM exchanges WHERE id=?`, id).Scan(&present)
-		if err == nil { return true, nil }
-		if !errors.Is(err, sql.ErrNoRows) { return false, fmt.Errorf("read captured exchange id: %w", err) }
+		if err == nil {
+			return true, nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return false, fmt.Errorf("read captured exchange id: %w", err)
+		}
 	}
 
 	// Bodies are spilled before the transaction opens, matching record().
@@ -105,7 +111,7 @@ func (t *Traffic) insertExchange(id string, ts int64, host, method, urlTemplate,
 }
 
 func (t *Traffic) insertExchangeWithPage(id string, ts int64, host, method, urlTemplate, rawURL string, status int, contentType string, reqLen, respLen int, reqHead string, reqB storedBody, respHead string, respB storedBody, page *HARPageAttribution) error {
-	return t.insertExchangeWithContext(id,ts,host,method,urlTemplate,rawURL,status,contentType,reqLen,respLen,reqHead,reqB,respHead,respB,page,"")
+	return t.insertExchangeWithContext(id, ts, host, method, urlTemplate, rawURL, status, contentType, reqLen, respLen, reqHead, reqB, respHead, respB, page, "")
 }
 
 func (t *Traffic) insertExchangeWithContext(id string, ts int64, host, method, urlTemplate, rawURL string, status int, contentType string, reqLen, respLen int, reqHead string, reqB storedBody, respHead string, respB storedBody, page *HARPageAttribution, captureID string) error {
@@ -149,15 +155,17 @@ VALUES(?,?,?,?,?,?,?)`,
 	}
 
 	if page != nil {
-		if !page.valid() { return fmt.Errorf("invalid HAR page attribution") }
+		if !page.valid() {
+			return fmt.Errorf("invalid HAR page attribution")
+		}
 		if _, err := tx.Exec(`INSERT INTO har_page_attribution(exchange_id,state,ordinal) VALUES(?,?,?)`, id, page.State, page.Ordinal); err != nil {
 			return fmt.Errorf("writing HAR page attribution: %w", err)
 		}
 	}
 
 	if captureID != "" {
-		if _,err:=tx.Exec(`INSERT INTO capture_attribution(exchange_id,capture_id) VALUES(?,?)`,id,captureID);err!=nil{
-			return fmt.Errorf("writing capture attribution: %w",err)
+		if _, err := tx.Exec(`INSERT INTO capture_attribution(exchange_id,capture_id) VALUES(?,?)`, id, captureID); err != nil {
+			return fmt.Errorf("writing capture attribution: %w", err)
 		}
 	}
 	if err := tx.Commit(); err != nil {

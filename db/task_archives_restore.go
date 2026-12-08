@@ -294,7 +294,9 @@ WHERE archive.id=$1 FOR UPDATE OF archive,task`, archiveID).Scan(&taskID, &expID
 	if err := restoreKnowledgeRetrievalsTx(tx, snapshot); err != nil {
 		return nil, fmt.Errorf("restore knowledge retrievals: %w", err)
 	}
-	if err := restoreTaskReportSnapshotsTx(tx,snapshot); err != nil {return nil,fmt.Errorf("restore report snapshots: %w",err)}
+	if err := restoreTaskReportSnapshotsTx(tx, snapshot); err != nil {
+		return nil, fmt.Errorf("restore report snapshots: %w", err)
+	}
 	if streamedLLMRecords != "" {
 		count, err := insertArchiveJSONSequenceRows(tx, "llm_records", llmRecords)
 		if err != nil {

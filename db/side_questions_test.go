@@ -444,3 +444,58 @@ func TestSideTaskArchiveVersions(t *testing.T) {
 		})
 	}
 }
+
+// 回归（2026-10-16 日志刷屏）：任务绑定的专家会话（session="conv-<id>" 且带任务上下文）
+// 曾把两套父字段一起写进来，撞 side_question_sessions_check（SQLSTATE 23514）——失败的
+// 快照还留在重试队列里被无限重放，把日志刷了几个小时。
+// 混合父必须按【会话作用域】归一后正常存下，落库行里不能有任务字段。
+func TestSaveSideSnapshotNormalizesMixedParent(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	c, err := d.CreateConversation("cloud", "mixed parent", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Exec(`DELETE FROM conversations WHERE id=$1`, c.ID) //nolint:errcheck
+
+	s := sidequestion.Snapshot{
+		Parent: sidequestion.Parent{ConversationID: c.ID, TaskID: 999999, ExplorationID: 999999, IntentID: 999999},
+		RunID:  7, Version: 3, CapturedAt: time.Now().UTC(),
+		Model:   sidequestion.Model{Model: "fixture"},
+		Request: llm.CompletionRequest{Messages: []llm.Message{llm.UserText("mixed")}},
+	}
+	if err := d.SaveSideSnapshot(t.Context(), s); err != nil {
+		t.Fatalf("混合父必须能存下（按会话作用域归一）: %v", err)
+	}
+	defer d.Exec(`DELETE FROM side_question_sessions WHERE session_key=$1`, s.Parent.Key()) //nolint:errcheck
+	var conv, task, exp, intent int64
+	if err := d.QueryRow(`SELECT COALESCE(conversation_id,0),COALESCE(task_id,0),COALESCE(exploration_id,0),COALESCE(intent_id,0)
+FROM side_question_sessions WHERE session_key=$1`, s.Parent.Key()).Scan(&conv, &task, &exp, &intent); err != nil {
+		t.Fatal(err)
+	}
+	if conv != c.ID || task != 0 || exp != 0 || intent != 0 {
+		t.Fatalf("落库行应是纯会话作用域，得到 conv=%d task=%d exp=%d intent=%d", conv, task, exp, intent)
+	}
+}
+
+// 任务作用域但缺 exploration（父不完整）→ 按「父已消失」处理：不写库，也不返回可重试的错误
+// （否则又会变成无限重放 + 日志刷屏）。
+func TestSaveSideSnapshotTreatsIncompleteTaskParentAsGone(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	s := sidequestion.Snapshot{
+		Parent: sidequestion.Parent{TaskID: 123456},
+		RunID:  1, Version: 1, CapturedAt: time.Now().UTC(),
+		Model:   sidequestion.Model{Model: "fixture"},
+		Request: llm.CompletionRequest{Messages: []llm.Message{llm.UserText("no exploration")}},
+	}
+	if err := d.SaveSideSnapshot(t.Context(), s); !errors.Is(err, ErrSideParentGone) {
+		t.Fatalf("缺 exploration 的任务父应按 ErrSideParentGone 处理，得到 %v", err)
+	}
+}

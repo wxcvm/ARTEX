@@ -10,6 +10,7 @@ rem
 rem It does exactly one thing: run artex.exe and, once the process exits, decide by exit code whether to relaunch it.
 rem
 rem   0      user stopped normally -> exit the loop
+rem   75     self-update installed a new binary (EX_TEMPFAIL) -> relaunch at once
 rem   other  crash             -> rerun after backoff (1->2->4... up to 60 seconds)
 
 setlocal enabledelayedexpansion
@@ -31,6 +32,14 @@ set "code=!ERRORLEVEL!"
 if "!code!"=="0" (
 	echo [artex] exited normally
 	exit /b 0
+)
+
+if "!code!"=="75" (
+	rem ExitRestart: the self-update already swapped the binary. Relaunch at once and
+	rem reset the backoff — an expected restart must not look like a hung update.
+	echo [artex] update installed, relaunching
+	set /a delay=1
+	goto loop
 )
 
 echo [artex] abnormal exit ^(code=!code!^), restarting in !delay!s 1>&2

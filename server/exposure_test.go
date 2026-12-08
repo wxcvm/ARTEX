@@ -10,7 +10,7 @@ import (
 
 func TestClassifyListener(t *testing.T) {
 	tests := []struct {
-		addr string
+		addr  string
 		scope string
 	}{
 		{"127.0.0.1:8787", "loopback"},

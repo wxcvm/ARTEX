@@ -28,6 +28,30 @@ export const THEME_PRESET_OPTIONS = [
     },
   },
   {
+    label: "Claude Warm",
+    value: "claude",
+    primary: {
+      light: "#cc785c",
+      dark: "#cc785c",
+    },
+  },
+  {
+    label: "Neon Cyber",
+    value: "neon",
+    primary: {
+      light: "oklch(0.46 0.13 225)",
+      dark: "oklch(0.78 0.145 200)",
+    },
+  },
+  {
+    label: "Terminal Ops",
+    value: "ops",
+    primary: {
+      light: "oklch(0.55 0.13 195)",
+      dark: "oklch(0.72 0.150 195)",
+    },
+  },
+  {
     label: "Soft Pop",
     value: "soft-pop",
     primary: {

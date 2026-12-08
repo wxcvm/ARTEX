@@ -58,9 +58,13 @@ func rollbackManagedExternalTool(root string, spec externalToolSpec) (string, er
 	previous := managedToolSlot(root, spec, ".previous")
 	staging := managedToolSlot(root, spec, ".rollback-swap")
 	currentReceipt, err := managedToolSlotReceipt(root, spec, "current")
-	if err != nil { return "", err }
+	if err != nil {
+		return "", err
+	}
 	previousReceipt, err := managedToolSlotReceipt(root, spec, ".previous")
-	if err != nil { return "", err }
+	if err != nil {
+		return "", err
+	}
 	if currentReceipt == nil || previousReceipt == nil {
 		return "", errors.New("no managed current and previous versions available for rollback")
 	}
@@ -92,16 +96,24 @@ func uninstallManagedExternalTool(root string, spec externalToolSpec) error {
 	defer externalToolInstallMu.Unlock()
 
 	current, err := managedToolSlotReceipt(root, spec, "current")
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	previous, err := managedToolSlotReceipt(root, spec, ".previous")
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	if current == nil && previous == nil {
 		return errors.New("no ARTEX-managed installation found")
 	}
 	for _, slot := range []string{"current", ".previous"} {
 		receipt := current
-		if slot == ".previous" { receipt = previous }
-		if receipt == nil { continue }
+		if slot == ".previous" {
+			receipt = previous
+		}
+		if receipt == nil {
+			continue
+		}
 		dir := managedToolSlot(root, spec, slot)
 		if err := os.Remove(filepath.Join(dir, externalToolBinary(spec.Binary))); err != nil {
 			return fmt.Errorf("cannot remove %s executable (may be running): %w", slot, err)
@@ -117,22 +129,37 @@ func uninstallManagedExternalTool(root string, spec externalToolSpec) error {
 
 func (s *Server) externalToolRollback(w http.ResponseWriter, r *http.Request) {
 	spec, found := externalToolSpecByID(r.PathValue("id"))
-	if !found { writeJSON(w, http.StatusNotFound, map[string]any{"error":"unknown external tool"}); return }
+	if !found {
+		writeJSON(w, http.StatusNotFound, map[string]any{"error": "unknown external tool"})
+		return
+	}
 	root, err := managedExternalToolRoot()
-	if err != nil { writeJSON(w, http.StatusBadRequest, map[string]any{"error":err.Error()}); return }
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
 	version, err := rollbackManagedExternalTool(root, spec)
-	if err != nil { writeJSON(w, http.StatusConflict, map[string]any{"error":err.Error()}); return }
-	writeJSON(w, http.StatusOK, map[string]any{"ok":true, "version":version})
+	if err != nil {
+		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "version": version})
 }
 
 func (s *Server) externalToolUninstall(w http.ResponseWriter, r *http.Request) {
 	spec, found := externalToolSpecByID(r.PathValue("id"))
-	if !found { writeJSON(w, http.StatusNotFound, map[string]any{"error":"unknown external tool"}); return }
-	root, err := managedExternalToolRoot()
-	if err != nil { writeJSON(w, http.StatusBadRequest, map[string]any{"error":err.Error()}); return }
-	if err := uninstallManagedExternalTool(root, spec); err != nil {
-		writeJSON(w, http.StatusConflict, map[string]any{"error":err.Error()})
+	if !found {
+		writeJSON(w, http.StatusNotFound, map[string]any{"error": "unknown external tool"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok":true})
+	root, err := managedExternalToolRoot()
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	if err := uninstallManagedExternalTool(root, spec); err != nil {
+		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

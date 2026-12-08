@@ -21,9 +21,15 @@ func testExternalZip(t *testing.T, binary string, contents string) []byte {
 	var buffer bytes.Buffer
 	writer := zip.NewWriter(&buffer)
 	file, err := writer.Create("release/" + binary + ".exe")
-	if err != nil { t.Fatal(err) }
-	if _, err = file.Write([]byte(contents)); err != nil { t.Fatal(err) }
-	if err = writer.Close(); err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = file.Write([]byte(contents)); err != nil {
+		t.Fatal(err)
+	}
+	if err = writer.Close(); err != nil {
+		t.Fatal(err)
+	}
 	return buffer.Bytes()
 }
 
@@ -39,8 +45,8 @@ func TestExternalToolOfficialReleaseAndInstall(t *testing.T) {
 		payload := map[string]any{
 			"tag_name": version,
 			"assets": []map[string]any{{
-				"name": "nuclei_" + strings.TrimPrefix(version, "v") + "_windows_amd64.zip",
-				"size": len(archive),
+				"name":   "nuclei_" + strings.TrimPrefix(version, "v") + "_windows_amd64.zip",
+				"size":   len(archive),
 				"digest": "sha256:" + digest,
 			}},
 		}
@@ -56,13 +62,19 @@ func TestExternalToolOfficialReleaseAndInstall(t *testing.T) {
 	root := t.TempDir()
 
 	release, err := fetchExternalToolRelease(context.Background(), client, srv.URL, srv.URL, spec)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if release.Version != version || release.SHA256 != digest || release.SizeBytes != int64(len(archive)) {
 		t.Fatalf("unexpected release: %+v", release)
 	}
 	target, err := installVerifiedExternalTool(context.Background(), client, spec, release, root)
-	if err != nil { t.Fatal(err) }
-	if requestCount != 1 { t.Fatalf("unexpected download count: %d", requestCount) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if requestCount != 1 {
+		t.Fatalf("unexpected download count: %d", requestCount)
+	}
 	contents, err := os.ReadFile(target)
 	if err != nil || string(contents) != "first working release" {
 		t.Fatalf("installed executable: %q, %v", contents, err)
@@ -78,9 +90,13 @@ func TestExternalToolOfficialReleaseAndInstall(t *testing.T) {
 	sum = sha256.Sum256(archive)
 	digest = hex.EncodeToString(sum[:])
 	updated, err := fetchExternalToolRelease(context.Background(), client, srv.URL, srv.URL, spec)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	_, err = installVerifiedExternalTool(context.Background(), client, spec, updated, root)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	previous, err := os.ReadFile(filepath.Join(root, spec.ID, ".previous", "nuclei.exe"))
 	if err != nil || string(previous) != "first working release" {
 		t.Fatalf("previous binary not preserved: %q, %v", previous, err)
@@ -106,8 +122,12 @@ func TestExternalToolBadDownloadPreservesInstall(t *testing.T) {
 	asset.downloadURL = srv.URL
 	root := t.TempDir()
 	current := filepath.Join(root, "ffuf", "current")
-	if err := os.MkdirAll(current, 0755); err != nil { t.Fatal(err) }
-	if err := os.WriteFile(filepath.Join(current, "ffuf.exe"), []byte("existing ffuf"), 0755); err != nil { t.Fatal(err) }
+	if err := os.MkdirAll(current, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(current, "ffuf.exe"), []byte("existing ffuf"), 0755); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := installVerifiedExternalTool(context.Background(), srv.Client(), spec, asset, root); err == nil || !strings.Contains(err.Error(), "SHA-256 mismatch") {
 		t.Fatalf("expected digest mismatch; got %v", err)
 	}

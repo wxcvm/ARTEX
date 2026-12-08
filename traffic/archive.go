@@ -23,24 +23,24 @@ type ArchiveSnapshot struct {
 }
 
 type ArchiveExchange struct {
-	ID          string `json:"id"`
-	TS          int64  `json:"ts"`
-	Host        string `json:"host"`
-	Method      string `json:"method"`
-	URLTemplate string `json:"url_template"`
-	URL         string `json:"url"`
-	Status      int    `json:"status"`
-	ContentType string `json:"content_type"`
-	ReqLen      int    `json:"req_len"`
-	RespLen     int    `json:"resp_len"`
-	ReqHead     string `json:"req_head"`
-	ReqBody     []byte `json:"req_body,omitempty"`
-	ReqBlob     string `json:"req_blob,omitempty"`
-	RespHead    string `json:"resp_head"`
-	RespBody    []byte `json:"resp_body,omitempty"`
-	RespBlob    string `json:"resp_blob,omitempty"`
-	HARPage *HARPageAttribution `json:"har_page,omitempty"`
-	CaptureID string `json:"capture_id,omitempty"`
+	ID          string              `json:"id"`
+	TS          int64               `json:"ts"`
+	Host        string              `json:"host"`
+	Method      string              `json:"method"`
+	URLTemplate string              `json:"url_template"`
+	URL         string              `json:"url"`
+	Status      int                 `json:"status"`
+	ContentType string              `json:"content_type"`
+	ReqLen      int                 `json:"req_len"`
+	RespLen     int                 `json:"resp_len"`
+	ReqHead     string              `json:"req_head"`
+	ReqBody     []byte              `json:"req_body,omitempty"`
+	ReqBlob     string              `json:"req_blob,omitempty"`
+	RespHead    string              `json:"resp_head"`
+	RespBody    []byte              `json:"resp_body,omitempty"`
+	RespBlob    string              `json:"resp_blob,omitempty"`
+	HARPage     *HARPageAttribution `json:"har_page,omitempty"`
+	CaptureID   string              `json:"capture_id,omitempty"`
 }
 
 // ExportHosts writes an exact-host snapshot to dir. It holds the traffic writer
@@ -94,9 +94,13 @@ FROM exchange_bodies WHERE id=?`, item.ID).Scan(&item.ReqHead, &item.ReqBody, &r
 			return 0, err
 		}
 		item.HARPage, err = t.readHARPage(item.ID)
-		if err != nil { return 0, err }
-		item.CaptureID,err=t.readCaptureID(item.ID)
-		if err != nil { return 0,err }
+		if err != nil {
+			return 0, err
+		}
+		item.CaptureID, err = t.readCaptureID(item.ID)
+		if err != nil {
+			return 0, err
+		}
 		item.ReqBlob, item.RespBlob = reqBlob.String, respBlob.String
 		for _, hash := range []string{item.ReqBlob, item.RespBlob} {
 			if hash != "" {
@@ -200,12 +204,20 @@ VALUES(?,?,?,?,?,?,?)`, item.ID, item.ReqHead, item.ReqBody, nullIfEmpty(item.Re
 			return imported, err
 		}
 		if item.HARPage != nil {
-			if !item.HARPage.valid() { return imported, fmt.Errorf("invalid archived HAR page attribution") }
-			if _, err := tx.Exec(`INSERT INTO har_page_attribution(exchange_id,state,ordinal) VALUES(?,?,?)`, item.ID,item.HARPage.State,item.HARPage.Ordinal); err != nil { return imported, err }
+			if !item.HARPage.valid() {
+				return imported, fmt.Errorf("invalid archived HAR page attribution")
+			}
+			if _, err := tx.Exec(`INSERT INTO har_page_attribution(exchange_id,state,ordinal) VALUES(?,?,?)`, item.ID, item.HARPage.State, item.HARPage.Ordinal); err != nil {
+				return imported, err
+			}
 		}
-		if len(item.CaptureID)>128 { return imported,fmt.Errorf("archived capture ID too long") }
-		if item.CaptureID!="" {
-			if _,err:=tx.Exec(`INSERT INTO capture_attribution(exchange_id,capture_id) VALUES(?,?)`,item.ID,item.CaptureID);err!=nil{return imported,err}
+		if len(item.CaptureID) > 128 {
+			return imported, fmt.Errorf("archived capture ID too long")
+		}
+		if item.CaptureID != "" {
+			if _, err := tx.Exec(`INSERT INTO capture_attribution(exchange_id,capture_id) VALUES(?,?)`, item.ID, item.CaptureID); err != nil {
+				return imported, err
+			}
 		}
 		for _, hash := range []string{item.ReqBlob, item.RespBlob} {
 			if hash != "" {

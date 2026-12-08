@@ -162,4 +162,3 @@ func TestToolExecutionJournalGracefulReleaseQuarantinesRunningCall(t *testing.T)
 		t.Fatalf("released operation was automatically replayed: %v", err)
 	}
 }
-

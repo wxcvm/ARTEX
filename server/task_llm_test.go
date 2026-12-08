@@ -729,4 +729,3 @@ func TestTaskLLMRuntimeErrorRecognizesJournalAdmissionFailures(t *testing.T) {
 		t.Fatal("ordinary provider errors were misclassified as task-runtime failures")
 	}
 }
-

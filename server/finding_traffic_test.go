@@ -125,16 +125,18 @@ func TestFindingTrafficToolUpgradePreservesCustomization(t *testing.T) {
 			t.Fatalf("custom configuration overwritten: %+v", tool)
 		}
 	}
+	// reporter 已下线：改用实际存在且绑着证据工具的 exploit 来验证同一语义
+	// （一次性迁移补绑读者，但不能覆盖用户后来的解绑）。
 	reader, _ := pg.GetTool("get_finding_traffic")
-	if reader.Enabled || !contains(reader.Agents, "reporter") {
+	if reader.Enabled {
 		t.Fatal("reader should be bound without enabling it")
 	}
-	if err := pg.RemoveAgentFromTool("reporter", "get_finding_traffic"); err != nil {
+	if err := pg.RemoveAgentFromTool("exploit", "get_finding_traffic"); err != nil {
 		t.Fatal(err)
 	}
 	s.seedFindingTrafficTools()
 	reader, _ = pg.GetTool("get_finding_traffic")
-	if contains(reader.Agents, "reporter") {
+	if contains(reader.Agents, "exploit") {
 		t.Fatal("restart overwrote user's unbinding")
 	}
 	if got, _ := pg.CurrentPrompt(worker.ID); got != "USER CUSTOM PROMPT" {
@@ -300,7 +302,7 @@ func TestFindingTrafficArchiveV3RoundTripAndRetry(t *testing.T) {
 	if err := s.m.pg.OrderFindingScreenshots(ctx, f.FindingID, []string{secondShot.ID, screenshot.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.m.pg.ReplaceFindingReproduction(ctx, f.FindingID, []db.FindingReproductionStep{{Title:"Archive fixture step", Observation:"Saved observation", BindingID:i64s(bindingID)}}); err != nil {
+	if err := s.m.pg.ReplaceFindingReproduction(ctx, f.FindingID, []db.FindingReproductionStep{{Title: "Archive fixture step", Observation: "Saved observation", BindingID: i64s(bindingID)}}); err != nil {
 		t.Fatal(err)
 	}
 	finding, err := s.m.pg.GetFinding(f.FindingID)

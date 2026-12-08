@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"net"
 	"strconv"
 	"strings"
@@ -109,6 +110,23 @@ func (s *AssetStore) AddAutoScope(taskID int64, assetType, domain, rawURL, ip st
 	if taskID <= 0 {
 		return nil
 	}
+
+	// ── 归属校验（治"打着打着打到别的网站去了"）──
+	//
+	// 自动入范围必须归属于任务基线（source=agent/manual 的那几条）。
+	// 基线不受 auto 污染，拿它当判据是稳的。
+	//
+	// 拦下来的典型情况：
+	//   · worker 在页面里顺手看到第三方域名（min.io 的 JS、CDN、外链文档）
+	//   · 从证书 SAN / 同 IP 旁站 摸出来的无关域名
+	//   · 公共基础设施（见 scope_guard.go 的 publicHostSuffixes）
+	//
+	// 这些资产照样留在 assets 表（可以引用、可以分析），只是不进 task_scope，
+	// planner 就不会把它们的当"目标"派意图去打。
+	if !s.autoScopeAllowed(taskID, assetType, domain, rawURL, ip) {
+		return nil
+	}
+
 	switch assetType {
 	case "root_domain":
 		if d := DomainKey(domain); d != "" {
@@ -206,6 +224,8 @@ func (s *AssetStore) AddAgentScope(taskID int64, kind, value, reason, source str
 		}
 		ts.Net = v
 	case "icp", "keyword":
+		// 注意:keyword 范围行登记后不参与覆盖度分母(covTargetCTE 没有 keyword 的
+		// 匹配谓词),目前是死规则,见 ROADMAP.md;icp 有匹配谓词,正常计入。
 		parsed, err := ParseScopeInput(ScopeInput{Kind: kind, Value: value})
 		if err != nil {
 			return ts, err
@@ -301,6 +321,8 @@ func (s *AssetStore) CoverageEnabled(taskID int64) bool {
 }
 
 // task_scope→assets match predicate, reused by the count / by-type / untested queries. $1=taskID.
+// 注意:kind='keyword' 的范围行故意没有出现在这里——keyword 不参与覆盖度分母
+// (死规则,见 ROADMAP.md);但它仍计入 Coverage.ScopeRows(范围未锚定判定)。
 const covTargetCTE = `
 target AS (
   SELECT DISTINCT a.id, a.type,
@@ -642,4 +664,131 @@ ORDER BY t.id LIMIT $`+limPos+` OFFSET $`+offPos, pageArgs...)
 		out = append(out, a)
 	}
 	return out, total, rows.Err()
+}
+
+// autoScopeAllowed 判断一条自动发现的资产能不能进任务范围。
+//
+// 返回 true = 放行（写入范围）；false = 拒绝（不写，但资产本身仍留在 assets 表）。
+func (s *AssetStore) autoScopeAllowed(taskID int64, assetType, domain, rawURL, ip string) bool {
+	// 抽出要判的域名和 IP
+	host := strings.TrimSpace(domain)
+	if host == "" && rawURL != "" {
+		host, _, _ = parseURL(normalizeURL(rawURL))
+	}
+	host = DomainKey(host)
+	targetIP := strings.TrimSpace(ip)
+
+	// 公共基础设施直接拒 —— 无论基线是什么。
+	// worker 打开了 min.io 的文档页，那页面上的链接不可能是目标资产。
+	if isPublicHost(host) {
+		return false
+	}
+
+	bases, err := s.baseScopes(taskID)
+	if err != nil {
+		// DB 抖动不能当成"没有范围"放行 —— fail-closed，让人看到错误。
+		log.Printf("[scope] task %d 读基线失败，本次不放行自动入范围: %v", taskID, err)
+		return false
+	}
+	if len(bases) == 0 {
+		// 没有基线（老任务 / 手工建的任务没填范围）→ 以前是直接放行，
+		// 等于"0 条基线 / N 条 auto"，607 那套污染原样复现且毫无迹象。
+		//
+		// 现在 fail-closed：不放行，并打一条日志说明怎么修。运行时会看到
+		// 「范围外资产不进 task_scope」，但任务本身照常跑 —— 只是覆盖面
+		// 不再无限膨胀。要恢复就得在任务详情里补一条范围（根域或子域）。
+		log.Printf("[scope] task %d 没有任何基线（task_scope 里 source=agent/manual 为空），"+
+			"自动入范围已停用。需要在任务详情 → 测试范围 里补一条根域/子域再继续。", taskID)
+		return false
+	}
+
+	sb := loadScopeBases(bases)
+	return sb.belongs(host, targetIP)
+}
+
+// TaskScopeExpanded 返回该任务的范围行，并把 kind=company 的展开成该公司
+// 名下的 domain / net（company_scope 表）。
+//
+// 用途：RoE 的 scopeRulesFromRows 只认 domain/cidr/icp 三种 kind，company 和
+// keyword 会被静默跳过 —— 于是「add_task_scope(kind=company)」这种推荐姿势
+// 登记完范围后，出口守卫一条规则都看不见，Check 恒 ScopeUnknown 全放行，
+// 连 warn 日志都没有。用户以为自己登记了。
+//
+// keyword 仍然无法展开（它是提示性的自由文本），但会作为一条 kind=keyword
+// 透传，让 matcher 知道"有规则但判不了"，按 ask 处理而不是直接放行。
+func (s *AssetStore) TaskScopeExpanded(taskID int64) ([]TaskScope, error) {
+	if taskID <= 0 {
+		return nil, nil
+	}
+	// company_id 必须选出来：下面靠 ts.CompanyID != nil 判断这一行是不是
+	// 「关联企业」那种要展开的 scope。漏了它 CompanyID 恒为 nil，展开分支
+	// 永远不执行 —— 表现就是关联公司的资产在 graph_overview 里能看到，
+	// add_intent 却被「不在本任务范围内」拦掉。
+	rows, err := s.db.Query(`
+SELECT id, task_id, kind, COALESCE(domain,''), COALESCE(net::text,''), COALESCE(value,''), COALESCE(source,''), company_id
+FROM task_scope WHERE task_id=$1 ORDER BY id`, taskID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]TaskScope, 0, 16)
+	companyIDs := make([]int64, 0, 4)
+	for rows.Next() {
+		var ts TaskScope
+		if err := rows.Scan(&ts.ID, &ts.TaskID, &ts.Kind, &ts.Domain, &ts.Net, &ts.Value, &ts.Source, &ts.CompanyID); err != nil {
+			return nil, err
+		}
+		if ts.Kind == "company" && ts.CompanyID != nil {
+			companyIDs = append(companyIDs, *ts.CompanyID)
+			continue
+		}
+		out = append(out, ts)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(companyIDs) == 0 {
+		return out, nil
+	}
+
+	// 展开 company_scope
+	crows, err := s.db.Query(`
+SELECT id, company_id, kind, COALESCE(domain,''), COALESCE(net::text,''), COALESCE(value,'')
+FROM company_scope WHERE company_id = ANY($1)`, companyIDs)
+	if err != nil {
+		return out, nil // 展开失败不影响主流程，返回已读到的部分
+	}
+	defer crows.Close()
+	for crows.Next() {
+		var (
+			id     int64
+			cid    int64
+			kind   string
+			domain string
+			netStr string
+			value  string
+		)
+		if err := crows.Scan(&id, &cid, &kind, &domain, &netStr, &value); err != nil {
+			continue
+		}
+		switch kind {
+		// company_scope 里域名类条目存的是 kind="domain"（企业台账 AddScopeInputs
+		// 用的就是这个名字），展开时必须一并认 —— 只认 root_domain/subdomain
+		// 的话，公司名下最关键的域名范围整块漏掉，展开结果只剩 ip/cidr/icp。
+		case "domain", "root_domain", "subdomain":
+			if domain != "" {
+				out = append(out, TaskScope{Kind: "root_domain", Domain: domain, Source: "company"})
+			}
+		case "ip", "cidr":
+			if netStr != "" {
+				out = append(out, TaskScope{Kind: "cidr", Net: netStr, Source: "company"})
+			}
+		case "icp":
+			if value != "" {
+				out = append(out, TaskScope{Kind: "icp", Value: value, Source: "company"})
+			}
+		}
+	}
+	return out, nil
 }

@@ -13,6 +13,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -24,6 +25,13 @@ type Store struct {
 	DB      *db.DB
 	Traffic *traffic.Traffic
 	Dir     string
+
+	// OnMerged, if set, is invoked once after Record commits a 档 A merge into an
+	// existing confirmed finding. The db layer cannot import server, so the caller
+	// (server 装配处) injects the C2 增量重验 hook here — same injection pattern
+	// as the agent ToolSet's notifyFinding. Errors inside the callback must not
+	// fail the already-committed record; implementors should log instead.
+	OnMerged func(findingID int64)
 }
 
 func New(pg *db.DB, tr *traffic.Traffic, dir string) *Store {
@@ -106,6 +114,12 @@ func (s *Store) writeBody(r io.Reader, expectedLength int64, expectedHash string
 	}
 	if err = os.Rename(f.Name(), path); err != nil {
 		return "", err
+	}
+	// 目录项 fsync：POSIX 上让 rename 持久化。Windows 不允许对目录句柄调
+	// FlushFileBuffers（os.Open 拿到的是只读句柄，Sync 直接 Access is denied），
+	// 而 NTFS 的元数据日志本身就保证 rename 的可见性/持久性 —— 那里跳过。
+	if runtime.GOOS == "windows" {
+		return hash, nil
 	}
 	d, err := os.Open(filepath.Dir(path))
 	if err != nil {
@@ -195,6 +209,10 @@ func (s *Store) Record(ctx context.Context, in db.RecordFindingInput, refs []db.
 		out, err = db.RecordFindingTx(ctx, tx, in, prepared)
 		return err
 	})
+	// C2:合并成功后触发对该 finding 的增量重验(事务已提交,回调失败不影响主流程)。
+	if err == nil && out != nil && out.Merged && s.OnMerged != nil {
+		s.OnMerged(out.FindingID)
+	}
 	return
 }
 

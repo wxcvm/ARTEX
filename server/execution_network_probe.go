@@ -31,9 +31,9 @@ func recordModeBProbe(verification, finalExit, actualEgress string) time.Time {
 	modeBProbeState.Lock()
 	modeBProbeState.snapshot = modeBProbeSnapshot{
 		Verification: verification,
-		FinalExit: finalExit,
+		FinalExit:    finalExit,
 		ActualEgress: actualEgress,
-		ObservedAt: now,
+		ObservedAt:   now,
 	}
 	modeBProbeState.Unlock()
 	return now

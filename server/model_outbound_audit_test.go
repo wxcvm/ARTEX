@@ -19,20 +19,34 @@ func TestModelOutboundAuditAuthentication(t *testing.T) {
 	request := func(jwt, bridge string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest(http.MethodGet, "/api/privacy/model-outbound", nil)
-		if jwt != "" { r.Header.Set("Authorization", "Bearer "+jwt) }
-		if bridge != "" { r.Header.Set("X-Artex-Privacy-Token", bridge) }
+		if jwt != "" {
+			r.Header.Set("Authorization", "Bearer "+jwt)
+		}
+		if bridge != "" {
+			r.Header.Set("X-Artex-Privacy-Token", bridge)
+		}
 		handler.ServeHTTP(w, r)
 		return w
 	}
-	if got := request("", ""); got.Code != http.StatusUnauthorized { t.Fatalf("anonymous status=%d", got.Code) }
-	if got := request("", bridgeToken); got.Code != http.StatusUnauthorized { t.Fatalf("scoped token status=%d", got.Code) }
+	if got := request("", ""); got.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous status=%d", got.Code)
+	}
+	if got := request("", bridgeToken); got.Code != http.StatusUnauthorized {
+		t.Fatalf("scoped token status=%d", got.Code)
+	}
 	token, err := signJWT(s.jwtKey)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	got := request(token, "")
 	if got.Code != http.StatusOK || got.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("authenticated status=%d cache=%q", got.Code, got.Header().Get("Cache-Control"))
 	}
 	var snapshot agent.ModelOutboundSnapshot
-	if err := json.Unmarshal(got.Body.Bytes(), &snapshot); err != nil { t.Fatal(err) }
-	if snapshot.Capacity != 256 || snapshot.Events == nil { t.Fatal("invalid audit snapshot") }
+	if err := json.Unmarshal(got.Body.Bytes(), &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Capacity != 256 || snapshot.Events == nil {
+		t.Fatal("invalid audit snapshot")
+	}
 }

@@ -23,7 +23,7 @@ func TestLLMTestValidatesUserAgent(t *testing.T) {
 	t.Cleanup(fake.Close)
 	s := &Server{}
 	post := func(ua string) *httptest.ResponseRecorder {
-		body, _ := json.Marshal(map[string]any{"provider":"anthropic","model":"m","base_url":fake.URL,"api_key":"k","streaming":false,"user_agent":ua})
+		body, _ := json.Marshal(map[string]any{"provider": "anthropic", "model": "m", "base_url": fake.URL, "api_key": "k", "streaming": false, "user_agent": ua})
 		req := httptest.NewRequest(http.MethodPost, "/api/llm/test", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		rec := httptest.NewRecorder()
@@ -34,7 +34,7 @@ func TestLLMTestValidatesUserAgent(t *testing.T) {
 		t.Fatalf("invalid UA: status %d hits %d body %s", rec.Code, hits.Load(), rec.Body.String())
 	}
 	const want = "ARTEX-Gateway/1.0"
-	if rec := post("  "+want+"  "); rec.Code != 200 {
+	if rec := post("  " + want + "  "); rec.Code != 200 {
 		t.Fatalf("valid UA: status %d body %s", rec.Code, rec.Body.String())
 	}
 	if got, _ := gotUA.Load().(string); hits.Load() != 1 || got != want {

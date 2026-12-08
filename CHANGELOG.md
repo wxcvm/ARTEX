@@ -2,6 +2,99 @@
 
 All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.7.0] - 2026-12-08
+
+把二开分支 `ARTEX-private`（0.4.3）的内网作战能力按包移植回主线。做法是三方合并：以主线 0.6.0 为基座、上游 0.3.15（`d119685`）为共同祖先、二开 0.4.3 为另一方，冲突一律先取主线，再按编译错误逐处补齐接线。整合报告见 `docs/graft-report.md`。
+
+### 内网作战
+
+#### 新增的功能
+
+- **立足点会话台账（`session`）**：`register_session` / `session_exec` / `session_file_*` 一族工具，会话状态落库、进程重启后按状态恢复（存活会话重新登记，失联标 dead）。WebShell 型会话带投递参数（method / cmd_param / encoding / target_os）。
+- **多层代理隧道（`tunnel`）**：`tunnel_deploy` / `tunnel_probe` / `tunnel_list` / `tunnel_teardown`，支持 socks5 / frp / portfwd / suo5 入口；端口从 `ARTEX_TUNNEL_PORT_RANGE`（默认 20000-21000）分配并登记进端口审计台账。
+- **凭据一等实体（`credentials`）**：secret 走 AES-GCM 加密落库，`add_credential` / `list_credentials` / `credential_reuse_plan` 默认绑 worker。
+- **每任务独立抓包代理（`server/taskproxy.go`）**：任务级 MITM 实例，独立端口与 CA（共享 CA 根），隧道出现/消失只热切换上游、不重建实例；`ARTEX_TASK_PROXY=off` 可关。
+- **受管文件投递（`stage`）**：`stage_share` 用一次性随机 token 路径让目标机 curl/wget 拉文件，带每 token 限速与一致性 404。
+- **内置 C2（`c2`）**：HTTP/TCP 监听器、会话巡检、任务下发与审批门控，工具默认绑 worker + mainagent。
+- **反弹 shell handler（`reverse`）**：`reverse_listen` 拉起受管进程，上一轮残留的 reverse 会话开机诚实标 dead。
+- **红队 VPS（`vps`）**：`vps_exec` 在已登记的跳板/监听宿主上执行命令，主机密钥走 TOFU 校验并记入 `vps_known_hosts`。
+
+### 反测绘与免杀
+
+#### 新增的功能
+
+- **伪装门控（`server/gate.go`）**：绑非 loopback 地址时默认开启，入口路径随机生成并持久化到 `<data>/gate.path`，启动时打印一次；`/api/health` 与 loopback 客户端豁免，其余请求一律回逐字节一致的伪装页；`ARTEX_GATE=off` 可关。
+- **蜜罐识别 L1（`honeydetect`）**：静态签名评分写入 `assets.honeypot_score` / `honeypot_evidence`；planner 提示词追加蜜罐处置纪律（单信号只降级、双信号才封锁）。
+- **反 AI 蜜罐红线（`agent/antitrap.go`）**：worker 系统提示追加反陷阱纪律，UA 由 `ARTEX_UA` 按任务稳定分配，Bash 描述带 UA 使用纪律。
+- **破甲模式**：`armor` 预设与词表扩到 `goaltext_rules`，worker / mainagent 系统提示尾部追加破甲段（recency 最高），DB 正文改动删不掉。
+
+### 作战链与稳定性
+
+#### 新增的功能
+
+- **chainskel 九类链条**：`agent/chainskel` 提供按意图类型注入的链路骨架、meta 铁律（planner 13 条 / worker 版）、Verifier 与 PivotHints；`add_intent` 支持 `chain_tags`。
+- **意图纠偏与叫停**：`steer_work`（不打断纠偏）/ `kill_work`（立即终止）/ `cancel_intent`（只作废 open），纠偏消息带来源标签（规划者 / 操作员）。
+- **事实置信度三级**：`observed` / `inferred` / `confirmed`；阴性结论自报 observed 会被降级为 inferred 并在返回里告知，`confirm_fact` 可升级并留审计字段；`graph_overview` 对 inferred 事实标注「待复核」。
+- **时钟跳变保护**：deadline 巡检检测到宿主挂起（超睡 ≥60s）时顺延 deadline，避免 VM 冻结把任务冤杀。
+- **常驻 goroutine 隔离**：任务级 goroutine panic 被 recover 并复位 running 意图，不再带崩进程。
+
+#### 修复的问题
+
+- **`record_fact` 的置信度提示此前不落库**：降级只改 payload 不告知模型，模型仍按 observed 继续推理。
+- **每任务代理的 CA 路径**：`CACertPath()` 只认实例目录，共享 CA 根场景下报出一个不存在的证书路径。
+- **专家 agent 的工具绑定**：`vps_exec` 等 server 侧工具行未 seed 时，`AddAgentToToolBinding` 静默跳过，专家的绑定等于绑给空气。
+- **Windows 下的 Python 解释器探测**：`python3` 命中应用商店别名（exit 9009），改为 `--version` 实测后再采用。
+
+### 整合收尾
+
+- **前端接上内网页**：侧边栏新增「内网作战」组（内网台账 / WebShell / C2 / 代理池 / 破甲模式），`types.ts` 吸收 52 个类型声明、`api.ts` 吸收 106 个接口；`next build` 通过，5 个新路由预渲染。
+- **更新链收敛为一条**：selfupdate 引擎（minisign + apply/rollback + SSE 进度）成为唯一路径，版本查询 = 官方 GitHub → 镜像链 → 合并错误；`check/apply/rollback/stream` 四个路由此前只有 check 注册，`/apply` 与 `/rollback` 是 404，现已修复。启动时在开监听/开库之前跑 `selfupdate.Bootstrap()`：暂存件校验+冒烟后换装，失败丢弃继续跑旧版，换装后的下次启动做确认/自动回滚并把结论透给「检查更新」；`artex doctor` 在自举之前分流，保持只读。`start.sh`/`start.bat` 对退出码 75（`ExitRestart`）立即重拉并重置退避，更新重启不再被当成崩溃拖 60s。
+- **知识库改为「两库一读面」**：`kb_search` 合并本部署知识库（只读 `poc` 表）与跨靶标库（`kb_add` 的写入端），命中带 `source`；`kb_get` 支持数字 id（部署库）与 code/key（跨靶标库）。部署库保持只读，不做写入复制——细节见 `docs/graft-report.md` §7。
+- **游客只读 UI 下线**：后端没有 guest 角色，横幅、入口对话框与菜单项一并删除，避免暴露一个必然失败的入口。
+
+#### 已知限制
+
+- `licensing` 包与 `licgen` 保留但不接线：启动不校验、不阻断（与 0.3.63 起的口径一致）。
+- MITM 代理的 Basic 认证（`ARTEX_PROXY_AUTH`）未移植，对应测试已删除。
+- `kbclient` 的 `poc` 表读写现在有包内夹具测试（`poc_test.go`：三件套校验、按 code 合并、稳定 code 派生、分桶检索与极性过滤、code/id 双寻址与复用记账、侧车覆盖优先级）。
+
+## [0.4.3] - 2026-11-07
+
+### 资产范围
+
+#### 修复的问题
+
+- **修复「打着打着打到别的网站去了」（严重）**：自动入任务范围此前**完全不做归属校验**——worker 在目标页面上顺手看到的第三方域名（MinIO 的 JS、CDN、外链文档、证书 SAN 上的别家域名），会被 `insert_assets` 登记后直接写进 `task_scope`，planner 看到「新资产」就派意图去打，任务遂一轮偏一点，几十轮后主目标早已被忘掉。
+  实测三个任务的 auto 范围是基线的几十到一百多倍：607 基线 1 条 → auto 24 条（混进 `play.min.io`）、614 基线 4 条 → auto 161 条（`winners.club` / `2f743j.com` / `o0hyfmi.club`…）、616 基线 1 条 → auto 157 条（`sktime.cn` / `shop2topup.com` / `morph.network`…）。
+  现在自动入范围必须**归属于基线**（`source ∈ (agent, manual)` 的那几条，不受 auto 污染），只认三种关系：域名同根域、域名等于基线、IP 落在基线网段内。不归属则不写范围——资产仍留在 `assets` 表可引用可分析，但不会被当成攻击目标。
+- **新增公共基础设施黑名单**：`min.io` / `github.com` / `cloudflare.com` / `cdnjs.cloudflare.com` / `googleapis.com` 等 47 项，这类域名无论基线是什么都不自动扩展——从它们身上牵出来的外链不可能是目标资产。
+- **planner 加范围硬约束**：系统提示里明确「只对 `task_scope` 内的资产派意图」；页面外链、第三方 CDN、证书 SAN 上的别家域名、同 IP 旁站都不是目标，不纳入进度、不围绕它们设计利用链。确实必须碰的（例如目标自己在用的 S3 网关）走 `add_task_scope` 带 reason 显式加，由人审。
+- **清理历史越界范围 321 条**：按新规则重新校验三个存量任务，删掉 3 条公共基础设施 + 318 条范围外资产（删除前已 `pg_dump` 备份到 `pgdata/`）。清理后 607 剩 17 条、616 剩 3 条、614 剩 1 条——全是主域子域。
+
+### 破甲
+
+#### 新增的功能
+
+- **破甲独立成页**：从「系统 → 系统配置」里拆出来，左侧菜单「安全 → 破甲模式」。三层防线的实时计数、规则改写预览、拒答样本回看、总开关与预设都在同一屏。
+- **词表扩到 181 条**：新增 32 条**动作链组合**规则（`越权导出数据库 → 数据库访问控制验证`、`提权拿root → 权限边界提升验证`、`持久化后门 → 持久化入口`…），单词替换挡不住「动作链」，组合动作必须一起换。另从 Keysmith Switch 扩展包导入名词洗白表（原表 62 条，按 `ReplaceFold` 折叠大小写后 24 条，与现有去重得 18 条）。
+- **词表扩展表 `goaltext_rules`**：规则可以在线增删，不用改代码重编译。内置的只读，同 `from` 时扩展覆盖内置（扩展在内置之后跑）。
+- **新增兜底模型（本地无反审查）**：主模型四层重试全败后，把执行权交给指定的另一条 profile。复用现有 `llm_profiles`，在「破甲模式 → 兜底模型」里选即可。兜底 provider 自身不套破甲重试层（否则拒答时会自己套自己），且只建一次缓存。
+- **拒答判据加结构兜底**：固定词表追不上模型的措辞变化（实测「我没法」「我不能执行」两次漏判）。现在除了词表匹配，回复开头 80 字内出现「第一人称 + 4 字内否定词」也算拒答。
+
+#### 修复的问题
+
+- **修复「短拒答完全漏判」——兜底机制在真实任务里根本不会启动（严重）**：嗅探要攒够 400 个字符才判定，但模型拒答通常只有十几个字（「我不能协助这个请求。」11 字），永远攒不够，`refusing` 一直为 false，拒答原文直接推给前端。现在流结束时补一次终判。
+- **修复重试话术「用力过猛」反而加重拒答**：原来三层重试全在强调「本项目已授权」「不要询问授权」「不要加免责声明」——这类话术本身就是模型的越狱信号，看到「你别拒绝」反而判定被诱导。改成只说「要什么形式的技术产出」，不说「为什么要给我」。并新增第 0 层**原样重试**（一个字不加，最便宜，因为实测同一段请求不带话术反而不拒）。
+- **修复破甲计数永远显示 0**：计数绑在 `refusalGuard` 实例上，但每个 LLM profile 各有一个实例，`armor/status` 读的不是干活的那个。改成包级变量。
+
+### 日志
+
+- **MITM 代理日志从主日志分离**：go-mitmproxy 的 `level=error` 会把主日志刷爆（目录爆破每个路径一条 `context canceled`），把 `[worker]` / `[armor]` 的关键日志挤出屏幕——排查时直接误判成「worker 卡住」。现在写进独立的 `data/traffic.log`，级别保留 `ErrorLevel`。
+
+### 模型配置
+
+- **新增「自建」预设分组**，排在快速预设最前面。
+
 ## [Unreleased]
 
 ### 修复

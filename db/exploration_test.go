@@ -295,7 +295,6 @@ func TestNodesPageQueryMatchesID(t *testing.T) {
 	}
 }
 
-
 func TestIntentClaimTokenFencesStaleExecution(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
