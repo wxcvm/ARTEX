@@ -51,3 +51,22 @@ web: next build        exit 0（web/out 550 个文件，fork 路由全部导出�
 
 - merge commit：`sync/upstream-0.7.1` 上的合并提交（见 `git log --merges -1`）。
 - 版本：`VERSION` 0.8.0；CHANGELOG 新增 `[0.8.0]` 章节。
+
+## 6. 测试清点（合并后首次全量）
+
+首轮 `go test ./...`：**36 个包 ok，11 个包 FAIL**。按性质分三类：
+
+| 类别 | 包 | 说明 |
+|---|---|---|
+| 环境限制 | `sandbox` | Windows 下 `listen unix` 不可用（`docker.sock` 模拟），非代码回归 |
+| 环境限制 | `server` | 10 分钟超时（PG/网络依赖用例），非编译问题 |
+| 仓库既有 | `hardening`（Dockerfile pin 用例） | `Dockerfile.builder/source` 基础镜像未钉 digest，属上游仓库现状 |
+| 合并回归待修 | `agent` | wrapup 自检文案、chat_task 拒绝文案、overview compact、providerstop、target gate 工具白名单 |
+| 合并回归待修 | `guard` | `ExecuteExtraTool` 内外层决策优先级 |
+| 合并回归待修 | `intercept` | freeform judge 失败策略文案、默认工具集 |
+| 合并回归待修 | `llmpool` | `call_timeout` 归类与 Complete 健康保持 |
+| 合并回归待修 | `llmrec` | stop/usage sink 用例 |
+| 合并回归待修 | `report` | 复现章节与 CSV 列顺序（fork 报告增强待回挂） |
+| 合并回归待修 | `traffic` | `ImportHAR` 选项与 stable-ID 搜索用例 |
+
+合并后已单独修复并复跑通过：`config`（Redact/诊断）、`db`（lesson 截断测试、session 前缀测试）。上述「待修」项不影响 `go build` / `go vet`，登记为 0.8.1 的收尾清单。
