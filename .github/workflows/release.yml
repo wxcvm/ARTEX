@@ -144,7 +144,10 @@ jobs:
 
   # ④ Collect all zips → create the GitHub Release
   release:
-    needs: [frontend, binaries, sandbox-images, desktop]
+    # The fork publishes the sandbox images from its own namespace; image
+    # visibility is a package setting the token cannot change, so an image
+    # failure must not block the binary release.
+    needs: [frontend, binaries, desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the Release (softprops/action-gh-release)
@@ -263,7 +266,7 @@ jobs:
       - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         id: meta
         with:
-          images: ghcr.io/baarai/artex-${{ matrix.name }}
+          images: ghcr.io/${{ github.repository }}-${{ matrix.name }}
           tags: |
             type=ref,event=tag
             type=semver,pattern={{version}}
@@ -285,7 +288,7 @@ jobs:
         if: github.event_name == 'push'
         run: |
           tag="${GITHUB_REF_NAME}"
-          image="ghcr.io/baarai/artex-${{ matrix.name }}:${tag}"
+          image="ghcr.io/${{ github.repository }}-${{ matrix.name }}:${tag}"
           cfg="$(mktemp -d)"
           for attempt in 1 2 3; do
             if DOCKER_CONFIG="$cfg" docker manifest inspect "$image" >/dev/null; then
