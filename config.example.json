@@ -19,5 +19,8 @@
   },
 
   "_comment_skill_dir": "Skill root directory (one skill per subdirectory, each with a SKILL.md). Precedence: environment variable ARTEX_SKILL_DIR > this field > default (skills/ next to the executable). Leave empty or delete this field to use the default. Relative paths resolve against the current working directory.",
-  "skill_dir": "/opt/artex/skills"
+  "skill_dir": "/opt/artex/skills",
+
+  "_comment_knowledge_dir": "Optional knowledge base: directory containing knowledge.db, opened read-only. Precedence: environment variable ARTEX_KB_DIR > this field > empty (feature off).",
+  "knowledge_dir": ""
 }
