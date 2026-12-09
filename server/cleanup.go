@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Autumn-27/artex/internal/staged"
 )
 
 // 垃圾清理：任务/对话删除后残留的文件没有统一回收口，这里做一次“只删确定无主”
@@ -117,19 +119,42 @@ func (s *Server) postCleanup(w http.ResponseWriter, r *http.Request) {
 		freed   int64
 		failed  []string
 	)
+	// 批量删除走两阶段：先全部 rename 进暂存区，全部成功才真正删除。
+	// 任一项失败则整体回滚 —— 清理要么全做完，要么一个都不动。
+	// （设计取自 ARTEX 0.4.8 的 traffic.HostDeleteStage：Deleted/Rollback/Commit。）
+	trash := filepath.Join(s.m.dir, ".cleanup-trash")
+	_ = os.RemoveAll(trash) // 上一轮异常退出留下的暂存
+	batch, err := staged.New(trash)
+	if err != nil {
+		writeErr(w, 500, "准备暂存目录失败: "+err.Error())
+		return
+	}
 	for _, t := range targets {
 		if !want[t.entry.Key] {
 			continue
 		}
 		for _, p := range t.paths {
+			if _, statErr := os.Lstat(p); statErr != nil {
+				continue // 扫描之后被别的进程删掉了
+			}
 			size := pathSize(p)
-			if err := os.RemoveAll(p); err != nil {
-				failed = append(failed, filepath.Base(p)+": "+err.Error())
+			if addErr := batch.Add(p); addErr != nil {
+				failed = append(failed, filepath.Base(p)+": "+addErr.Error())
 				continue
 			}
 			deleted++
 			freed += size
 		}
+	}
+	if len(failed) > 0 {
+		if rbErr := batch.Rollback(); rbErr != nil {
+			log.Printf("[cleanup] 回滚失败: %v", rbErr)
+			failed = append(failed, "回滚失败: "+rbErr.Error())
+		}
+		deleted, freed = 0, 0
+		log.Printf("[cleanup] %d 项移入暂存失败，已整体回滚，未删除任何文件", len(failed))
+	} else if commitErr := batch.Commit(); commitErr != nil {
+		failed = append(failed, "提交删除失败: "+commitErr.Error())
 	}
 	log.Printf("[cleanup] 删除 %d 项，释放 %.1f MB，失败 %d 项", deleted, float64(freed)/1048576, len(failed))
 	writeJSON(w, 200, map[string]any{
