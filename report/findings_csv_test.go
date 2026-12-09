@@ -60,18 +60,26 @@ func TestFindingsCSVUntrustedFieldsAreText(t *testing.T) {
 		t.Fatalf("unexpected CSV shape: %q", rows)
 	}
 	got := rows[1]
-	for index, want := range map[int]string{
-		0: "42",
-		1: "'" + f.Name,
-		2: "'" + f.VulnClass,
-		3: db.SeverityHigh,
-		4: db.FindingPending,
-		5: "'" + f.TaskDescription,
-		7: "'" + f.Summary,
-		8: "0",
+	h := csvHeader(t, rows[0])
+	for name, want := range map[string]string{
+		"ID":                     "42",
+		"Name":                   "'" + f.Name,
+		"Class":                  "'" + f.VulnClass,
+		"Severity":               db.SeverityHigh,
+		"Status":                 db.FindingPending,
+		"Report Stage":           "none",
+		"Task":                   "'" + f.TaskDescription,
+		"Found At":               now.Format("2006-01-02 15:04:05"),
+		"Summary":                "'" + f.Summary,
+		"Traffic Evidence Count": "0",
 	} {
+		index, ok := h[name]
+		if !ok {
+			t.Errorf("CSV header missing %q: %v", name, rows[0])
+			continue
+		}
 		if got[index] != want {
-			t.Errorf("CSV col %d = %q, want %q", index, got[index], want)
+			t.Errorf("CSV col %q = %q, want %q", name, got[index], want)
 		}
 	}
 	if !strings.HasPrefix(f.Name, "=") || f.Summary != "=1+1" {

@@ -91,7 +91,7 @@ const genericWrapUpDefault = "You are about to be terminated because your budget
 // used by the admin UI as the "restore default" value and empty-field placeholder.
 func WrapupDefault(agentKey string) string {
 	if d, ok := wrapupDefaults[agentKey]; ok {
-		return d
+		return withWrapupSelfCheck(agentKey, d)
 	}
 	return genericWrapUpDefault
 }
@@ -133,10 +133,28 @@ func resolveWrapupTurns(agentKey string) int {
 // (reads DB live), so edits apply on the next run without a restart.
 func wrapupSettlement(agentKey string, disabledTools []string) *harness.Settlement {
 	return &harness.Settlement{
-		Prompt:        resolveWrapup(agentKey),
+		Prompt:        withWrapupSelfCheck(agentKey, resolveWrapup(agentKey)),
 		DisabledTools: disabledTools,
 		MaxTurns:      resolveWrapupTurns(agentKey),
 	}
+}
+
+// wrapupSelfCheck is the code-fixed closing self-check: the reflective habit
+// becomes a mandatory step instead of good advice. Appended at the tail, so
+// editing the DB body cannot remove it. Worker only — all four questions are
+// about "this intent", which planner/mainagent do not have.
+const wrapupSelfCheck = "\n\n结束前对照自检：① 本意图的结论已 record_fact？② 判据是否真实可复现（还是单次/间接证据）？③ 当前是「被墙」（同质响应/统一拦截）还是「此路不通」（原理不通）？④ 下一步建议换什么维度（参数/信道/漏洞类/入口）？把自检结论并入最后那句总结。"
+
+// withWrapupSelfCheck appends the code-fixed self-check to the worker's wrap-up
+// prompt; other agents are returned unchanged.
+func withWrapupSelfCheck(agentKey, prompt string) string {
+	if agentKey != "worker" {
+		return prompt
+	}
+	if strings.Contains(prompt, "结束前对照自检") {
+		return prompt // already appended (e.g. the admin restored the default text)
+	}
+	return prompt + wrapupSelfCheck
 }
 
 // ---------- Task-level timeout wrap-up prompts (see the task-level timeout and wrap-up design doc) ----------
@@ -232,7 +250,7 @@ func resolveTaskTimeoutTurns(agentKey string) int {
 // The PromptByReason handed to harness picks at settlement time by the [actual]
 // reason — no mismatch at build time.
 func wrapupSettlementForTask(agentKey string, disabledTools []string, clamped bool) *harness.Settlement {
-	perRun := resolveWrapup(agentKey)
+	perRun := withWrapupSelfCheck(agentKey, resolveWrapup(agentKey))
 	st := &harness.Settlement{
 		Prompt:        perRun, // fallback (also the value for both reasons when not clamped)
 		DisabledTools: disabledTools,
@@ -241,8 +259,8 @@ func wrapupSettlementForTask(agentKey string, disabledTools []string, clamped bo
 	if clamped {
 		if tt := resolveTaskTimeoutWrapup(agentKey); tt != "" {
 			st.PromptByReason = map[harness.TerminalReason]string{
-				harness.ReasonTimeout:  tt,     // task hit its deadline
-				harness.ReasonMaxTurns: perRun, // turns ran out first; the task still has time
+				harness.ReasonTimeout:  withWrapupSelfCheck(agentKey, tt), // task hit its deadline
+				harness.ReasonMaxTurns: perRun,                            // turns ran out first; the task still has time
 			}
 			st.MaxTurns = resolveTaskTimeoutTurns(agentKey)
 		}

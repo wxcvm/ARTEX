@@ -486,7 +486,7 @@ func (t *ToolSet) writeExpToolRaw(name, desc string, schema map[string]any, run 
 func (t *ToolSet) needExploration(name string, run func(context.Context, json.RawMessage) (actool.Result, error)) func(context.Context, json.RawMessage) (actool.Result, error) {
 	return func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 		if t.ts == nil {
-			return actool.Errorf(name + " requires a task context (exploration graph): the current agent is not running inside a task, so the task's exploration graph is unavailable and this tool cannot be used. Use it inside a task, or switch to a cross-task read tool that takes a task_id (get_task_node_detail / list_task_findings / get_task_graph etc.)."), nil
+			return actool.Errorf(name + " 需要任务上下文（task context，探索图）：当前 agent 不在任务里运行，本任务的探索图不可用，该工具无法使用。请在任务内调用，或改用接受 task_id 的跨任务读工具（get_task_node_detail / list_task_findings / get_task_graph 等）。"), nil
 		}
 		return run(ctx, in)
 	}

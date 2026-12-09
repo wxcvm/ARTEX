@@ -9,10 +9,10 @@ import (
 	"github.com/Autumn-27/artex/db"
 )
 
-func (s *Server) registerFindingReproduction(mux *http.ServeMux) {
+func (s *Server) registerFindingReproduction(mux *apiMux) {
 	path := "/api/exploration/findings/{id}/reproduction"
-	mux.HandleFunc("GET "+path, s.getFindingReproduction)
-	mux.HandleFunc("PUT "+path, s.putFindingReproduction)
+	s.handleAuth(mux, "GET "+path, s.getFindingReproduction)
+	s.handleAuth(mux, "PUT "+path, s.putFindingReproduction)
 }
 
 func (s *Server) getFindingReproduction(w http.ResponseWriter, r *http.Request) {

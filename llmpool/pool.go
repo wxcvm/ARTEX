@@ -138,9 +138,9 @@ func (p *Pool) Complete(ctx context.Context, req llm.CompletionRequest) (llm.Mes
 		}
 		if !shouldFailover(ctx, err) {
 			// Non-failover error (e.g. ctx cancel, deterministic 4xx): surface as-is
-			// without tripping health. RecordCall clears the state on an atomic
-			// call, matching the historical Pass here.
-			p.health.RecordCall(ctx, m.ID, false, false, err)
+			// and leave the breaker untouched. A cancelled or invalid request is
+			// no evidence that the profile recovered, so it must neither trip the
+			// breaker nor clear the transient failures already recorded against it.
 			return llm.Message{}, "", llm.Usage{}, err
 		}
 		lastErr = err
@@ -230,12 +230,24 @@ func statusOf(err error) int {
 // provider content/safety refusal (isContentPolicyRefusal): a different model may
 // accept the same request. A malformed or over-long 400 fails identically
 // everywhere and is not retried.
+//
+// The one nuance is DeadlineExceeded: if the CALLER's ctx is still alive, the
+// deadline came from a derived context below us — the per-call hard wall clock
+// (agent 包 ARTEX_LLM_CALL_TIMEOUT, 归一化为 call_timeout 类) or the SDK's
+// per-attempt timeout. That is a hung/transient transport failure, the same class
+// as a reset or DNS error, so it is failover-eligible and counts as a soft
+// (transient) breaker failure, not a hard one. If the caller's ctx itself has
+// ended (user stop / task-level deadline), the first branch already caught it and
+// nothing fails over.
 func shouldFailover(ctx context.Context, err error) bool {
 	if err == nil {
 		return false
 	}
-	if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	if ctx.Err() != nil || errors.Is(err, context.Canceled) {
 		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return true // call_timeout: caller still live, deadline came from below
 	}
 	switch code := statusOf(err); {
 	case code == 0:

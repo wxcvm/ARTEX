@@ -743,6 +743,13 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 			h.ServeHTTP(w, r)
 			return
 		}
+		// Read-only bridge routes are guarded by their own exact-route header
+		// token, never by a login JWT: each token opens exactly one endpoint
+		// (and, for the purge bridge, only the method it was issued for).
+		if s.bridgeRouteAllowed(r) {
+			h.ServeHTTP(w, r)
+			return
+		}
 		tok := extractToken(r)
 		if tok == "" {
 			writeErr(w, 401, "Unauthorized")
@@ -759,6 +766,49 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 		}
 		h.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionClaimsKey{}, claims)))
 	})
+}
+
+// bridgeRouteAllowed reports whether r carries the header token that grants a
+// single read-only bridge endpoint. Anything not listed here falls through to
+// session auth, so a bridge token can never reach another API surface.
+func (s *Server) bridgeRouteAllowed(r *http.Request) bool {
+	const (
+		privacyTokenHeader  = "X-Artex-Privacy-Token"
+		overviewTokenHeader = "X-Artex-Privacy-Overview-Token"
+		purgeTokenHeader    = "X-Artex-Purge-Intel-Token"
+	)
+	tokenMatches := func(header, env string) bool {
+		want := strings.TrimSpace(os.Getenv(env))
+		got := strings.TrimSpace(r.Header.Get(header))
+		if want == "" || got == "" || len(want) != len(got) {
+			return false
+		}
+		return subtle.ConstantTimeCompare([]byte(want), []byte(got)) == 1
+	}
+	switch {
+	case r.Method == http.MethodGet && r.URL.Path == "/api/privacy/bridge-status":
+		return tokenMatches(privacyTokenHeader, "ARTEX_PRIVACY_BRIDGE_TOKEN")
+	case r.Method == http.MethodGet && r.URL.Path == "/api/privacy/bridge-overview":
+		return tokenMatches(overviewTokenHeader, "ARTEX_PRIVACY_OVERVIEW_TOKEN")
+	case r.Method == http.MethodPost && r.URL.Path == "/api/purge/intel-bridge":
+		return tokenMatches(purgeTokenHeader, "ARTEX_PURGE_INTEL_TOKEN")
+	case r.Method == http.MethodGet && purgeBridgeReadPath(r.URL.Path):
+		return tokenMatches(purgeTokenHeader, "ARTEX_PURGE_INTEL_TOKEN")
+	}
+	return false
+}
+
+// purgeBridgeReadPath lists the read-only purge bridge endpoints.
+func purgeBridgeReadPath(p string) bool {
+	for _, suffix := range []string{"", "/status", "/overview", "/assets", "/snapshot", "/task", "/findings", "/report"} {
+		if suffix == "" {
+			continue // the bare path is POST-only
+		}
+		if p == "/api/purge/intel-bridge"+suffix {
+			return true
+		}
+	}
+	return false
 }
 
 // GET /api/auth/status — reports whether the admin password has been initialised.

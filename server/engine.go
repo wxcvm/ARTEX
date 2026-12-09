@@ -1189,6 +1189,9 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		if e.IsPaused(t.ID) || e.IsDeleting(t.ID) || isTerminalStatus(t.lifecycleSnapshot().Status) {
 			return
 		}
+		if t.Store == nil {
+			return // store-less task (tests / degraded startup): nothing to recover
+		}
 		state, err := t.Store.PlanningProgress(ctx)
 		if err != nil || state.NextCheck == nil {
 			return

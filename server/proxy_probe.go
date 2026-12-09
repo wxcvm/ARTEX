@@ -78,7 +78,7 @@ func (s *Server) testGlobalProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	raw := strings.TrimSpace(input.Proxy)
-	if raw == "" {
+	if raw == "" || isMaskedSecret(raw) {
 		raw = s.m.GlobalProxy()
 	}
 	if raw == "" {
@@ -94,11 +94,19 @@ func (s *Server) testGlobalProxy(w http.ResponseWriter, r *http.Request) {
 	transport.Proxy = http.ProxyURL(u)
 	defer transport.CloseIdleConnections()
 	client := &http.Client{Transport: transport}
-	ip, elapsed, err := probeProxyEgress(r.Context(), client, proxyEgressEndpoints)
+	endpoints := proxyEgressEndpoints
+	if globalProxyTestURL != "" {
+		endpoints = []string{globalProxyTestURL}
+	}
+	ip, elapsed, err := probeProxyEgress(r.Context(), client, endpoints)
 	if err != nil {
+		if strings.Contains(err.Error(), "HTTP 407") {
+			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "proxy authentication failed"})
+			return
+		}
 		// Raw proxy URLs may contain credentials. Never echo those back in an error.
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": strings.ReplaceAll(err.Error(), raw, "[proxy]")})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "egress_ip": ip, "latency_ms": elapsed.Milliseconds()})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ip": ip, "egress_ip": ip, "latency_ms": elapsed.Milliseconds()})
 }

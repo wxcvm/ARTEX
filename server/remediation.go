@@ -32,8 +32,8 @@ type remediationHTTP struct {
 	jwtKey []byte
 }
 
-func (s *Server) registerRemediation(mux *http.ServeMux) {
-	remediationHTTP{
+func (s *Server) registerRemediation(mux *apiMux) {
+	h := remediationHTTP{
 		store: func(w http.ResponseWriter) remediationStore {
 			pg := s.pg(w)
 			if pg == nil {
@@ -42,15 +42,12 @@ func (s *Server) registerRemediation(mux *http.ServeMux) {
 			return pg
 		},
 		jwtKey: s.jwtKey,
-	}.register(mux)
-}
-
-// The caller mounts these routes behind requireAuth, like the finding routes.
-// Neither the privacy nor pairing bridge has an exemption for this surface.
-func (h remediationHTTP) register(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/remediation", h.list)
-	mux.HandleFunc("GET /api/exploration/findings/{id}/remediation", h.detail)
-	mux.HandleFunc("POST /api/exploration/findings/{id}/remediation/events", h.event)
+	}
+	// The caller mounts these routes behind requireAuth, like the finding routes.
+	// Neither the privacy nor pairing bridge has an exemption for this surface.
+	s.handleAuth(mux, "GET /api/remediation", h.list)
+	s.handleAuth(mux, "GET /api/exploration/findings/{id}/remediation", h.detail)
+	s.handleAuth(mux, "POST /api/exploration/findings/{id}/remediation/events", h.event)
 }
 
 type remediationPage struct {

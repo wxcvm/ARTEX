@@ -51,13 +51,15 @@ func remediationTestHandler(t *testing.T) (http.Handler, []byte, string, *remedi
 	if err != nil {
 		t.Fatal(err)
 	}
-	mux := http.NewServeMux()
+	mux := newAPIMux()
 	h := remediationHTTP{
 		store:  func(http.ResponseWriter) remediationStore { return store },
 		jwtKey: key,
 	}
-	h.register(mux)
 	s := &Server{jwtKey: key}
+	s.handleAuth(mux, "GET /api/remediation", h.list)
+	s.handleAuth(mux, "GET /api/exploration/findings/{id}/remediation", h.detail)
+	s.handleAuth(mux, "POST /api/exploration/findings/{id}/remediation/events", h.event)
 	return s.requireAuth(mux), key, token, store
 }
 

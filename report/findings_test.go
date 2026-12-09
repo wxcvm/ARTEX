@@ -23,6 +23,17 @@ func readCSV(t *testing.T, raw []byte) [][]string {
 	return recs
 }
 
+// csvHeader maps a header name to its column index so the tests follow the
+// implementation's column order instead of hard-coding positions.
+func csvHeader(t *testing.T, header []string) map[string]int {
+	t.Helper()
+	idx := make(map[string]int, len(header))
+	for i, name := range header {
+		idx[name] = i
+	}
+	return idx
+}
+
 // 正常导出:表头 + 按严重等级降序的行,字段原样落格。
 func TestFindingsCSVNormal(t *testing.T) {
 	now := time.Date(2026, 9, 12, 10, 0, 0, 0, time.UTC)
@@ -34,17 +45,20 @@ func TestFindingsCSVNormal(t *testing.T) {
 	if len(recs) != 3 {
 		t.Fatalf("want 3 records (header + 2 rows), got %d", len(recs))
 	}
-	if recs[0][0] != "ID" || recs[0][9] != "Traffic Evidence IDs" {
-		t.Fatalf("unexpected header: %v", recs[0])
+	h := csvHeader(t, recs[0])
+	for _, name := range []string{"ID", "Name", "Class", "Severity", "Status", "Report Stage", "Task", "Found At", "Summary", "Traffic Evidence Count", "Traffic Evidence IDs"} {
+		if _, ok := h[name]; !ok {
+			t.Fatalf("missing header %q in %v", name, recs[0])
+		}
 	}
 	// critical 排在 low 前。
-	if recs[1][0] != "1" || recs[1][1] != "严重漏洞" || recs[1][3] != "critical" {
+	if recs[1][h["ID"]] != "1" || recs[1][h["Name"]] != "严重漏洞" || recs[1][h["Severity"]] != "critical" {
 		t.Fatalf("unexpected first data row: %v", recs[1])
 	}
-	if recs[1][8] != "2" || recs[1][9] != "7,9" {
+	if recs[1][h["Traffic Evidence Count"]] != "2" || recs[1][h["Traffic Evidence IDs"]] != "7,9" {
 		t.Fatalf("unexpected traffic columns: %v", recs[1])
 	}
-	if recs[2][0] != "2" || recs[2][1] != "普通漏洞" {
+	if recs[2][h["ID"]] != "2" || recs[2][h["Name"]] != "普通漏洞" {
 		t.Fatalf("unexpected second data row: %v", recs[2])
 	}
 }
@@ -58,19 +72,21 @@ func TestFindingsCSVFormulaEscape(t *testing.T) {
 	}}
 	recs := readCSV(t, FindingsCSV(fs))
 	row := recs[1]
-	for _, col := range []int{1, 2, 3, 4, 5, 7} {
+	h := csvHeader(t, recs[0])
+	for _, name := range []string{"Name", "Class", "Severity", "Status", "Task", "Summary"} {
+		col := h[name]
 		if !strings.HasPrefix(row[col], "'") {
-			t.Fatalf("col %d not quote-prefixed: %q", col, row[col])
+			t.Fatalf("col %q not quote-prefixed: %q", name, row[col])
 		}
 	}
-	if row[1] != "'=cmd|'/c calc'!A1" {
-		t.Fatalf("unexpected name cell: %q", row[1])
+	if row[h["Name"]] != "'=cmd|'/c calc'!A1" {
+		t.Fatalf("unexpected name cell: %q", row[h["Name"]])
 	}
 	// 普通值不应被误加前缀。
 	fs[0].Name = "正常名称"
 	recs = readCSV(t, FindingsCSV(fs))
-	if recs[1][1] != "正常名称" {
-		t.Fatalf("plain value got prefixed: %q", recs[1][1])
+	if recs[1][h["Name"]] != "正常名称" {
+		t.Fatalf("plain value got prefixed: %q", recs[1][h["Name"]])
 	}
 }
 
@@ -86,15 +102,17 @@ func TestFindingsCSVCommaQuoteNewline(t *testing.T) {
 	if len(recs) != 2 {
 		t.Fatalf("record broken by embedded newline: got %d records", len(recs))
 	}
-	if recs[1][1] != "a,b\"c" {
-		t.Fatalf("comma/quote field round-trip failed: %q", recs[1][1])
+	h := csvHeader(t, recs[0])
+	if recs[1][h["Name"]] != "a,b\"c" {
+		t.Fatalf("comma/quote field round-trip failed: %q", recs[1][h["Name"]])
 	}
-	if strings.ContainsAny(recs[1][7], "\r\n") {
-		t.Fatalf("summary still contains CR/LF: %q", recs[1][7])
+	summary := recs[1][h["Summary"]]
+	if strings.ContainsAny(summary, "\r\n") {
+		t.Fatalf("summary still contains CR/LF: %q", summary)
 	}
 	// \r\n 是两个字符,各换成一个空格,故第一、二行之间有两个空格。
-	if recs[1][7] != "第一行  第二行 第三行 第四行" {
-		t.Fatalf("unexpected sanitized summary: %q", recs[1][7])
+	if summary != "第一行  第二行 第三行 第四行" {
+		t.Fatalf("unexpected sanitized summary: %q", summary)
 	}
 }
 

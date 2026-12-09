@@ -51,6 +51,10 @@ func TestReviewCompletionSendsCurrentCallWithoutHistory(t *testing.T) {
 		t.Fatal("review request cannot return a complete explanation")
 	}
 	body := p.request.Messages[0].Content[0].Text
+	// The judge input is wrapped in the untrusted-data envelope; strip it here
+	// to assert the envelope body itself.
+	body = strings.TrimPrefix(body, "<untrusted-data source=\"tool-input\">\n")
+	body = strings.TrimSuffix(body, "\n</untrusted-data>")
 	var got intercept.ReviewInput
 	if err := json.Unmarshal([]byte(body), &got); err != nil {
 		t.Fatal(err)

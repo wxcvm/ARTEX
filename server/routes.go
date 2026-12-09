@@ -28,6 +28,13 @@ func (s *Server) handle(mux *apiMux, pattern string, p perm.Perm, h http.Handler
 	mux.HandleFunc(pattern, h)
 }
 
+// handleAuth registers an authenticated API route. Plugin-style route files use
+// it so every registration goes through the permission table instead of a raw
+// mux call, which would bypass requirePerm.
+func (s *Server) handleAuth(mux *apiMux, pattern string, h http.HandlerFunc) {
+	s.handle(mux, pattern, perm.Authenticated, h)
+}
+
 // requirePerm runs after requireAuth and applies the permission recorded for
 // the pattern that would serve the request:
 //   - no recorded permission: 403, so a route added with a plain HandleFunc

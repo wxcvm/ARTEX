@@ -89,6 +89,7 @@ func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
 		b.WriteString(qualityNarrative(q))
 		b.WriteString(detailedReportFull(f.Report, "**Detailed report:**"))
 		b.WriteString(findingTrafficMarkdown(f, false))
+		b.WriteString(reproductionMarkdown(f, "**复现步骤：**"))
 		b.WriteString("---\n\n")
 	}
 	return b.String()
@@ -120,6 +121,7 @@ func SingleFindingMarkdown(f *db.DBFinding, generatedAt time.Time) string {
 	b.WriteString(qualityNarrative(q))
 	b.WriteString(detailedReportFull(f.Report, "## Detailed Report"))
 	b.WriteString(findingTrafficMarkdown(f, true))
+	b.WriteString(reproductionMarkdown(f, "## 复现步骤"))
 	return b.String()
 }
 
@@ -211,20 +213,28 @@ func FindingsCSV(fs []*db.DBFinding) []byte {
 	for _, f := range items {
 		_ = w.Write([]string{
 			fmt.Sprintf("%d", f.ID),
-			csvCell(findingTitle(f)),
-			csvCell(f.VulnClass),
-			csvCell(nz(f.Severity, "info")),
-			csvCell(nz(f.Status, "pending")),
-			csvCell(nz(f.ReportState, "none")),
-			csvCell(f.TaskDescription),
+			csvCell(sanitizeCSVCell(findingTitle(f))),
+			csvCell(sanitizeCSVCell(f.VulnClass)),
+			csvCell(sanitizeCSVCell(nz(f.Severity, "info"))),
+			csvCell(sanitizeCSVCell(nz(f.Status, "pending"))),
+			csvCell(sanitizeCSVCell(nz(f.ReportState, "none"))),
+			csvCell(sanitizeCSVCell(f.TaskDescription)),
 			csvCell(f.CreatedAt.Format("2006-01-02 15:04:05")),
-			csvCell(strings.TrimSpace(f.Summary)),
+			csvCell(sanitizeCSVCell(strings.TrimSpace(f.Summary))),
 			fmt.Sprint(len(f.TrafficBindings)),
 			csvCell(findingTrafficIDs(f)),
 		})
 	}
 	w.Flush()
 	return buf.Bytes()
+}
+
+// sanitizeCSVCell replaces embedded CR/LF with spaces so a multi-line summary
+// cannot break the record into extra rows when the file is opened in Excel.
+// CRLF is two characters and therefore becomes two spaces.
+func sanitizeCSVCell(value string) string {
+	value = strings.ReplaceAll(value, "\r", " ")
+	return strings.ReplaceAll(value, "\n", " ")
 }
 
 // csvCell prefixes cells that spreadsheet apps treat as formulas. encoding/csv

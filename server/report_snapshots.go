@@ -10,13 +10,13 @@ import (
 	"github.com/Autumn-27/artex/report"
 )
 
-func (s *Server) registerReportSnapshots(mux *http.ServeMux) {
+func (s *Server) registerReportSnapshots(mux *apiMux) {
 	const base = "/api/report/snapshots"
-	mux.HandleFunc("GET /api/report/library", s.listReportLibrary)
-	mux.HandleFunc("GET "+base, s.listReportSnapshots)
-	mux.HandleFunc("POST "+base, s.getReport)
-	mux.HandleFunc("GET "+base+"/{snapshot}", s.downloadReportSnapshot)
-	mux.HandleFunc("DELETE "+base+"/{snapshot}", s.deleteReportSnapshot)
+	s.handleAuth(mux, "GET /api/report/library", s.listReportLibrary)
+	s.handleAuth(mux, "GET "+base, s.listReportSnapshots)
+	s.handleAuth(mux, "POST "+base, s.getReport)
+	s.handleAuth(mux, "GET "+base+"/{snapshot}", s.downloadReportSnapshot)
+	s.handleAuth(mux, "DELETE "+base+"/{snapshot}", s.deleteReportSnapshot)
 }
 func (s *Server) reportSnapshotTask(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	raw := r.URL.Query().Get("task")

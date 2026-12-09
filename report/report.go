@@ -46,6 +46,8 @@ type findingView struct {
 	PoC       string
 	Status    string  // triage label mirrored onto the node ("" when never triaged)
 	Q         Quality // proof-strength fields grafted from the standalone row
+
+	Reproduction db.Reproduction // structured reproduction recipe from the node payload
 }
 
 func parseFinding(n *db.Node) findingView {
@@ -58,9 +60,10 @@ func parseFinding(n *db.Node) findingView {
 		Evidence  struct {
 			PoC string `json:"poc"`
 		} `json:"evidence"`
+		Reproduction db.Reproduction `json:"reproduction"`
 	}
 	_ = json.Unmarshal(n.Payload, &p)
-	return findingView{VulnClass: p.VulnClass, Name: p.Name, Severity: p.Severity, Summary: p.Summary, PoC: p.Evidence.PoC, Status: p.Status}
+	return findingView{VulnClass: p.VulnClass, Name: p.Name, Severity: p.Severity, Summary: p.Summary, PoC: p.Evidence.PoC, Status: p.Status, Reproduction: p.Reproduction}
 }
 
 var sevRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3}
@@ -148,6 +151,7 @@ func Markdown(in Input) string {
 			// report written against older evidence is stale on both surfaces or on neither.
 			b.WriteString(staleReportNotice(f.Q.ReportStale()))
 			b.WriteString(detailedReport(f.Q.Report, "**Detailed report:**"))
+			b.WriteString(reproductionSection(f.Reproduction))
 		}
 	}
 

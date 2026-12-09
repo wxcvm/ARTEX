@@ -16,14 +16,14 @@ import (
 
 const maxFindingScreenshotBytes = 8 << 20
 
-func (s *Server) registerFindingScreenshots(mux *http.ServeMux) {
+func (s *Server) registerFindingScreenshots(mux *apiMux) {
 	base := "/api/exploration/findings/{id}/screenshots"
-	mux.HandleFunc("GET "+base, s.listFindingScreenshots)
-	mux.HandleFunc("POST "+base, s.createFindingScreenshot)
-	mux.HandleFunc("PUT "+base+"/order", s.orderFindingScreenshots)
-	mux.HandleFunc("GET "+base+"/{screenshot_id}", s.readFindingScreenshot)
-	mux.HandleFunc("PATCH "+base+"/{screenshot_id}", s.changeFindingScreenshot)
-	mux.HandleFunc("DELETE "+base+"/{screenshot_id}", s.changeFindingScreenshot)
+	s.handleAuth(mux, "GET "+base, s.listFindingScreenshots)
+	s.handleAuth(mux, "POST "+base, s.createFindingScreenshot)
+	s.handleAuth(mux, "PUT "+base+"/order", s.orderFindingScreenshots)
+	s.handleAuth(mux, "GET "+base+"/{screenshot_id}", s.readFindingScreenshot)
+	s.handleAuth(mux, "PATCH "+base+"/{screenshot_id}", s.changeFindingScreenshot)
+	s.handleAuth(mux, "DELETE "+base+"/{screenshot_id}", s.changeFindingScreenshot)
 }
 
 // Decode and re-encode raster images: retain the visible evidence, but do not

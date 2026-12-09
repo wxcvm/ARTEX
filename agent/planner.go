@@ -405,11 +405,27 @@ func truncOutput(s string, n int) string {
 // derived ones in env's frame (#124, F3); deeper detail is still one tool call
 // away (node_detail / list_facts / …).
 func renderGraphOverview(data map[string]any, env dataEnvelope) string {
-	sections := renderOverviewSections(data, env)
-	if sections == "" {
+	full := renderOverviewSections(data, env)
+	if full == "" {
 		return "" // fall back to the model calling graph_overview itself
 	}
-	return "\n\n[This round's situation (graph_overview pre-fetched, the same fields that tool returns, split by origin; call node_detail/list_facts etc. on demand for details)]:" + sections
+	const (
+		fullPrefix    = "\n\n[This round's situation (graph_overview pre-fetched, the same fields that tool returns, split by origin; call node_detail/list_facts etc. on demand for details)]:"
+		compactPrefix = "\n\n[This round's situation (read-only compact graph_overview; call graph_overview for complete structured data, expand_digest/node_detail for history)]:\n"
+	)
+	// A compact view is only worth its framing when it actually saves tokens;
+	// otherwise keep the complete structured JSON (and its per-field envelope
+	// split). The compact view is derived content too, so it stays inside the
+	// data envelope.
+	raw, err := json.Marshal(data)
+	if err == nil && len(raw) > 0 {
+		compact := plannerOverviewText(data)
+		framed := env.wrap("graph_overview_compact", compact)
+		if compact != "" && len(framed)+len(compactPrefix) < len(raw)+len(fullPrefix) {
+			return compactPrefix + framed
+		}
+	}
+	return fullPrefix + full
 }
 
 // triggerLookup is what renderTriggers reads per intent: the store in Plan

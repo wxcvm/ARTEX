@@ -8,7 +8,7 @@
 #   docker compose build    # compose 已指向本文件
 
 # ---------- ① 前端静态导出 ----------
-FROM node:22-alpine AS fe
+FROM node:22-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694 AS fe
 # 可选构建参数:国内构建用镜像源,默认官方源
 ARG NPM_REGISTRY=https://registry.npmjs.org
 WORKDIR /src/web
@@ -18,7 +18,7 @@ COPY web/ ./
 RUN npm run build:static
 
 # ---------- ② Go 编译(内嵌前端) ----------
-FROM golang:1.26-alpine AS gobuild
+FROM golang:1.26-alpine@sha256:7092ef53ed1c692a612acc4547cd4f7779deff8936f5e12bd0da12e61fc06b95 AS gobuild
 ARG GOPROXY=https://proxy.golang.org,direct
 ENV GOPROXY=$GOPROXY
 WORKDIR /src
@@ -31,7 +31,7 @@ COPY --from=fe /src/web/out/ server/webui/dist/
 RUN CGO_ENABLED=0 go build -tags embedui -trimpath -ldflags "-s -w" -o /out/artex ./cmd/artex
 
 # ---------- ③ 运行时(与 Dockerfile 工具层一致) ----------
-FROM python:3.12-slim-bookworm
+FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
 # 可选构建参数:APT 镜像站(默认官方 deb.debian.org;国内可传 mirrors.aliyun.com 或 mirrors.ustc.edu.cn)
 ARG APT_MIRROR=
 ARG NPM_REGISTRY=https://registry.npmjs.org

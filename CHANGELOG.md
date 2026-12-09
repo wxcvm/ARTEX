@@ -32,7 +32,11 @@ Fork version numbers are independent of upstream's; the matching upstream entrie
 - **报告本地化**：`FindingsMarkdownLocalized` / `MarkdownLocalized` 不再提供，报告正文回落到上游模板（`?lang=` 仅对 DOCX 透传）。
 - **per-task MITM 共享 CA 根**：`traffic.OpenWithCARoot` 不再存在，任务级代理各用自己的 CA，浏览器需按实例信任。
 - **llmpool 异步持久化**：改用上游的同步写回，fork 的 `pending/flushDone` 队列删除。
-- 已删除失效的 fork 测试：`traffic/capture_attribution_test.go`、`traffic/task_window_test.go`、`traffic/task_status_buckets_test.go`、`llmpool/complete_health_test.go` 的 flush 断言、`report/report_locale_test.go`、`db/commands_test.go`、`agent/coverage_ledger_summary_test.go`、`server/llm_user_agent_test.go`（与上游同名测试重复）。
+
+### 验证
+
+- `go build ./...`、`go vet ./...` 全绿；`go test ./... -count=1` **47 个包全部 ok**。
+- 前端 `tsc --noEmit` 0 错误，`next build` 静态导出成功。
 
 ## [0.7.0-fork.1] - 2026-12-08
 

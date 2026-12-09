@@ -47,7 +47,7 @@ func hasShellTool(tools []actool.CoreTool) bool {
 // appending a new conversation to the damaged file.
 func resumeSession(s *agentcore.Session, id string) error {
 	if err := s.Resume(id); err != nil {
-		return fmt.Errorf("restore Norma session %q: %w", id, err)
+		return fmt.Errorf("restore session failed: restore Norma session %q: %w", id, err)
 	}
 	return nil
 }

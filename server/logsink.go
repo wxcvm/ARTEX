@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -159,9 +160,29 @@ func maskURLCredentials(text string) string {
 	return urlCredentials.ReplaceAllString(text, "${1}:xxxxx@")
 }
 
+// redactLogLine masks bearer tokens, api keys and query passwords like
+// config.RedactLogText, but keeps the sink's own user:xxxxx@ form for URL
+// userinfo. Redacting the whole line first would turn that userinfo into ***@
+// and lose the user name the log page shows.
+func redactLogLine(text string) string {
+	var urls []string
+	protected := urlCredentials.ReplaceAllStringFunc(text, func(m string) string {
+		urls = append(urls, maskURLCredentials(m))
+		return "\x00url" + strconv.Itoa(len(urls)-1) + "\x00"
+	})
+	protected = config.RedactLogText(protected)
+	for i, masked := range urls {
+		protected = strings.ReplaceAll(protected, "\x00url"+strconv.Itoa(i)+"\x00", masked)
+	}
+	return protected
+}
+
 // Write implements io.Writer for the log package: one call per log.Printf line.
 func (s *logSinkT) Write(p []byte) (int, error) {
-	text := maskURLCredentials(string(p))
+	// Redact secrets first (Bearer tokens, api keys, query passwords) and then
+	// normalize the URL userinfo to the sink's own xxxxx form, so the log page
+	// never shows either a token or a raw password.
+	text := redactLogLine(string(p))
 	_, _ = io.WriteString(s.out, text) // keep the terminal output
 	line := strings.TrimRight(text, "\n")
 	if strings.TrimSpace(line) != "" {
@@ -179,25 +200,33 @@ func (s *logSinkT) add(l LogLine) {
 		s.ring = s.ring[len(s.ring)-s.cap:]
 	}
 	ch := s.dbCh
+	// Enqueue the DB write inside the same critical section that assigns the seq,
+	// so the async writer observes exactly the ring/subscriber order.
+	if ch != nil {
+		select {
+		case ch <- dbWriteReq{seq: l.Seq, ll: l}:
+		default:
+		}
+	}
 	// Fan-out stays under the lock. subscribe's cancel removes the channel and
 	// then closes it; a send on a closed channel panics even inside select, so
 	// the send and the close must not interleave. The send does not block: a
-	// full buffer drops the line.
+	// full buffer disconnects that subscriber after its ordered prefix; the SSE
+	// handler reconnects with its seq cursor and replays the gap from the ring or
+	// the database instead of skipping a line.
+	var overflow []chan LogLine
 	for sub := range s.subs {
 		select {
 		case sub <- l:
 		default:
+			overflow = append(overflow, sub)
 		}
+	}
+	for _, sub := range overflow {
+		delete(s.subs, sub)
+		close(sub)
 	}
 	s.mu.Unlock()
-
-	// Async DB write (non-blocking; drops if channel is full under extreme load).
-	if ch != nil {
-		select {
-		case s.dbCh <- dbWriteReq{seq: l.Seq, ll: l}:
-		default:
-		}
-	}
 }
 
 // recent returns ring lines with Seq > since (capped to limit), and the latest seq.

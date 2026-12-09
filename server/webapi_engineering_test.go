@@ -55,6 +55,9 @@ type engineeringEvidence struct {
 func TestWebAPIEngineering(t *testing.T) {
 	for _, scenario := range []string{"normal", "pagination", "authentication", "rate_limit", "timeout", "malformed_json", "large_utf8", "cancel", "duplicates", "incomplete"} {
 		t.Run(scenario, func(t *testing.T) {
+			// The fixture MCP server is local: the loopback guard must be lifted
+			// for this test only, never in production.
+			t.Setenv("ARTEX_MCP_ALLOW_LOCAL", "1")
 			started := time.Now()
 			var requests, toolCalls atomic.Int64
 			var mu sync.Mutex

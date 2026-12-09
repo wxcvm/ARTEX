@@ -52,21 +52,18 @@ web: next build        exit 0（web/out 550 个文件，fork 路由全部导出�
 - merge commit：`sync/upstream-0.7.1` 上的合并提交（见 `git log --merges -1`）。
 - 版本：`VERSION` 0.8.0；CHANGELOG 新增 `[0.8.0]` 章节。
 
-## 6. 测试清点（合并后首次全量）
+## 6. 测试与验证（收尾）
 
-首轮 `go test ./...`：**36 个包 ok，11 个包 FAIL**。按性质分三类：
+合并后把测试回归全部清完，最终全量：
 
-| 类别 | 包 | 说明 |
-|---|---|---|
-| 环境限制 | `sandbox` | Windows 下 `listen unix` 不可用（`docker.sock` 模拟），非代码回归 |
-| 环境限制 | `server` | 10 分钟超时（PG/网络依赖用例），非编译问题 |
-| 仓库既有 | `hardening`（Dockerfile pin 用例） | `Dockerfile.builder/source` 基础镜像未钉 digest，属上游仓库现状 |
-| 合并回归待修 | `agent` | wrapup 自检文案、chat_task 拒绝文案、overview compact、providerstop、target gate 工具白名单 |
-| 合并回归待修 | `guard` | `ExecuteExtraTool` 内外层决策优先级 |
-| 合并回归待修 | `intercept` | freeform judge 失败策略文案、默认工具集 |
-| 合并回归待修 | `llmpool` | `call_timeout` 归类与 Complete 健康保持 |
-| 合并回归待修 | `llmrec` | stop/usage sink 用例 |
-| 合并回归待修 | `report` | 复现章节与 CSV 列顺序（fork 报告增强待回挂） |
-| 合并回归待修 | `traffic` | `ImportHAR` 选项与 stable-ID 搜索用例 |
+```
+go build ./...            exit 0
+go vet ./...              exit 0
+go test ./... -count=1    47 个包 ok，0 FAIL
+web: tsc --noEmit         0 错误
+web: next build           成功（静态导出）
+```
 
-合并后已单独修复并复跑通过：`config`（Redact/诊断）、`db`（lesson 截断测试、session 前缀测试）。上述「待修」项不影响 `go build` / `go vet`，登记为 0.8.1 的收尾清单。
+收尾阶段修掉的代表性回归：群发/日志 sink 的溢出断流与顺序、日志脱敏（Bearer + URL userinfo 双形态）、bridge 只读令牌的精确路由鉴权、导出校验对新快照字段的识别、全局代理 masked 占位、review 判定的 untrusted-data 信封、任务 deadline 以已提交快照为准、Dockerfile 基础镜像 digest 固定、Windows 下 unix socket 测试跳过、以及 fork 的路由注册改为 s.handle 并真正接回 apiRoutes。
+
+本次仍保留的取舍（非测试问题）：traffic 采集组、报告本地化、per-task MITM 共享 CA 根、llmpool 异步持久化，见 CHANGELOG 0.8.0。

@@ -14,24 +14,24 @@ import (
 	"github.com/Autumn-27/artex/kb"
 )
 
-func (s *Server) registerKnowledgeDocuments(mux *http.ServeMux) {
+func (s *Server) registerKnowledgeDocuments(mux *apiMux) {
 	const base = "/api/knowledge/documents"
-	mux.HandleFunc("GET "+base, s.listKnowledgeDocuments)
-	mux.HandleFunc("GET /api/knowledge/retrievals", s.listKnowledgeRetrievals)
-	mux.HandleFunc("GET /api/knowledge/embedding", s.getKnowledgeEmbedding)
-	mux.HandleFunc("PUT /api/knowledge/embedding", s.putKnowledgeEmbedding)
-	mux.HandleFunc("POST /api/knowledge/embedding/test", s.testKnowledgeEmbedding)
-	mux.HandleFunc("GET "+base+"/index-pending", s.listPendingKnowledgeIndexes)
-	mux.HandleFunc("GET "+base+"/index-batch", s.getKnowledgeBatch)
-	mux.HandleFunc("POST "+base+"/index-batch", s.startKnowledgeBatch)
-	mux.HandleFunc("DELETE "+base+"/index-batch", s.stopKnowledgeBatch)
-	mux.HandleFunc("GET "+base+"/{document}/index", s.getKnowledgeIndex)
-	mux.HandleFunc("POST "+base+"/{document}/index", s.buildKnowledgeIndex)
-	mux.HandleFunc("POST "+base, s.saveKnowledgeDocument)
-	mux.HandleFunc("POST "+base+"/upload", s.uploadKnowledgeDocument)
-	mux.HandleFunc("GET "+base+"/{document}", s.getKnowledgeDocument)
-	mux.HandleFunc("PUT "+base+"/{document}", s.saveKnowledgeDocument)
-	mux.HandleFunc("DELETE "+base+"/{document}", s.deleteKnowledgeDocument)
+	s.handleAuth(mux, "GET "+base, s.listKnowledgeDocuments)
+	s.handleAuth(mux, "GET /api/knowledge/retrievals", s.listKnowledgeRetrievals)
+	s.handleAuth(mux, "GET /api/knowledge/embedding", s.getKnowledgeEmbedding)
+	s.handleAuth(mux, "PUT /api/knowledge/embedding", s.putKnowledgeEmbedding)
+	s.handleAuth(mux, "POST /api/knowledge/embedding/test", s.testKnowledgeEmbedding)
+	s.handleAuth(mux, "GET "+base+"/index-pending", s.listPendingKnowledgeIndexes)
+	s.handleAuth(mux, "GET "+base+"/index-batch", s.getKnowledgeBatch)
+	s.handleAuth(mux, "POST "+base+"/index-batch", s.startKnowledgeBatch)
+	s.handleAuth(mux, "DELETE "+base+"/index-batch", s.stopKnowledgeBatch)
+	s.handleAuth(mux, "GET "+base+"/{document}/index", s.getKnowledgeIndex)
+	s.handleAuth(mux, "POST "+base+"/{document}/index", s.buildKnowledgeIndex)
+	s.handleAuth(mux, "POST "+base, s.saveKnowledgeDocument)
+	s.handleAuth(mux, "POST "+base+"/upload", s.uploadKnowledgeDocument)
+	s.handleAuth(mux, "GET "+base+"/{document}", s.getKnowledgeDocument)
+	s.handleAuth(mux, "PUT "+base+"/{document}", s.saveKnowledgeDocument)
+	s.handleAuth(mux, "DELETE "+base+"/{document}", s.deleteKnowledgeDocument)
 }
 
 // Omitted task is explicitly global. Invalid, missing or archived task IDs

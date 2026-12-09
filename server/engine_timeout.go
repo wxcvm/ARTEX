@@ -126,13 +126,15 @@ func (e *Engine) inflightTotal() int64 {
 // map (stamped this session); falls back to the DB-loaded value (restart), seeding
 // the map. 0 = no timeout / not yet stamped.
 func (e *Engine) taskDeadline(t *Task) int64 {
-	if v, ok := e.deadline.Load(t.ID); ok {
-		return v.(int64)
-	}
+	// The committed snapshot is authoritative: a deadline extended in the DB must
+	// win over a value cached by an earlier run.
 	deadlineAt := t.lifecycleSnapshot().DeadlineAt
 	if deadlineAt > 0 {
 		e.deadline.Store(t.ID, deadlineAt)
 		return deadlineAt
+	}
+	if v, ok := e.deadline.Load(t.ID); ok {
+		return v.(int64)
 	}
 	return 0
 }

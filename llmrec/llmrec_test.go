@@ -143,7 +143,12 @@ func (meteredStreamProvider) Stream(context.Context, llm.CompletionRequest) iter
 		if !yield(llm.StreamEvent{Type: llm.SEMessageStart, Usage: llm.Usage{InputTokens: 23}}, nil) {
 			return
 		}
-		if !yield(llm.StreamEvent{Type: llm.SEMessageDelta, Usage: llm.Usage{OutputTokens: 5}}, nil) {
+		// A real provider always terminates the turn with a stop reason on
+		// message_delta. This fixture omitted it while the recorder had no
+		// empty-response retry; under the fork's retry contract a completed,
+		// content-less stream without a stop reason is an empty response, so the
+		// metered call must carry its terminal verdict to stay one call.
+		if !yield(llm.StreamEvent{Type: llm.SEMessageDelta, Usage: llm.Usage{OutputTokens: 5}, StopReason: "end_turn"}, nil) {
 			return
 		}
 		yield(llm.StreamEvent{Type: llm.SEMessageStop}, nil)

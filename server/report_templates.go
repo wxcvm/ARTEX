@@ -11,14 +11,14 @@ import (
 	"github.com/Autumn-27/artex/report"
 )
 
-func (s *Server) registerReportTemplates(mux *http.ServeMux) {
+func (s *Server) registerReportTemplates(mux *apiMux) {
 	const base = "/api/report/templates"
-	mux.HandleFunc("GET "+base, s.listReportTemplates)
-	mux.HandleFunc("POST "+base, s.saveReportTemplate)
-	mux.HandleFunc("PUT "+base+"/{template}", s.saveReportTemplate)
-	mux.HandleFunc("DELETE "+base+"/{template}", s.deleteReportTemplate)
-	mux.HandleFunc("PUT "+base+"/{template}/logo", s.updateReportTemplateLogo)
-	mux.HandleFunc("DELETE "+base+"/{template}/logo", s.updateReportTemplateLogo)
+	s.handleAuth(mux, "GET "+base, s.listReportTemplates)
+	s.handleAuth(mux, "POST "+base, s.saveReportTemplate)
+	s.handleAuth(mux, "PUT "+base+"/{template}", s.saveReportTemplate)
+	s.handleAuth(mux, "DELETE "+base+"/{template}", s.deleteReportTemplate)
+	s.handleAuth(mux, "PUT "+base+"/{template}/logo", s.updateReportTemplateLogo)
+	s.handleAuth(mux, "DELETE "+base+"/{template}/logo", s.updateReportTemplateLogo)
 }
 func (s *Server) listReportTemplates(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)

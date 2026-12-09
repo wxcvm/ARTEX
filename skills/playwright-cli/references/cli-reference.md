@@ -349,11 +349,11 @@ npx --no-install playwright --version
 When local version is available, use `npx playwright cli` in all commands. Otherwise, install `playwright-cli` as a global command:
 
 ```bash
-npm install -g @playwright/cli@latest
+npm install -g @playwright/cli@0.1.25
 ```
 
 **In the ARTEX container, `playwright-cli` is already installed and version-pinned. Do not
-reinstall it.** `npm install -g @playwright/cli@latest` pulls a *different* `playwright-core`,
+reinstall it.** `npm install -g @playwright/cli@0.1.25` pulls a *different* `playwright-core`,
 which expects a *different* Chromium build number than the one baked into the image — the
 result is `Executable doesn't exist at /ms-playwright/chromium-XXXX/...` and every screenshot
 fails. If the command is missing, report it instead of installing.

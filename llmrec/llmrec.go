@@ -290,10 +290,24 @@ func (r *Recorder) Stream(ctx context.Context, req llm.CompletionRequest) iter.S
 				}
 			}
 			completed := streamErr == nil && ctx.Err() == nil && (providerDone || !stopped)
-			// The provider reached a normal end of turn: hand the stop reason to the
-			// ctx stop sink, so a host can tell a provider refusal from an ordinary
-			// end even when no tool call followed.
-			if completed {
+			// A terminal stop reason is the provider's verdict on a turn that may
+			// carry no content blocks at all (Anthropic "refusal", OpenAI
+			// "content_filter", ...). That is a valid end of turn, not an empty
+			// response: retrying it would rerun a refusal as an idle turn and
+			// would hide the stop reason from the harness. Deliver the held
+			// metadata events the same way a content-bearing turn does, then hand
+			// the stop reason to the ctx stop sink once for the logical call.
+			settled := seenContent || stopReason != ""
+			if completed && !seenContent && stopReason != "" {
+				for _, event := range pending {
+					if !yield(event, nil) {
+						stopped = true
+						break
+					}
+				}
+				pending = nil
+			}
+			if completed && settled {
 				reportStop(ctx, stopReason)
 			}
 			if journalErr := attemptScope.Finish(attemptUsage, completed); journalErr != nil {
@@ -311,7 +325,7 @@ func (r *Recorder) Stream(ctx context.Context, req llm.CompletionRequest) iter.S
 			meterPhysicalAttempt(ctx, attemptUsage)
 			text, thinking = textBuf.String(), thinkingBuf.String()
 
-			if stopped || streamErr != nil || seenContent {
+			if stopped || streamErr != nil || settled {
 				return
 			}
 			if err := ctx.Err(); err != nil {
@@ -461,6 +475,15 @@ func meterPhysicalAttempt(ctx context.Context, usage llm.Usage) {
 // each inner attempt as it finishes and use recordUsageTelemetry once for the
 // aggregated, best-effort database reporting row.
 func (r *Recorder) recordUsage(ctx context.Context, taskID string, expID int64, worker string, usage llm.Usage, latencyMs int, status string) {
+	// A zero-token call with no model AND no task attribution carries nothing
+	// worth metering. An attributed attempt is always counted, zero tokens or
+	// not: the run budget must charge every physical provider attempt so a
+	// provider that reports no usage cannot dodge the turn budget (2fa28fd4).
+	if r.model == "" && taskID == "" && expID == 0 &&
+		usage.InputTokens == 0 && usage.OutputTokens == 0 &&
+		usage.CacheReadTokens == 0 && usage.CacheWriteTokens == 0 {
+		return
+	}
 	meterPhysicalAttempt(ctx, usage)
 	r.recordUsageTelemetry(taskID, expID, worker, usage, latencyMs, status)
 }

@@ -2,6 +2,7 @@ package intercept
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -16,6 +17,11 @@ const (
 	MaxJudgeRetryIntervalMS     = 3600_000
 	defaultJudgeRetryIntervalMS = 1000
 )
+
+// errJudgeOutputUnparsable marks a reviewer reply whose action is not one of
+// allow, ask or deny. The caller keeps a distinct message for it instead of the
+// generic model-failure one.
+var errJudgeOutputUnparsable = errors.New("model output unparsable")
 
 // ValidateRetry 在保存判定配置前拒绝越界值。
 func (c JudgeConfig) ValidateRetry() error {
@@ -75,7 +81,7 @@ func reviewWithRetry(ctx context.Context, cfg JudgeConfig, rv Reviewer, input Re
 				return out, nil
 			default:
 				// 模型返回了无法识别的动作 —— 当失败处理，继续下一次
-				err = fmt.Errorf("模型输出无法解析: %q", out.Action)
+				err = fmt.Errorf("%w: %q", errJudgeOutputUnparsable, out.Action)
 			}
 		}
 	}

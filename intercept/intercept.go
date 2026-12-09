@@ -444,6 +444,10 @@ var defaultEnabledTools = []string{
 	"Write", "Edit", "MultiEdit",
 	// 立足点会话工具(期 1a):登记 webshell 与目标侧命令/文件操作,默认进拦截规则体系。
 	"register_session", "session_exec", "session_read", "session_write",
+	// ExecuteExtraTool dispatches MCP and deferred tools, and Monitor starts a
+	// background command; both execute third-party or shell commands, so they
+	// belong in the default gate with the rest.
+	"ExecuteExtraTool", "Monitor",
 }
 
 // New creates an Interceptor backed by d. The rule cache is lazy-loaded on
@@ -832,7 +836,14 @@ func judgeWith(ctx context.Context, cfg JudgeConfig, rv Reviewer, cp Completer, 
 		out, err = reviewWithRetry(cctx, cfg, rv, input)
 	}
 	if err != nil {
-		out = Decision{ProfileID: out.ProfileID, ModelFallback: true, Action: cfg.FailAction, Message: "model review failed, applying failure policy: " + err.Error()}
+		message := "model review failed, applying failure policy: " + err.Error()
+		if errors.Is(err, errJudgeOutputUnparsable) {
+			// reviewWithRetry reports a reply with an unknown action as an error
+			// once its retries are spent; the freeform contract keeps the
+			// distinct unparsable-output message for it.
+			message = "model output unparsable, applying failure policy"
+		}
+		out = Decision{ProfileID: out.ProfileID, ModelFallback: true, Action: cfg.FailAction, Message: message}
 	}
 	switch out.Action {
 	case "allow", "ask", "deny":

@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -117,10 +118,7 @@ func (f *fakeDocker) seen(prefix string) bool {
 func newFakeDockerBackend(t *testing.T, f http.Handler) *DockerBackend {
 	t.Helper()
 	sock := filepath.Join(t.TempDir(), "docker.sock")
-	ln, err := net.Listen("unix", sock)
-	if err != nil {
-		t.Fatal(err)
-	}
+	ln := listenUnixOrSkip(t, sock)
 	srv := &http.Server{Handler: f}
 	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(func() {
@@ -308,4 +306,19 @@ func TestDeleteTreatsAbsentResourcesAsSuccess(t *testing.T) {
 	if _, ok := b.tasks["t1"]; ok {
 		t.Fatal("Delete left the task in the map after proving every resource absent")
 	}
+}
+
+// listenUnixOrSkip binds a unix socket for a fake docker daemon. Windows refuses
+// filesystem AF_UNIX binds with "bind: invalid argument", so the docker-backend
+// tests skip there; Linux CI exercises them.
+func listenUnixOrSkip(t *testing.T, path string) net.Listener {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("unix-socket docker daemon is not supported on Windows")
+	}
+	ln, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatalf("listen unix %s: %v", path, err)
+	}
+	return ln
 }

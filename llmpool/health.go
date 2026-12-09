@@ -172,7 +172,10 @@ func (r *Registry) Trip(id int64, errMsg string, hard bool) (tripped bool) {
 //   - a completed call (err == nil) clears the state with Pass;
 //   - a failure that does not trigger failover (context cancellation, a
 //     deterministic 4xx) is ignored on a stream, and clears the state on an
-//     atomic call, matching Complete's non-failover path;
+//     atomic call. That is the policy for a caller running a provider directly;
+//     Pool.Complete deliberately does NOT apply the clearing half on its
+//     non-failover path, because a cancelled or rejected request is no evidence
+//     that the profile recovered and must not erase pending transient failures;
 //   - a failover-eligible stream failure trips only before the first event:
 //     after that the caller already has output and the state is left alone;
 //   - a failover-eligible atomic failure trips.

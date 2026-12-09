@@ -372,6 +372,7 @@ func (s *socks5Server) handleConn(client net.Conn) {
 	cmd, atyp, host, port, rep := readSOCKS5Request(client, s.cfg.EnableUDP)
 	if rep != socks5RepSuccess {
 		_ = writeSOCKS5Reply(client, rep, nil)
+		drainAfterReply(client)
 		return
 	}
 	if cmd == socks5CmdUDPAssociate {
@@ -642,6 +643,19 @@ func writeSOCKS5Reply(conn net.Conn, rep byte, bindAddr net.Addr) error {
 	out = append(out, p[:]...)
 	_, err := conn.Write(out)
 	return err
+}
+
+// drainAfterReply half-closes the write side and consumes whatever the peer
+// already sent before the connection is closed. Closing a TCP socket that still
+// has unread inbound bytes sends a reset, which can discard the error reply we
+// just wrote (seen on Windows with an unsupported ATYP). The short read
+// deadline bounds the drain so a silent peer cannot hold the handler open.
+func drainAfterReply(conn net.Conn) {
+	if cw, ok := conn.(interface{ CloseWrite() error }); ok {
+		_ = cw.CloseWrite()
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
+	_, _ = io.Copy(io.Discard, conn)
 }
 
 func (s *socks5Server) dialTarget(host string, port int, targetAddr string) (net.Conn, byte) {
