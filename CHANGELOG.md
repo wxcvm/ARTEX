@@ -100,6 +100,7 @@ All notable changes to this project are documented in this file. The format is b
 ### 新增与增强
 
 - **批量删除可回滚（`internal/staged`）**：清理改为两阶段——先把每个路径 rename 进暂存目录，全部成功才真正删除；任一项失败则整体回滚，报告 `deleted=0`。`server/cleanup.go` 已切换，取设计自 ARTEX 0.4.8 的 `traffic.HostDeleteStage`（Deleted/Rollback/Commit）。
+- **知识库维护命令（`kbclient.RebuildFTS` / `CleanupFTS`）**：前者按 `poc` 表全量重灌 FTS 镜像（兼容 `poc_id` 镜像表与 FTS5 外部内容表两种形态），后者删除指向已删行的孤儿索引并返回条数。用于导入外部库或改 schema 后修复检索。
 
 ### 修复
 
