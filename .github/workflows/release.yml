@@ -3,6 +3,9 @@ on:
   push:
     tags: ["v*"]
     branches: ["release/v*"]
+  # Dry run: builds, SBOM, attestations and workflow artifacts only. The GitHub
+  # Release and the image push are gated on github.event_name == 'push'.
+  workflow_dispatch:
 
 permissions:
   contents: write # required to create the Release
@@ -14,22 +17,27 @@ jobs:
     outputs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Resolve release tag
         id: version
         shell: bash
         run: |
           tag="${GITHUB_REF_NAME#release/}"
-          if [[ "$GITHUB_REF_TYPE" == branch ]]; then
-            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]
-            existing="$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")"
-            if [[ -n "$existing" ]]; then
-              target="$(printf '%s\n' "$existing" | awk '/\^\{\}$/ { peeled=$1 } !/\^\{\}$/ { direct=$1 } END { print peeled ? peeled : direct }')"
-              test "$target" = "$GITHUB_SHA"
+          if [[ "$GITHUB_REF_TYPE" == "branch" ]]; then
+            if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
+              existing="$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")"
+              if [[ -n "$existing" ]]; then
+                target="$(printf '%s\n' "$existing" | awk '/\^\{\}$/ { peeled=$1 } !/\^\{\}$/ { direct=$1 } END { print peeled ? peeled : direct }')"
+                test "$target" = "$GITHUB_SHA"
+              fi
+            else
+              # Dry run on a non-release ref: keep the build working, the
+              # GitHub Release is gated on github.event_name == 'push'.
+              tag="dev"
             fi
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: npm
@@ -38,7 +46,7 @@ jobs:
         working-directory: web
       - run: npm run build:static
         working-directory: web
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-dist
           path: web/out
@@ -57,12 +65,12 @@ jobs:
           - { goos: darwin, goarch: arm64 }
           - { goos: windows, goarch: amd64 }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.26"
           cache: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: web-dist
           path: server/webui/dist
@@ -84,30 +92,30 @@ jobs:
       - name: Smoke test Linux amd64 binary
         if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
         run: dist/artex-linux-amd64/artex -h
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pkg-${{ matrix.goos }}-${{ matrix.goarch }}
           path: "dist/*.zip"
-      # Upload raw Linux binaries separately for reuse by the docker job (avoids rebuilding the frontend + Go inside the image)
-      - if: matrix.goos == 'linux'
-        uses: actions/upload-artifact@v4
+      # Upload the raw linux/amd64 binary separately for the release job's Syft SBOM scan
+      - if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: bin-linux-${{ matrix.goarch }}
-          path: dist/artex-linux-${{ matrix.goarch }}/artex
+          name: bin-linux-amd64
+          path: dist/artex-linux-amd64/artex
 
   # ③ Native Windows desktop shell + bundled Go backend and web UI.
   desktop:
     needs: frontend
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: web-dist
           path: server/webui/dist
@@ -118,7 +126,7 @@ jobs:
         shell: pwsh
         timeout-minutes: 3
         run: ./desktop/windows/test-desktop-smoke.ps1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0f93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pkg-windows-desktop-amd64
           path: dist/ARTEX-Windows-Desktop-amd64.zip
@@ -129,18 +137,22 @@ jobs:
         shell: pwsh
         timeout-minutes: 8
         run: ./desktop/windows/test-installer.ps1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0f93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pkg-windows-setup-amd64
           path: dist/ARTEX-Windows-Setup-amd64.exe
 
   # ④ Collect all zips → create the GitHub Release
   release:
-    needs: [frontend, binaries, desktop]
+    needs: [frontend, binaries, sandbox-images, desktop]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the Release (softprops/action-gh-release)
+      id-token: write # Sigstore signing of the provenance attestation
+      attestations: write # store the attestation on the repository
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 — CHANGELOG.md and the extractor script
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: pkg-*
           merge-multiple: true
@@ -157,72 +169,199 @@ jobs:
           test -s ARTEX-Windows-Desktop-amd64.zip
           test -s ARTEX-Windows-Setup-amd64.exe
           sha256sum *.zip *.exe > SHA256SUMS
-      - name: Extract versioned release notes
+      # SBOM of what ships: the Go modules embedded in the linux/amd64 binary, plus
+      # the frontend lockfile and the Go module files.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: bin-linux-amd64
+          path: ${{ runner.temp }}/sbom-src/bin
+      - uses: anchore/sbom-action/download-syft@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        id: syft
+        with:
+          syft-version: v1.54.0
+      - name: Generate CycloneDX SBOM
+        env:
+          SYFT: ${{ steps.syft.outputs.cmd }}
+          SRC: ${{ runner.temp }}/sbom-src
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p "$SRC/web"
+          cp go.mod go.sum "$SRC/"
+          cp web/package-lock.json "$SRC/web/"
+          sbom="dist/artex-${TAG}.cdx.json"
+          "$SYFT" scan "dir:$SRC" --source-name artex --source-version "$TAG" -o "cyclonedx-json=$sbom"
+          grep -q '"pkg:golang/' "$sbom" || { echo "::error::SBOM has no pkg:golang entries"; exit 1; }
+          grep -q '"pkg:npm/' "$sbom" || { echo "::error::SBOM has no pkg:npm entries"; exit 1; }
+          echo "SBOM_PATH=$sbom" >> "$GITHUB_ENV"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-metadata
+          path: |
+            dist/SHA256SUMS
+            ${{ env.SBOM_PATH }}
+      - name: Release body from CHANGELOG.md
         env:
           RELEASE_TAG: ${{ needs.frontend.outputs.tag }}
         run: |
           version="${RELEASE_TAG#v}"
-          awk -v version="$version" '
-            /^## / {
-              if (found) exit
-              if (index($0, "## [" version "]") == 1) { found=1; next }
-            }
-            found { print }
-            END { if (!found) exit 1 }
-          ' CHANGELOG.md > RELEASE_NOTES.md
-          test -s RELEASE_NOTES.md
-          printf '\nSource: https://github.com/%s/tree/%s\n' "$GITHUB_REPOSITORY" "$RELEASE_TAG" >> RELEASE_NOTES.md
-      - uses: softprops/action-gh-release@v2
+          if ! bash scripts/extract-changelog-section.sh "$version" CHANGELOG.md > "$RUNNER_TEMP/release-body.md"; then
+            # Same section without the script: fail loudly rather than publish a
+            # release whose notes silently fell back to a generic paragraph.
+            awk -v version="$version" '
+              /^## / {
+                if (found) exit
+                if (index($0, "## [" version "]") == 1) { found=1; next }
+              }
+              found { print }
+              END { if (!found) exit 1 }
+            ' CHANGELOG.md > "$RUNNER_TEMP/release-body.md"
+          fi
+          test -s "$RUNNER_TEMP/release-body.md"
+          printf '\nSource: https://github.com/%s/tree/%s\n' "$GITHUB_REPOSITORY" "$RELEASE_TAG" >> "$RUNNER_TEMP/release-body.md"
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        if: github.event_name == 'push'
         with:
           files: |
             dist/*.zip
             dist/*.exe
             dist/SHA256SUMS
+            ${{ env.SBOM_PATH }}
           tag_name: ${{ needs.frontend.outputs.tag }}
           target_commitish: ${{ github.sha }}
           generate_release_notes: false
-          body_path: RELEASE_NOTES.md
+          body_path: ${{ runner.temp }}/release-body.md
           fail_on_unmatched_files: true
 
-  # ⑤ Multi-arch image → push to Docker Hub (reuses the Linux binaries built by the
-  #    binaries job; the image only installs tools + ships the binary; arm64 only needs
-  #    to emulate the apt layer, so builds are much faster)
-  # Publishing the image needs Docker Hub credentials and a namespace we own, so the
-  # job stays skipped unless the repository defines DOCKERHUB_ENABLED (set it to true
-  # and provide DOCKERHUB_USERNAME / DOCKERHUB_TOKEN secrets plus DOCKERHUB_IMAGE).
+  # ⑤ Sandbox images: the runner, the per-task worker and the egress proxy.
+  # The panel image above is useless for agent execution without them when
+  # ARTEX_SANDBOX=required, so they are published from the same tag.
+  sandbox-images:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - { name: runner, dockerfile: Dockerfile.runner }
+          - { name: worker, dockerfile: Dockerfile.worker }
+          - { name: egress-proxy, dockerfile: Dockerfile.egress-proxy }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        id: meta
+        with:
+          images: ghcr.io/baarai/artex-${{ matrix.name }}
+          tags: |
+            type=ref,event=tag
+            type=semver,pattern={{version}}
+            type=raw,value=latest
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            ARTEX_VERSION=${{ github.ref_name }}
+            ARTEX_REVISION=${{ github.sha }}
+          provenance: true
+          sbom: true
+      - name: Verify the image pulls anonymously
+        if: github.event_name == 'push'
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          image="ghcr.io/baarai/artex-${{ matrix.name }}:${tag}"
+          cfg="$(mktemp -d)"
+          for attempt in 1 2 3; do
+            if DOCKER_CONFIG="$cfg" docker manifest inspect "$image" >/dev/null; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "anonymous pull of $image is denied; set the package visibility to Public" >&2
+          exit 1
+
+  # ⑥ Multi-arch image → push to GitHub Container Registry (and optionally Docker Hub
+  #    when DOCKERHUB_ENABLED is set to 'true' alongside DOCKERHUB_IMAGE and
+  #    DOCKERHUB_USERNAME / DOCKERHUB_TOKEN secrets). Dry runs (workflow_dispatch)
+  #    build both platforms without logging in or pushing.
   docker:
     needs: [frontend, binaries]
-    if: ${{ vars.DOCKERHUB_ENABLED == 'true' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
-      - uses: actions/checkout@v4 # fetch the Dockerfile and skills/
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          name: bin-linux-amd64
-          path: dist/amd64
-      - uses: actions/download-artifact@v4
-        with:
-          name: bin-linux-arm64
-          path: dist/arm64
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Log in to Docker Hub
+        if: github.event_name == 'push' && vars.DOCKERHUB_ENABLED == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - uses: docker/metadata-action@v5
+      - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         id: meta
         with:
-          images: ${{ vars.DOCKERHUB_IMAGE }}
+          images: |
+            ghcr.io/${{ github.repository }}
+            ${{ vars.DOCKERHUB_ENABLED == 'true' && vars.DOCKERHUB_IMAGE || '' }}
           tags: |
             type=raw,value=${{ needs.frontend.outputs.tag }}
+            type=semver,pattern={{version}}
             type=raw,value=latest
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: true
+          push: ${{ github.event_name == 'push' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            ARTEX_VERSION=${{ github.ref_name }}
+            ARTEX_REVISION=${{ github.sha }}
+          provenance: true
+          sbom: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # A brand-new GHCR package starts private: the push succeeds, but an
+      # anonymous pull is denied until the package visibility is set to Public.
+      # Use an empty Docker config so the registry login above cannot mask it.
+      - name: Verify the image pulls anonymously
+        if: github.event_name == 'push'
+        run: |
+          repo="${GITHUB_REPOSITORY,,}"
+          tag="${GITHUB_REF_NAME}"
+          cfg="$(mktemp -d)"
+          for attempt in 1 2 3; do
+            if DOCKER_CONFIG="$cfg" docker manifest inspect "ghcr.io/${repo}:${tag}" >/dev/null; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "anonymous pull of ghcr.io/${repo}:${tag} is denied; set the package visibility to Public" >&2
+          exit 1

@@ -3,7 +3,7 @@ package agent
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"math"
 	"os"
 	"sort"
@@ -30,12 +30,7 @@ const (
 var toolRAGCore = map[string]bool{
 	"record_fact": true, "insert_assets": true, "report_finding": true, "list_findings": true,
 	"graph_overview": true, "node_detail": true, "add_intent": true, "steer_work": true,
-	"ask_operator": true, "prove_goal": true, "goal_met": true, "list_assets": true,
-	// Preserve our fork's knowledge, evidence and handoff workflows.
-	"kb_search": true, "kb_get": true, "get_finding_traffic": true, "bind_finding_traffic": true,
-	"ingest_scan_output": true, "record_coverage": true,
-	"update_finding_report": true, "traffic_search": true, "traffic_get": true, "traffic_blob": true,
-	"add_hint": true, "add_task_hint": true, "list_facts": true,
+	"ask_operator": true, "prove_goal": true, "goal_met": true, "list_assets": true, "lease_status": true, "wait_for_lease": true, "task_brief": true,
 }
 
 type toolQueryKey struct{}
@@ -64,26 +59,7 @@ func projectTools(query string, tools []actool.CoreTool, keep map[string]bool, k
 			cands = append(cands, t)
 		}
 	}
-	// If no candidate matches (e.g. a Chinese-only query against English tool
-	// descriptions), keep the original catalog rather than arbitrary top-K ties.
-	scores, err := score(query, cands)
-	if err != nil {
-		return tools, false, err
-	}
-	if len(scores) != len(cands) {
-		return tools, false, fmt.Errorf("scorer returned %d scores for %d tools", len(scores), len(cands))
-	}
-	matched := false
-	for _, v := range scores {
-		if v > 0 {
-			matched = true
-			break
-		}
-	}
-	if !matched {
-		return tools, false, nil
-	}
-	ranked, err := rankTools(query, cands, func(string, []actool.CoreTool) ([]float64, error) { return scores, nil })
+	ranked, err := rankTools(query, cands, score)
 	if err != nil {
 		return tools, false, err
 	}
@@ -207,15 +183,15 @@ func applyToolRAG(ctx context.Context, agentKey string, tools []actool.CoreTool,
 	query, _ := ctx.Value(toolQueryKey{}).(string)
 	out, projected, err := projectTools(query, tools, toolRAGKeep(deferred), k, score)
 	if err != nil {
-		log.Printf("[tool-rag] %s: scoring failed, using full catalog (%d tools): %v", agentKey, len(tools), err)
+		slog.Warn("[tool-rag] scoring failed, using full catalog", "agent", agentKey, "tools", len(tools), "err", err)
 	} else if !projected {
-		log.Printf("[tool-rag] %s: full catalog (%d tools; empty/no-match query or under %d)", agentKey, len(tools), toolRAGMinCatalog)
+		slog.Info("[tool-rag] using full catalog (empty query or under threshold)", "agent", agentKey, "tools", len(tools), "min_catalog", toolRAGMinCatalog)
 	} else {
 		names := make([]string, len(out))
 		for i, t := range out {
 			names[i] = t.Name()
 		}
-		log.Printf("[tool-rag] %s: selected %d/%d tools: %s", agentKey, len(out), len(tools), strings.Join(names, ", "))
+		slog.Info("[tool-rag] selected tools", "agent", agentKey, "selected", len(out), "total", len(tools), "names", strings.Join(names, ", "))
 	}
 	return out
 }

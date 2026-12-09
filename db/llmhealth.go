@@ -1,11 +1,6 @@
 package db
 
-import (
-	"context"
-	"time"
-)
-
-const llmHealthWriteTimeout = 5 * time.Second
+import "time"
 
 // LLM failover health: one row per profile tracking its circuit-breaker state.
 // The authoritative copy lives in memory (llmpool.Registry); this table only
@@ -45,9 +40,7 @@ FROM llm_profile_health WHERE open_until IS NOT NULL AND open_until > now()`)
 
 // SaveLLMHealth upserts one profile's circuit-breaker state.
 func (d *DB) SaveLLMHealth(h LLMHealth) error {
-	ctx, cancel := context.WithTimeout(context.Background(), llmHealthWriteTimeout)
-	defer cancel()
-	_, err := d.ExecContext(ctx, `
+	_, err := d.Exec(`
 INSERT INTO llm_profile_health(profile_id,fails,trips,open_until,last_error,last_at)
 VALUES ($1,$2,$3,$4,$5,now())
 ON CONFLICT (profile_id) DO UPDATE SET
@@ -59,8 +52,6 @@ ON CONFLICT (profile_id) DO UPDATE SET
 
 // ClearLLMHealth drops one profile's state (manual "recover now" from the UI).
 func (d *DB) ClearLLMHealth(profileID int64) error {
-	ctx, cancel := context.WithTimeout(context.Background(), llmHealthWriteTimeout)
-	defer cancel()
-	_, err := d.ExecContext(ctx, `DELETE FROM llm_profile_health WHERE profile_id=$1`, profileID)
+	_, err := d.Exec(`DELETE FROM llm_profile_health WHERE profile_id=$1`, profileID)
 	return err
 }

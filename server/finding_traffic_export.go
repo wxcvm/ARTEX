@@ -15,20 +15,16 @@ import (
 	"github.com/Autumn-27/artex/report"
 )
 
-func writeFindingsEvidenceZip(out io.Writer, findings []*db.DBFinding, stage string, now time.Time, language ...string) error {
+func writeFindingsEvidenceZip(out io.Writer, findings []*db.DBFinding, stage string, now time.Time) error {
 	zw := zip.NewWriter(out)
-	if err := writeFindingsZipEntries(zw, findings, stage, now, language...); err != nil {
+	if err := writeFindingsZipEntries(zw, findings, stage, now); err != nil {
 		zw.Close()
 		return err
 	}
 	return zw.Close()
 }
 
-func writeFindingsZipEntries(zw *zip.Writer, findings []*db.DBFinding, stage string, now time.Time, language ...string) error {
-	locale := "en"
-	if len(language) > 0 {
-		locale = report.ReportLocale(language[0])
-	}
+func writeFindingsZipEntries(zw *zip.Writer, findings []*db.DBFinding, stage string, now time.Time) error {
 	store := evidence.New(nil, nil, stage) // private export copy; not subject to GC
 	used := map[string]int{}
 	for _, f := range findings {
@@ -42,17 +38,8 @@ func writeFindingsZipEntries(zw *zip.Writer, findings []*db.DBFinding, stage str
 		if err != nil {
 			return err
 		}
-		if _, err = io.WriteString(w, report.SingleFindingMarkdownLocalized(f, now, locale)); err != nil {
+		if _, err = io.WriteString(w, report.SingleFindingMarkdown(f, now)); err != nil {
 			return err
-		}
-		for i, shot := range f.Screenshots {
-			w, err := zw.Create(report.ScreenshotPath(f.ID, i, shot.MIME))
-			if err != nil {
-				return err
-			}
-			if _, err := w.Write(shot.Image); err != nil {
-				return err
-			}
 		}
 		for _, b := range f.TrafficBindings {
 			prefix := fmt.Sprintf("evidence/%d/%d/", f.ID, b.ID)
@@ -102,12 +89,12 @@ func writeFindingsZipEntries(zw *zip.Writer, findings []*db.DBFinding, stage str
 	return nil
 }
 
-func buildFindingsEvidenceZip(path string, findings []*db.DBFinding, stage string, now time.Time, language ...string) error {
+func buildFindingsEvidenceZip(path string, findings []*db.DBFinding, stage string, now time.Time) error {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
-	writeErr := writeFindingsEvidenceZip(f, findings, stage, now, language...)
+	writeErr := writeFindingsEvidenceZip(f, findings, stage, now)
 	syncErr := f.Sync()
 	closeErr := f.Close()
 	if err := errors.Join(writeErr, syncErr, closeErr); err != nil {

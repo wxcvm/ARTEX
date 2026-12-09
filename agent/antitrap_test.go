@@ -8,8 +8,8 @@ import (
 // 批 5 B1:反 AI 蜜罐红线是代码固定尾——非内网 worker 必含红线段,内网 worker
 // 两段(反 AI 红线 + 内网红线)都在;DB 编辑正文覆盖不掉红线段。
 func TestWorkerSystemAntiTrapRules(t *testing.T) {
-	t.Cleanup(func() { PromptOverride = nil })
-	PromptOverride = nil
+	t.Cleanup(func() { SetPromptOverride(nil) })
+	SetPromptOverride(nil)
 
 	// 非内网:含反 AI 红线,不含内网红线。
 	ext := workerSystem("", "", "/data", "/data", false)
@@ -27,7 +27,7 @@ func TestWorkerSystemAntiTrapRules(t *testing.T) {
 	}
 
 	// DB 覆盖正文(含 intranet 变体)也删不掉红线段。
-	PromptOverride = func(k string) (string, bool) { return "用户编辑正文", true }
+	SetPromptOverride(func(k string) (string, bool) { return "用户编辑正文", true })
 	if got := workerSystem("", "", "/data", "/data", false); !strings.Contains(got, "反 AI 蜜罐红线") {
 		t.Fatalf("edited body must not drop anti-trap rules: %q", got)
 	}

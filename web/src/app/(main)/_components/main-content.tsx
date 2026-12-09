@@ -2,23 +2,19 @@
 
 import { type ReactNode, useEffect, useState } from "react";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CircleHelpIcon } from "lucide-react";
+
+import { X } from "lucide-react";
 
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { useCurrentUser } from "@/hooks/use-current-user";
-import { useUiLocale } from "@/lib/ui-locale.client";
-import { uiText } from "@/lib/ui-locale";
+import { t } from "@/i18n";
 import { api } from "@/lib/api";
-import { guideHref } from "@/lib/user-guide";
+import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
 import { cn } from "@/lib/utils";
 
-import { AccountSwitcher } from "./sidebar/account-switcher";
-import { LayoutControls } from "./sidebar/layout-controls";
 import { SearchDialog } from "./sidebar/search-dialog";
-import { ThemeSwitcher } from "./sidebar/theme-switcher";
+import { TargetGatePostureBanner } from "./target-gate-posture-banner";
 
 // Task detail pages stay as-is: they bring their own header/Tabs and padding, so no extra global header or padding is stacked here.
 function isFullBleed(pathname: string) {
@@ -35,32 +31,83 @@ function isFullBleed(pathname: string) {
   return normalized.startsWith("/function/tasks/");
 }
 
+const RELEASES_URL = "https://github.com/BaaRai/ARTEX/releases";
+const UPDATE_DISMISSED_KEY = "artex-update-dismissed";
+
 export function MainContent({ children }: { children: ReactNode }) {
-  const currentUser = useCurrentUser();
-  const locale = useUiLocale();
   const pathname = usePathname();
-  const [version, setVersion] = useState("");
+  // Only set when the backend has the opt-in update check on (ARTEX_UPDATE_CHECK) and found a newer release.
+  const [latest, setLatest] = useState("");
+  // Set when the server started with agent isolation degraded (server/isolation.go): the self-test failure.
+  const [degraded, setDegraded] = useState<string | null>(null);
 
   useEffect(() => {
     api
       .health()
-      .then((h) => setVersion((h.version ?? "").replace(/^v(?=\d)/, "")))
-      .catch(() => setVersion(""));
+      .then((h) => {
+        const l = h.latest_version ?? "";
+        setLatest(l && getLocalStorageValue(UPDATE_DISMISSED_KEY) !== l ? l : "");
+        setDegraded(h.isolation?.mode === "degraded" ? (h.isolation.reason ?? "") : null);
+      })
+      .catch(() => undefined);
   }, []);
 
+  // Not dismissible: it stays as long as the server runs without agent isolation.
+  const isolationBanner =
+    degraded !== null ? (
+      <div
+        role="alert"
+        title={degraded}
+        className="flex shrink-0 items-center justify-center gap-2 border-b border-destructive/40 bg-destructive/10 px-4 py-1 text-destructive text-xs"
+      >
+        {t(
+          "Agent isolation is degraded: agent shells, tools and file tools run with the server's identity and may read its keys, config and database credentials.",
+        )}
+      </div>
+    ) : null;
+
+  const updateBanner = latest ? (
+    <div className="flex shrink-0 items-center justify-center gap-2 border-b bg-muted/50 px-4 py-1 text-xs">
+      <a href={RELEASES_URL} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">
+        {t("ARTEX {version} is available. See the release notes.", { version: latest })}
+      </a>
+      <button
+        type="button"
+        aria-label={t("Dismiss update notice")}
+        className="text-muted-foreground hover:text-foreground"
+        onClick={() => {
+          setLocalStorageValue(UPDATE_DISMISSED_KEY, latest);
+          setLatest("");
+        }}
+      >
+        <X className="size-3.5" />
+      </button>
+    </div>
+  ) : null;
+
   if (isFullBleed(pathname)) {
-    return <>{children}</>;
+    return (
+      <>
+        {isolationBanner}
+        <TargetGatePostureBanner />
+        {updateBanner}
+        {children}
+      </>
+    );
   }
 
   return (
     <>
+      {isolationBanner}
+      <TargetGatePostureBanner />
+      {updateBanner}
       <header
         className={cn(
-          "flex h-14 shrink-0 items-center gap-2 border-b border-border/70 bg-background/95 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-14",
-          "[html[data-navbar-style=sticky]_&]:sticky [html[data-navbar-style=sticky]_&]:top-0 [html[data-navbar-style=sticky]_&]:z-50 [html[data-navbar-style=sticky]_&]:overflow-hidden [html[data-navbar-style=sticky]_&]:rounded-t-[inherit]",
+          "flex h-12 shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12",
+          "[html[data-navbar-style=sticky]_&]:sticky [html[data-navbar-style=sticky]_&]:top-0 [html[data-navbar-style=sticky]_&]:z-50 [html[data-navbar-style=sticky]_&]:overflow-hidden [html[data-navbar-style=sticky]_&]:rounded-t-[inherit] [html[data-navbar-style=sticky]_&]:bg-background/50 [html[data-navbar-style=sticky]_&]:backdrop-blur-md",
         )}
       >
-        <div className="flex w-full min-w-0 items-center justify-between gap-3 px-4 sm:px-5 lg:px-7">
+        <div className="flex w-full items-center justify-between px-4 lg:px-6">
           <div className="flex items-center gap-1 lg:gap-2">
             <SidebarTrigger className="-ml-1" />
             <Separator
@@ -69,24 +116,9 @@ export function MainContent({ children }: { children: ReactNode }) {
             />
             <SearchDialog />
           </div>
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-            {!pathname.startsWith("/help") && (
-              <Link href={guideHref(pathname)} aria-label={uiText(locale, "查看当前页面操作指南", "View page guide")} title={uiText(locale, "查看当前页面操作指南", "View page guide")}
-                className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground">
-                <CircleHelpIcon className="size-4" />
-                <span className="hidden md:inline">{uiText(locale, "操作指南", "Guide")}</span>
-              </Link>
-            )}
-            {version && (
-              <span className="hidden font-medium text-muted-foreground text-xs tabular-nums xl:inline">{uiText(locale, "版本", "Version")} · {version}</span>
-            )}
-            <LayoutControls />
-            <ThemeSwitcher />
-            <AccountSwitcher users={[currentUser]} />
-          </div>
         </div>
       </header>
-      <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden p-4 has-data-[content-padding=false]:p-0 sm:p-5 lg:p-7 sm:has-data-[content-padding=false]:p-0">
+      <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden p-4 has-data-[content-padding=false]:p-0 md:p-6 md:has-data-[content-padding=false]:p-0">
         {children}
       </div>
     </>

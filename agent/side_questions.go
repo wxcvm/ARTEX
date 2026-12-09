@@ -9,20 +9,21 @@ import (
 	"github.com/Autumn-27/norma/agentcore"
 )
 
-// attachSideCapture 给这次运行挂上旁路问题（/btw）的捕获器。父作用域必须【二选一】——
-// 数据库约束 side_question_sessions_check 就是这么定的：
+// attachSideCapture installs the side-question (/btw) capture for this run. The
+// parent scope must be exactly one of the two shapes the DB constraint
+// side_question_sessions_check accepts:
 //
-//	· 会话（chat/专家会话，RunInfo.SessionID = "conv-<id>"）→ 只带 ConversationID；
-//	· 任务（任务内主对话、worker 意图）→ 只带 TaskID + ExplorationID (+IntentID)。
+//   - conversation (chat/expert session, RunInfo.SessionID = "conv-<id>") → only ConversationID;
+//   - task (main-agent turn inside a task, worker intent) → only TaskID + ExplorationID (+IntentID).
 //
-// 两套字段同时写会被约束拒掉；更糟的是失败的快照会留在 pending 里被反复重试，实测刷了
-// 几小时日志（任务绑定的专家会话既有 conv-<id> 又带任务上下文，就撞上了这条）。
-// 任务字段对会话运行仍有用（工具计量的归属），但那是 RunInfo 的事，不进 parent。
+// Writing both sets is rejected by the constraint; worse, the failed snapshot
+// stays pending and is retried, continuously. Task fields still matter for a
+// session run (tool-metering attribution), but that is RunInfo's job, not parent's.
 func attachSideCapture(ctx context.Context, opts *agentcore.Options) context.Context {
 	ri := RunInfoFrom(ctx)
 	p := sidequestion.Parent{}
-	if strings.HasPrefix(ri.SessionID, "conv-") {
-		p.ConversationID, _ = strconv.ParseInt(strings.TrimPrefix(ri.SessionID, "conv-"), 10, 64)
+	if after, ok := strings.CutPrefix(ri.SessionID, "conv-"); ok {
+		p.ConversationID, _ = strconv.ParseInt(after, 10, 64)
 	} else {
 		p.TaskID, p.ExplorationID, p.IntentID = ri.TaskID, ri.ExplorationID, ri.IntentID
 	}

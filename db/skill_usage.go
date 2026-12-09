@@ -101,10 +101,8 @@ ORDER BY COUNT(*) DESC, skill`)
 }
 
 // MissingSkillStats returns the skill names agents asked for that do not exist,
-// most-requested first — the "wished it existed" gap list. Installed
-// names are excluded before paging, while old misses remain in the ledger.
-// Names come from the model and are already length-capped at insert time.
-// MissingSkillStats preserves the legacy first-page API for existing callers.
+// most-requested first — the "wished it existed" gap list. installed names are
+// excluded (they exist; a stale miss row is history, not a gap).
 func (d *DB) MissingSkillStats(limit int, installed ...string) ([]SkillStat, error) {
 	items, _, _, err := d.MissingSkillStatsPage(limit, 1, installed...)
 	return items, err

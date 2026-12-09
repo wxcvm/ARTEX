@@ -1,6 +1,11 @@
 package notify
 
 import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -37,7 +42,7 @@ func TestMarkdownBodyPacksWholeItemsWithinByteLimit(t *testing.T) {
 		t.Fatalf("the header should state how many items are not included in this message:\n%s", body[:minInt(400, len(body))])
 	}
 	// Only the first kept items should be included.
-	for i := 0; i < kept; i++ {
+	for i := range kept {
 		if !strings.Contains(body, "vuln"+itoa(i+1)) {
 			t.Fatalf("item %d should be in this message:\n%s", i+1, body)
 		}
@@ -97,11 +102,146 @@ func TestTelegramPackingUsesRuneBudget(t *testing.T) {
 	}
 }
 
+// TestTelegramPackingCountsEscapedText covers digest lines that carry HTML
+// metacharacters (an XSS title, a query string with &). They grow when escaped,
+// so packing must measure the escaped text: every item reported as kept has to
+// appear whole in the message, and the footer must survive.
+func TestTelegramPackingCountsEscapedText(t *testing.T) {
+	m := batchMsg(200)
+	m.WindowMinutes = 60
+	m.HomeURL = "https://artex.example.com/"
+	for i := range m.Items {
+		m.Items[i].Name = "Reflected XSS <script> in q param of /search, vuln" + itoa(i+1) + " end"
+		m.Items[i].Assets = []string{"https://shop.example.com/search?q=1&lang=en"}
+	}
+	text, kept := telegramHTML(m)
+	if n := utf8.RuneCountInString(text); n > telegramTextLimit {
+		t.Fatalf("body of %d characters exceeds the limit of %d", n, telegramTextLimit)
+	}
+	if kept <= 0 || kept >= len(m.Items) {
+		t.Fatalf("only a part should fit, got %d", kept)
+	}
+	for i := range kept {
+		if !strings.Contains(text, "vuln"+itoa(i+1)+" end") {
+			t.Fatalf("item %d of %d reported as kept is not whole in the message:\n...%s", i+1, kept, text[max(0, len(text)-300):])
+		}
+	}
+	if !strings.Contains(text, "View all on the platform</a>") {
+		t.Fatalf("the footer was cut off:\n...%s", text[max(0, len(text)-300):])
+	}
+}
+
 func TestFeishuPackingReportsKept(t *testing.T) {
 	m := batchMsg(2000)
 	_, kept := feishuCard(m)
 	if kept <= 0 || kept >= len(m.Items) {
 		t.Fatalf("the card should only fit a part, got %d", kept)
+	}
+}
+
+// TestFeishuDigestBodiesStayWithinCardLimit covers digests of many short items.
+//
+// Every digest line is sent as its own card element, which costs about 52 bytes
+// of JSON around the text plus whatever the encoding escapes. The packing used
+// to count the text only, so a digest of several hundred short lines left as one
+// request of more than twice Feishu's 20 KB limit, and Feishu rejects such a
+// request as a whole.
+//
+// The digest is sent the way the delivery engine does it: the items a message
+// did not hold go into the next one. The bodies measured are the real ones sent
+// on the wire, signature included. No item may be lost on the way: across the
+// messages, every item appears exactly once and in order.
+func TestFeishuDigestBodiesStayWithinCardLimit(t *testing.T) {
+	const total = 500
+
+	short := batchMsg(total)
+	for i := range short.Items {
+		short.Items[i].Assets = nil
+	}
+	// The JSON encoding escapes quotes, angle brackets and ampersands, and the
+	// backslashes the lark_md escaping put in before it: these titles take
+	// several times their length once serialized.
+	escaped := batchMsg(total)
+	for i := range escaped.Items {
+		escaped.Items[i].Name = `<a href="x">R&D</a> vuln` + itoa(i+1)
+	}
+
+	cases := []struct {
+		name string
+		m    Message
+	}{
+		{"short lines without assets", short},
+		{"short lines with one asset", batchMsg(total)},
+		{"lines that grow when serialized", escaped},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var raw []byte
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				raw, _ = io.ReadAll(r.Body)
+				_, _ = io.WriteString(w, `{"code":0,"msg":"success"}`)
+			}))
+			defer srv.Close()
+			cfg := map[string]any{"webhook": srv.URL, "secret": "SECtest123"}
+
+			m := tc.m
+			seen, messages := 0, 0
+			for len(m.Items) > 0 {
+				kept, err := (feishuChannel{}).Send(context.Background(), cfg, m)
+				if err != nil {
+					t.Fatalf("message %d: delivery failed: %v", messages+1, err)
+				}
+				messages++
+				if len(raw) > feishuMaxCardBytes {
+					t.Fatalf("message %d: request body of %d bytes exceeds the limit of %d (%d of %d items left to send)",
+						messages, len(raw), feishuMaxCardBytes, len(m.Items), total)
+				}
+				var body struct {
+					Card json.RawMessage `json:"card"`
+				}
+				var card struct {
+					Elements []struct {
+						Tag  string `json:"tag"`
+						Text struct {
+							Content string `json:"content"`
+						} `json:"text"`
+					} `json:"elements"`
+				}
+				if err := json.Unmarshal(raw, &body); err != nil {
+					t.Fatalf("message %d: request body is not valid JSON: %v", messages, err)
+				}
+				if err := json.Unmarshal(body.Card, &card); err != nil {
+					t.Fatalf("message %d: card is not valid JSON: %v", messages, err)
+				}
+				// The packing counts what Send adds around the card as a constant.
+				if got := len(raw) - len(body.Card); got != feishuEnvelopeBytes {
+					t.Fatalf("message %d: %d bytes around the card, feishuEnvelopeBytes says %d", messages, got, feishuEnvelopeBytes)
+				}
+				// Element 0 is the intro; the button, when present, is not a div.
+				lines := 0
+				for _, el := range card.Elements[1:] {
+					if el.Tag != "div" {
+						continue
+					}
+					lines++
+					if want := "vuln" + itoa(seen+lines) + "**"; !strings.Contains(el.Text.Content, want) {
+						t.Fatalf("message %d: line %d should be item %d (%q), got %q", messages, lines, seen+lines, want, el.Text.Content)
+					}
+				}
+				if kept <= 0 || kept != lines {
+					t.Fatalf("message %d: %d items reported as delivered, the body holds %d", messages, kept, lines)
+				}
+				t.Logf("message %d: %d items, %d bytes", messages, kept, len(raw))
+				seen += kept
+				m.Items = m.Items[kept:]
+			}
+			if seen != total {
+				t.Fatalf("%d items went out across %d messages, want %d", seen, messages, total)
+			}
+			if messages < 2 {
+				t.Fatalf("%d items should not fit one message", total)
+			}
+		})
 	}
 }
 
@@ -178,7 +318,7 @@ func TestMarkdownEscapesUntrustedContent(t *testing.T) {
 			// writeItem in single mode is the rendering path shared by all three
 			// markdown channels.
 			var b strings.Builder
-			writeItem(&b, tc.item, "", true)
+			writeItem(&b, tc.item, "", true, m.limits())
 			got := b.String()
 			for _, want := range tc.must {
 				if !strings.Contains(got, want) {

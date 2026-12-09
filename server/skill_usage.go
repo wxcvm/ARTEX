@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"log"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -47,11 +46,6 @@ func (m *meteredSkill) Call(ctx context.Context, input json.RawMessage, tc *acto
 
 // record appends the ledger row. Best-effort by design: a metering failure must
 // never turn into a failed skill invocation, so every error path just logs.
-func fileExists(p string) bool {
-	info, err := os.Stat(p)
-	return err == nil && !info.IsDir()
-}
-
 func (m *meteredSkill) record(input json.RawMessage) {
 	var in struct {
 		Name string `json:"name"`
@@ -71,16 +65,7 @@ func (m *meteredSkill) record(input json.RawMessage) {
 		if s, ok := m.reg.Get(name); ok {
 			found = true
 			if s.Dir != "" {
-				base := filepath.Base(s.Dir)
-				switch {
-				case base == s.Name:
-					name = base
-				case s.Name != "" && fileExists(filepath.Join(s.Dir, s.Name+".md")):
-					// 单文件技能：Dir 是 skills 根目录，账本键用技能名。
-					name = s.Name
-				default:
-					name = base
-				}
+				name = filepath.Base(s.Dir)
 			}
 		}
 	}

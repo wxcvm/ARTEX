@@ -1,9 +1,5 @@
 "use client";
 
-import { useUiLocale } from "@/lib/ui-locale.client";
-import { uiText } from "@/lib/ui-locale";
-
-
 import { useEffect, useRef } from "react";
 
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
@@ -11,6 +7,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } from "@/components/ui/pagination";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { t } from "@/i18n";
 
 interface TablePaginationProps {
   page: number; // 1-based
@@ -42,8 +39,6 @@ export function TablePagination({
   onPageSizeChange,
   pageSizeOptions = [10, 20, 50],
 }: TablePaginationProps) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(Math.max(1, page), totalPages);
   const from = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
@@ -70,13 +65,11 @@ export function TablePagination({
             ))}
           </SelectContent>
         </Select>
-        <span>{tr("每页", "per page")}</span>
+        <span>{t("per page")}</span>
         {total > 0 ? (
-          <span className="tabular-nums">
-            {tr(`第 ${from}–${to} 条 / 共 ${total} 条`, `${from}–${to} / ${total} total`)}
-          </span>
+          <span className="tabular-nums">{t("{from}–{to} / {total} total", { from, to, total })}</span>
         ) : (
-          <span>{tr("共 0 条", "0 total")}</span>
+          <span>{t("{total} total", { total: 0 })}</span>
         )}
       </div>
 
@@ -89,7 +82,7 @@ export function TablePagination({
                 size="icon-sm"
                 disabled={safePage === 1}
                 onClick={() => onPageChange(safePage - 1)}
-                aria-label={tr("上一页", "Previous page")}
+                aria-label={t("Previous page")}
               >
                 <ChevronLeftIcon className="size-4" />
               </Button>
@@ -118,7 +111,7 @@ export function TablePagination({
                 size="icon-sm"
                 disabled={safePage === totalPages}
                 onClick={() => onPageChange(safePage + 1)}
-                aria-label={tr("下一页", "Next page")}
+                aria-label={t("Next page")}
               >
                 <ChevronRightIcon className="size-4" />
               </Button>

@@ -1,14 +1,12 @@
 "use client";
 
-import { useUiLocale } from "@/lib/ui-locale.client";
-import { uiText } from "@/lib/ui-locale";
-
 import * as React from "react";
 
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 import { cn, copyText } from "@/lib/utils";
 
 type CopyButtonProps = {
@@ -26,14 +24,12 @@ type CopyButtonProps = {
 // contexts it degrades automatically (see copyText).
 export function CopyButton({
   text,
-  successMessage,
-  label,
+  successMessage = t("Copied"),
+  label = t("Copy"),
   size = "sm",
   variant = "outline",
   className,
 }: CopyButtonProps) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
   const [copied, setCopied] = React.useState(false);
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -48,25 +44,18 @@ export function CopyButton({
     const ok = await copyText(text);
     if (ok) {
       setCopied(true);
-      toast.success(successMessage ?? tr("已复制", "Copied"));
+      toast.success(successMessage);
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => setCopied(false), 1500);
     } else {
-      toast.error(tr("复制失败，请手动选择文本复制", "Copy failed; select the text manually to copy"));
+      toast.error(t("Copy failed; select the text manually to copy"));
     }
   }
 
   return (
-    <Button
-      type="button"
-      size={size}
-      variant={variant}
-      className={cn(className)}
-      disabled={!text}
-      onClick={handleCopy}
-    >
+    <Button type="button" size={size} variant={variant} className={cn(className)} disabled={!text} onClick={handleCopy}>
       {copied ? <CheckIcon /> : <CopyIcon />}
-      {label ?? tr("复制", "Copy")}
+      {label}
     </Button>
   );
 }

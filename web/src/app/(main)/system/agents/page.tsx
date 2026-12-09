@@ -1,30 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { toast } from "sonner";
-import { Bot, PlusIcon, Trash2Icon } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Bot, PlusIcon, Trash2Icon } from "lucide-react";
+import { toast } from "sonner";
+
+import { AgentEditor } from "@/components/agent-editor";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,33 +17,38 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { AgentEditor } from "@/components/agent-editor";
-import { useUiLocale } from "@/lib/ui-locale.client";
-import { uiText } from "@/lib/ui-locale";
+import { Textarea } from "@/components/ui/textarea";
+import { t } from "@/i18n";
 import { api } from "@/lib/api";
 import type { Agent } from "@/lib/types";
 
+import { createAgentDialogReducer, initialCreateAgentDialogState } from "./_state/create-agent-dialog.reducer";
+
 // AgentGridCard is one clickable tile opening the agent's editor drawer. Custom
 // (non-builtin) agents get a delete button.
-function AgentGridCard({
-  agent,
-  onOpen,
-  onDeleted,
-}: {
-  agent: Agent;
-  onOpen: () => void;
-  onDeleted: () => void;
-}) {
-  const locale = useUiLocale();
-  const t = (zh: string, en: string) => uiText(locale, zh, en);
+function AgentGridCard({ agent, onOpen, onDeleted }: { agent: Agent; onOpen: () => void; onDeleted: () => void }) {
   async function del() {
     try {
       await api.deleteAgent(agent.key);
-      toast.success(t(`已删除智能体「${agent.name}」`, `Deleted agent "${agent.name}"`));
+      toast.success(t('Agent "{name}" deleted', { name: agent.name }));
       onDeleted();
     } catch (e) {
-      toast.error(t("删除失败：", "Delete failed: ") + (e as Error).message);
+      toast.error(t("Delete failed: {error}", { error: (e as Error).message }));
     }
   }
   return (
@@ -74,26 +60,26 @@ function AgentGridCard({
           <span className="text-muted-foreground font-mono text-xs">{agent.key}</span>
           {agent.builtin ? (
             <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-              {t("内置", "Built-in")}
+              {t("Built-in")}
             </Badge>
           ) : (
             <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-              {t("自定义", "Custom")}
+              {t("Custom")}
             </Badge>
           )}
           {!agent.enabled && (
             <Badge variant="outline" className="text-destructive px-1.5 py-0 text-[10px]">
-              {t("已停用", "Disabled")}
+              {t("Disabled")}
             </Badge>
           )}
         </div>
         <p className="text-muted-foreground line-clamp-2 min-h-8 text-xs">
-          {agent.description || t("（暂无说明）", "(No description)")}
+          {agent.description ? agent.description : t("(no description)")}
         </p>
         <div className="text-muted-foreground flex flex-wrap gap-1.5 text-[10px]">
           <span className="rounded border px-1.5 py-0.5">MCP {agent.mcp_count ?? 0}</span>
-          <span className="rounded border px-1.5 py-0.5">{t("技能", "Skills")} {agent.skill_count ?? 0}</span>
-          <span className="rounded border px-1.5 py-0.5">{t("工具", "Tools")} {agent.tool_count ?? 0}</span>
+          <span className="rounded border px-1.5 py-0.5">{t("Skill {count}", { count: agent.skill_count ?? 0 })}</span>
+          <span className="rounded border px-1.5 py-0.5">{t("Tools {count}", { count: agent.tool_count ?? 0 })}</span>
         </div>
       </button>
       {!agent.builtin && (
@@ -103,20 +89,23 @@ function AgentGridCard({
               variant="ghost"
               size="icon-sm"
               className="text-muted-foreground hover:text-destructive absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100"
+              aria-label={t("Delete agent")}
             >
               <Trash2Icon className="size-3.5" />
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>{t(`删除智能体「${agent.name}」？`, `Delete agent "${agent.name}"?`)}</AlertDialogTitle>
+              <AlertDialogTitle>{t('Delete agent "{name}"?', { name: agent.name })}</AlertDialogTitle>
               <AlertDialogDescription>
-                {t("此操作也会删除该智能体的提示词、变量、可见资源及工具绑定，且无法撤销。", "This permanently deletes the agent's prompts, variables, visible resources and tool bindings.")}
+                {t(
+                  "This also deletes its prompt, variables, visibility and tool bindings. This action cannot be undone.",
+                )}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>{t("取消", "Cancel")}</AlertDialogCancel>
-              <AlertDialogAction onClick={del}>{t("删除", "Delete")}</AlertDialogAction>
+              <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
+              <AlertDialogAction onClick={del}>{t("Delete")}</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
@@ -126,28 +115,22 @@ function AgentGridCard({
 }
 
 function CreateAgentDialog({ onCreated }: { onCreated: (key: string) => void }) {
-  const locale = useUiLocale();
-  const t = (zh: string, en: string) => uiText(locale, zh, en);
-  const [open, setOpen] = React.useState(false);
-  const [key, setKey] = React.useState("");
-  const [name, setName] = React.useState("");
-  const [description, setDescription] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
+  const [state, dispatch] = React.useReducer(createAgentDialogReducer, initialCreateAgentDialogState);
+  const { open, form } = state;
+  const { key, name, description } = form;
+  const busy = state.requests.create.pending;
 
   async function create() {
-    setBusy(true);
+    dispatch({ type: "request/started", key: "create" });
     try {
       const a = await api.createAgent(key.trim(), name.trim(), description.trim());
-      toast.success(t(`已创建智能体「${a.name}」`, `Created agent "${a.name}"`));
-      setOpen(false);
-      setKey("");
-      setName("");
-      setDescription("");
+      toast.success(t('Agent "{name}" created', { name: a.name }));
+      dispatch({ type: "created" });
       onCreated(a.key);
     } catch (e) {
-      toast.error(t("创建失败：", "Create failed: ") + (e as Error).message);
+      toast.error(t("Create failed: {error}", { error: (e as Error).message }));
     } finally {
-      setBusy(false);
+      dispatch({ type: "request/finished", key: "create" });
     }
   }
 
@@ -155,56 +138,60 @@ function CreateAgentDialog({ onCreated }: { onCreated: (key: string) => void }) 
   const canCreate = keyOk && name.trim().length > 0 && !busy;
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(o) => dispatch({ type: "openChanged", open: o })}>
       <DialogTrigger asChild>
         <Button size="sm">
-          <PlusIcon /> {t("创建智能体", "Create agent")}
+          <PlusIcon /> {t("Create agent")}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("创建自定义智能体", "Create custom agent")}</DialogTitle>
+          <DialogTitle>{t("Create custom agent")}</DialogTitle>
           <DialogDescription>
-            {t("创建对话助手。标识符用于内部识别，创建后不可修改；名称和说明用于展示。", "Create a conversational assistant. The identifier is immutable; the name and description are for display.")}
+            {t(
+              "Create a conversational assistant. The key is the internal identifier and cannot change after creation; the name and description are for identification.",
+            )}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-2">
           <div className="grid gap-1.5">
-            <Label htmlFor="agent-key">{t("标识符", "Identifier")}</Label>
+            <Label htmlFor="agent-key">{t("Key")}</Label>
             <Input
               id="agent-key"
-              placeholder={t("例如 research_helper", "e.g. research_helper")}
+              placeholder={t("e.g. research_helper")}
               value={key}
-              onChange={(e) => setKey(e.target.value)}
+              onChange={(e) => dispatch({ type: "formFieldChanged", patch: { key: e.target.value } })}
               className="font-mono"
             />
             {key.length > 0 && !keyOk && (
-              <span className="text-destructive text-xs">{t("必须以小写字母开头，仅支持小写字母、数字和下划线", "Start with a lowercase letter; use lowercase letters, digits and underscores only")}</span>
+              <span className="text-destructive text-xs">
+                {t("Must start with a lowercase letter; only lowercase letters/digits/underscores")}
+              </span>
             )}
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="agent-name">{t("名称", "Name")}</Label>
+            <Label htmlFor="agent-name">{t("Name")}</Label>
             <Input
               id="agent-name"
-              placeholder={t("例如：研究助手", "e.g. Research assistant")}
+              placeholder={t("e.g. Research assistant")}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => dispatch({ type: "formFieldChanged", patch: { name: e.target.value } })}
             />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="agent-desc">{t("说明", "Description")}</Label>
+            <Label htmlFor="agent-desc">{t("Description")}</Label>
             <Textarea
               id="agent-desc"
-              placeholder={t("用一句话介绍智能体的用途", "Describe the agent's purpose in one sentence")}
+              placeholder={t("One line on what this agent does")}
               rows={2}
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(e) => dispatch({ type: "formFieldChanged", patch: { description: e.target.value } })}
             />
           </div>
         </div>
         <DialogFooter>
           <Button onClick={create} disabled={!canCreate}>
-            {t("创建", "Create")}
+            {t("Create")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -213,13 +200,14 @@ function CreateAgentDialog({ onCreated }: { onCreated: (key: string) => void }) 
 }
 
 export default function AgentsPage() {
-  const locale = useUiLocale();
-  const t = (zh: string, en: string) => uiText(locale, zh, en);
   const [agents, setAgents] = React.useState<Agent[]>([]);
   const [editKey, setEditKey] = React.useState<string | null>(null);
 
   const reload = React.useCallback(() => {
-    api.agents().then(setAgents).catch(() => setAgents([]));
+    api
+      .agents()
+      .then(setAgents)
+      .catch(() => setAgents([]));
   }, []);
   React.useEffect(() => {
     reload();
@@ -231,9 +219,9 @@ export default function AgentsPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">{t("智能体", "Agents")}</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{t("Agent")}</h1>
           <p className="text-muted-foreground text-sm">
-            {t("管理内置智能体的提示词和配置，以及创建和管理自定义对话助手", "Manage built-in agent prompts and settings, or create and manage custom assistants.")}
+            {t("Prompts/configs for built-in agents, plus creating and managing custom conversational agents")}
           </p>
         </div>
         <CreateAgentDialog
@@ -246,12 +234,12 @@ export default function AgentsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>{t("智能体列表", "Agent list")}</CardTitle>
-          <CardDescription>{t(`共 ${agents.length} 个`, `${agents.length} agents`)}</CardDescription>
+          <CardTitle>{t("Agent list")}</CardTitle>
+          <CardDescription>{t("{count} total", { count: agents.length })}</CardDescription>
         </CardHeader>
         <CardContent>
           {agents.length === 0 ? (
-            <p className="text-muted-foreground py-6 text-center text-sm">{t("（暂无智能体）", "(No agents)")}</p>
+            <p className="text-muted-foreground py-6 text-center text-sm">{t("(no agents)")}</p>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {agents.map((a) => (
@@ -265,7 +253,7 @@ export default function AgentsPage() {
       <Sheet open={!!editing} onOpenChange={(o) => !o && setEditKey(null)}>
         <SheetContent
           side="right"
-          className="flex flex-col gap-0 p-0 data-[side=right]:w-[45vw] data-[side=right]:sm:max-w-[45vw]"
+          className="flex flex-col gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-2xl"
         >
           {editing && (
             <>
@@ -275,11 +263,13 @@ export default function AgentsPage() {
                   <span className="text-muted-foreground font-mono text-xs">{editing.key}</span>
                   {!editing.builtin && (
                     <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                      {t("自定义", "Custom")}
+                      {t("Custom")}
                     </Badge>
                   )}
                 </SheetTitle>
-                <SheetDescription>{editing.description || t("提示词、配置、可见资源和工具绑定", "Prompts, settings, visible resources and tool bindings")}</SheetDescription>
+                <SheetDescription>
+                  {editing.description || t("Prompt, config, visible resources and tool bindings")}
+                </SheetDescription>
               </SheetHeader>
               <AgentEditor agentKey={editing.key} onSaved={reload} />
             </>

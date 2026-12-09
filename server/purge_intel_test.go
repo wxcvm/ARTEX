@@ -85,7 +85,7 @@ func TestPurgeIntelDatabaseRoundTrip(t *testing.T) {
 	defer d.Close()
 	cs := d.Companies()
 	id, _, _, _, _, err := cs.CreateCompanyWithScope(fmt.Sprintf("purge-intel-%d", time.Now().UnixNano()), "", []db.ScopeInput{
-		{Kind: "domain", Value: "example.test"}, {Kind: "cidr", Value: "192.0.2.0/24"}}, "test")
+		{Kind: "domain", Value: "example.test"}, {Kind: "cidr", Value: "192.0.2.0/24"}}, "test", true)
 	if err != nil {
 		t.Fatal(err)
 	}

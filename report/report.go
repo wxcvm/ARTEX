@@ -14,47 +14,68 @@ import (
 
 // Input bundles what the report needs.
 type Input struct {
-	Title                string
-	Goal                 string
-	GeneratedAt          time.Time
-	AssetCounts          map[string]int
-	Findings             []*db.Node
-	Coverage             *db.CoverageLedger
-	FindingMeta          map[int64]db.FindingMeta // authoritative standalone finding status
-	FindingDetails       map[int64]*db.DBFinding  // existing report and linked evidence, keyed by node
-	ConfirmedOnly        bool
-	ToolUsage            []db.ReportToolUsage
-	ToolUsageUnavailable bool
+	Title       string
+	Goal        string
+	GeneratedAt time.Time
+	AssetCounts map[string]int
+	Findings    []*db.Node
+	Coverage    *db.CoverageLedger // nil when the task's coverage feature is off
+
+	// Quality carries the standalone findings-row data (poe level, verification
+	// state, the two attestations, both evidence versions and the reporter-written
+	// body) keyed by finding node id, from the report's single quality lookup. The
+	// exploration node payload has none of it; without this map every finding would
+	// render as an unqualified claim.
+	//
+	// Three states, deliberately distinct: an empty but non-nil map means the task
+	// has no standalone rows (nothing was assessed); a nil map means the lookup
+	// failed, which says nothing about the findings themselves; an entry means the
+	// row exists. Collapsing failure into absence would turn a database error into a
+	// statement about the finding.
+	Quality map[int64]db.FindingQuality
 }
 
+// reportMaxGaps caps the coverage gap list of the report; the rest is counted.
+const reportMaxGaps = 200
+
 type findingView struct {
-	VulnClass    string
-	Name         string
-	Severity     string
-	Summary      string
-	PoC          string
-	Status       string
-	Detail       *db.DBFinding
-	Reproduction db.Reproduction
+	VulnClass string
+	Name      string
+	Severity  string
+	Summary   string
+	PoC       string
+	Status    string  // triage label mirrored onto the node ("" when never triaged)
+	Q         Quality // proof-strength fields grafted from the standalone row
 }
 
 func parseFinding(n *db.Node) findingView {
 	var p struct {
-		VulnClass    string          `json:"vulnclass"`
-		Name         string          `json:"name"`
-		Severity     string          `json:"severity"`
-		Summary      string          `json:"summary"`
-		Reproduction db.Reproduction `json:"reproduction"`
-		Evidence     struct {
+		VulnClass string `json:"vulnclass"`
+		Name      string `json:"name"`
+		Severity  string `json:"severity"`
+		Summary   string `json:"summary"`
+		Status    string `json:"status"`
+		Evidence  struct {
 			PoC string `json:"poc"`
 		} `json:"evidence"`
 	}
 	_ = json.Unmarshal(n.Payload, &p)
-	return findingView{VulnClass: p.VulnClass, Name: p.Name, Severity: p.Severity, Summary: p.Summary, PoC: p.Evidence.PoC, Reproduction: p.Reproduction}
+	return findingView{VulnClass: p.VulnClass, Name: p.Name, Severity: p.Severity, Summary: p.Summary, PoC: p.Evidence.PoC, Status: p.Status}
 }
 
-var sevRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4, "unknown": 5}
+var sevRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3}
 
+// severityRank orders a severity for the report and the exports: critical
+// first, then high, medium and low. Anything else (empty, "info", a free-text
+// label the model wrote) goes after low, as the findings list orders it in SQL.
+func severityRank(s string) int {
+	if r, ok := sevRank[strings.ToLower(strings.TrimSpace(s))]; ok {
+		return r
+	}
+	return len(sevRank)
+}
+
+// severityKey normalizes a severity to a known bucket, or "unknown".
 func severityKey(value string) string {
 	v := strings.ToLower(strings.TrimSpace(value))
 	if _, ok := sevRank[v]; ok {
@@ -63,45 +84,39 @@ func severityKey(value string) string {
 	return "unknown"
 }
 
-func severityRank(value string) int { return sevRank[severityKey(value)] }
-
-// Markdown retains the original English rendering for existing callers.
+// Markdown renders the report.
 func Markdown(in Input) string {
-	return MarkdownLocalized(in, "en")
-}
-
-// MarkdownLocalized translates the report structure, not stored evidence.
-func MarkdownLocalized(in Input, locale string) string {
-	tr := func(zh, en string) string { return reportText(locale, zh, en) }
 	var b strings.Builder
-	fmt.Fprintf(&b, tr("# 安全测试报告 — %s\n\n", "# Penetration Test Report — %s\n\n"), nz(in.Title, tr("未命名任务", "Unnamed task")))
-	fmt.Fprintf(&b, tr("- **任务目标**：%s\n", "- **Task goal**: %s\n"), nz(in.Goal, tr("（未指定）", "(unspecified)")))
-	fmt.Fprintf(&b, tr("- **生成时间**：%s\n\n", "- **Generated at**: %s\n\n"), in.GeneratedAt.Format("2006-01-02 15:04:05"))
+	fmt.Fprintf(&b, "# Penetration Test Report — %s\n\n", nz(in.Title, "Unnamed task"))
+	fmt.Fprintf(&b, "- **Task goal**: %s\n", nz(in.Goal, "(unspecified)"))
+	fmt.Fprintf(&b, "- **Generated at**: %s\n\n", in.GeneratedAt.Format("2006-01-02 15:04:05"))
 
+	// A finding triaged as false positive, duplicate or ignored is not a
+	// vulnerability of this task (the same rule as findings_total and goal
+	// proof), so the deliverable neither counts nor lists it.
 	fs := make([]findingView, 0, len(in.Findings))
-	confirmed := 0
+	excluded := 0
 	for _, n := range in.Findings {
-		f := parseFinding(n)
-		f.Status = in.FindingMeta[n.ID].Status
-		f.Detail = in.FindingDetails[n.ID]
-		if f.Status == db.FindingConfirmed {
-			confirmed++
+		v := parseFinding(n)
+		v.Q = qualityFromRows(n.ID, in.Quality)
+		status := v.Status
+		if row, ok := in.Quality[n.ID]; ok && strings.TrimSpace(status) == "" {
+			status = row.Status
 		}
-		if !in.ConfirmedOnly || f.Status == db.FindingConfirmed {
-			fs = append(fs, f)
+		if db.FindingStatusInvalidatesGoal(status) {
+			excluded++
+			continue
 		}
+		fs = append(fs, v)
 	}
 
 	// summary
-	b.WriteString(tr("## 摘要\n\n", "## Summary\n\n"))
-	fmt.Fprintf(&b, tr("- 已确认发现：**%d**\n", "- Confirmed findings: **%d**\n"), confirmed)
-	fmt.Fprintf(&b, tr("- 本报告收录：**%d**\n", "- Findings included: **%d**\n"), len(fs))
-	if in.ConfirmedOnly {
-		b.WriteString(tr("- 收录范围：仅已确认\n", "- Scope: confirmed only\n"))
-	} else {
-		b.WriteString(tr("- 收录范围：全部发现（包含待确认及其他状态）\n", "- Scope: all findings (including unconfirmed and other states)\n"))
+	fmt.Fprintf(&b, "## Summary\n\n")
+	fmt.Fprintf(&b, "- Confirmed findings: **%d**\n", len(fs))
+	if excluded > 0 {
+		fmt.Fprintf(&b, "- Left out after triage (false positive, duplicate or ignored): %d\n", excluded)
 	}
-	b.WriteString(tr("- 资产：", "- Assets: "))
+	fmt.Fprintf(&b, "- Assets: ")
 	var types []string
 	for t := range in.AssetCounts {
 		types = append(types, t)
@@ -111,55 +126,47 @@ func MarkdownLocalized(in Input, locale string) string {
 		if i > 0 {
 			b.WriteString(", ")
 		}
-		fmt.Fprintf(&b, "%s %d", reportAssetLabel(locale, t), in.AssetCounts[t])
+		fmt.Fprintf(&b, "%s %d", t, in.AssetCounts[t])
 	}
 	b.WriteString("\n\n")
 
-	writeFindingSummary(&b, fs, locale)
-
-	writeReportToolUsage(&b, in.ToolUsage, in.ToolUsageUnavailable, locale)
-
 	// findings
-	b.WriteString(tr("## 发现结果\n\n", "## Findings\n\n"))
+	fmt.Fprintf(&b, "## Findings\n\n")
 	if len(fs) == 0 {
-		if in.ConfirmedOnly {
-			b.WriteString(tr("_当前没有已确认漏洞；这不代表不存在安全问题。_\n\n", "_No confirmed vulnerabilities at present; this does not establish safety._\n\n"))
-		} else {
-			b.WriteString(tr("_当前没有发现记录；这不代表不存在安全问题。_\n\n", "_No finding records at present; this does not establish safety._\n\n"))
-		}
+		b.WriteString("_No vulnerabilities confirmed this time._\n\n")
 	} else {
 		sort.SliceStable(fs, func(i, j int) bool { return severityRank(fs[i].Severity) < severityRank(fs[j].Severity) })
 		for i, f := range fs {
-			fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, reportSeverity(locale, severityKey(f.Severity)), nz(f.Name, nz(f.VulnClass, tr("未分类", "Uncategorized"))))
-			fmt.Fprintf(&b, tr("- 状态：%s\n\n", "- Status: %s\n\n"), taskFindingStatus(locale, f.Status))
+			fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, strings.ToUpper(nz(f.Severity, "info")), nz(f.Name, nz(f.VulnClass, "Uncategorized")))
 			fmt.Fprintf(&b, "%s\n\n", nz(f.Summary, ""))
+			b.WriteString(qualityBullets(f.Q, true)) // honest proof strength, including its gaps
 			if f.PoC != "" {
-				fmt.Fprintf(&b, tr("**PoC / 证据：**\n\n```\n%s\n```\n\n", "**PoC / Evidence:**\n\n```\n%s\n```\n\n"), f.PoC)
+				fmt.Fprintf(&b, "**PoC / Evidence:**\n\n%s\n", fencedBlock(f.PoC))
 			}
-			if len(f.Reproduction.Steps) > 0 {
-				b.WriteString(reproductionSection(f.Reproduction))
-			}
-			if f.Detail != nil {
-				b.WriteString(findingTrafficMarkdownSection(f.Detail, false, locale, "####"))
-				b.WriteString(findingScreenshotsMarkdown(f.Detail, false, locale, "####"))
-				b.WriteString(findingReproductionMarkdown(f.Detail, locale, "####"))
-			}
+			b.WriteString(qualityNarrative(f.Q)) // why it holds / what failed, only when written
+			// The same warning, from the same helper, that the findings export prints: a
+			// report written against older evidence is stale on both surfaces or on neither.
+			b.WriteString(staleReportNotice(f.Q.ReportStale()))
+			b.WriteString(detailedReport(f.Q.Report, "**Detailed report:**"))
 		}
 	}
 
 	if c := in.Coverage; c != nil {
-		b.WriteString(tr("## 测试覆盖与待验证事项\n\n", "## Coverage and open checks\n\n"))
-		fmt.Fprintf(&b, tr("- 记录：%d；待验证：%d\n", "- Recorded: %d; open gaps: %d\n"), len(c.Entries), len(c.Gaps))
-		b.WriteString(tr("- 未发现问题不等于目标安全；未检查类别仍未验证。\n", "- No finding does not establish safety; unexamined classes remain unverified.\n"))
-		if c.Completeness != nil && !c.Completeness.Complete {
-			b.WriteString(tr("- 本次任务未正常完成。\n", "- This run did not complete normally.\n"))
+		fmt.Fprintf(&b, "## Coverage gaps\n\n")
+		if c.Completeness != nil {
+			fmt.Fprintf(&b, "- **Completeness**: %s. %s\n", c.Completeness.State, c.Completeness.Caveat)
 		}
-		writeCoverageEntries(&b, c, locale)
-		for _, g := range c.Gaps {
+		fmt.Fprintf(&b, "- Ledger entries: %d, open gaps: %d\n", len(c.Entries), len(c.Gaps))
+		for i, g := range c.Gaps {
+			if i == reportMaxGaps {
+				fmt.Fprintf(&b, "- and %d more (see the coverage API)\n", len(c.Gaps)-reportMaxGaps)
+				break
+			}
 			fmt.Fprintf(&b, "- %s\n", g)
 		}
 		b.WriteString("\n")
 	}
+
 	return b.String()
 }
 
@@ -170,14 +177,6 @@ func nz(s, d string) string {
 	return s
 }
 
-// ReportLocale normalizes the requested report language; Chinese is the default.
-func ReportLocale(value string) string {
-	if value == "en" || value == "zh-TW" {
-		return value
-	}
-	return "zh-CN"
-}
-
 func reportText(locale, zh, en string) string {
 	if locale == "en" {
 		return en
@@ -186,6 +185,15 @@ func reportText(locale, zh, en string) string {
 		return traditionalReportText.Replace(zh)
 	}
 	return zh
+}
+
+// ReportLocale normalizes a requested report language: English and Traditional
+// Chinese are honored, everything else falls back to Simplified Chinese.
+func ReportLocale(value string) string {
+	if value == "en" || value == "zh-TW" {
+		return value
+	}
+	return "zh-CN"
 }
 
 func reportSeverity(locale, value string) string {

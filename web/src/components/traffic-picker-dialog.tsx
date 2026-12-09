@@ -1,12 +1,14 @@
 "use client";
 
-import { useUiLocale } from "@/lib/ui-locale.client";
-import { uiText } from "@/lib/ui-locale";
-
 import * as React from "react";
 
 import { toast } from "sonner";
 
+import {
+  createTrafficPickerState,
+  PAGE_SIZE,
+  trafficPickerReducer,
+} from "@/components/_state/traffic-picker-dialog.reducer";
 import { CapturedTrafficViewer } from "@/components/traffic-evidence-viewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -24,8 +26,9 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { intlLocale, t } from "@/i18n";
 import { api } from "@/lib/api";
-import type { FindingTrafficBinding, TrafficResp } from "@/lib/types";
+import type { FindingTrafficBinding } from "@/lib/types";
 
 const METHODS = ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"];
 
@@ -42,34 +45,26 @@ export function TrafficPickerDialog({
   onClose: () => void;
   onBound: () => void;
 }) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
-  const [host, setHost] = React.useState("");
-  const [method, setMethod] = React.useState("all");
-  const [query, setQuery] = React.useState("");
-  const [page, setPage] = React.useState(0);
-  const [data, setData] = React.useState<TrafficResp | null>(null);
-  const [selected, setSelected] = React.useState<Set<string>>(() => new Set());
-  const [preview, setPreview] = React.useState<string | null>(null);
-  const [loading, setLoading] = React.useState(true);
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState("");
+  const [state, dispatch] = React.useReducer(trafficPickerReducer, undefined, createTrafficPickerState);
+  const { filters, selected, preview, saving: busy, error } = state;
+  const { host, method, query } = filters;
+  const { page } = state.pagination;
+  const { items: rows, total, loading } = state.list;
   const alreadyBound = new Set(bound.map((b) => b.snapshot.source_traffic_id));
   React.useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError("");
+    dispatch({ type: "list/loadStarted" });
     const timer = setTimeout(() => {
       api
-        .traffic(page, 25, host, method === "all" ? "" : method, query)
+        .traffic(page, PAGE_SIZE, host, method === "all" ? "" : method, query)
         .then((d) => {
-          if (active) setData(d);
+          if (active) dispatch({ type: "list/loaded", items: d.exchanges ?? [], total: d.total ?? 0 });
         })
         .catch((e: Error) => {
-          if (active) setError(e.message);
+          if (active) dispatch({ type: "loadFailed", error: e.message });
         })
         .finally(() => {
-          if (active) setLoading(false);
+          if (active) dispatch({ type: "list/loadFinished" });
         });
     }, 250);
     return () => {
@@ -78,32 +73,22 @@ export function TrafficPickerDialog({
     };
   }, [page, host, method, query]);
 
-  const rows = data?.exchanges ?? [];
   const selectable = rows.filter((e) => !alreadyBound.has(e.id));
-  function toggle(id: string, checked: boolean) {
-    setSelected((previous) => {
-      const next = new Set(previous);
-      if (checked) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-  }
   async function save() {
-    setBusy(true);
-    setError("");
+    dispatch({ type: "saveStarted" });
     try {
       await api.bindFindingTraffic(
         findingId,
         [...selected].map((traffic_id) => ({ traffic_id })),
         contextTask,
       );
-      toast.success(tr(`已关联 ${selected.size} 条流量记录`, `Bound ${selected.size} traffic records`));
+      toast.success(t("Bound {count} traffic records", { count: selected.size }));
       onBound();
       onClose();
     } catch (e) {
-      setError((e as Error).message);
+      dispatch({ type: "saveFailed", error: (e as Error).message });
     } finally {
-      setBusy(false);
+      dispatch({ type: "saveFinished" });
     }
   }
 
@@ -117,39 +102,32 @@ export function TrafficPickerDialog({
       >
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
           <DialogHeader>
-            <DialogTitle>{tr("关联流量", "Bind traffic")}</DialogTitle>
+            <DialogTitle>{t("Bind traffic")}</DialogTitle>
             <DialogDescription>
-              {tr("筛选并多选请求或响应；跨页保留选择。关联后可设置用途、备注和顺序。", "Filter and multi-select requests/responses; selections persist across pages. After binding you can set purpose, notes, and order.")}
+              {t(
+                "Filter and multi-select requests/responses; selections persist across pages. After binding you can set purpose, notes, and order.",
+              )}
             </DialogDescription>
           </DialogHeader>
           <FieldGroup className="flex flex-col gap-3 sm:flex-row">
             <Field>
-              <FieldLabel htmlFor="evidence-host">{tr("目标主机", "Target host")}</FieldLabel>
+              <FieldLabel htmlFor="evidence-host">{t("Target host")}</FieldLabel>
               <Input
                 id="evidence-host"
                 value={host}
-                placeholder={tr("域名或 IP", "Domain or IP")}
-                onChange={(e) => {
-                  setHost(e.target.value);
-                  setPage(0);
-                }}
+                placeholder={t("Domain or IP")}
+                onChange={(e) => dispatch({ type: "filtersChanged", patch: { host: e.target.value } })}
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="evidence-method">{tr("请求方法", "Request method")}</FieldLabel>
-              <Select
-                value={method}
-                onValueChange={(v) => {
-                  setMethod(v);
-                  setPage(0);
-                }}
-              >
+              <FieldLabel htmlFor="evidence-method">{t("Request method")}</FieldLabel>
+              <Select value={method} onValueChange={(v) => dispatch({ type: "filtersChanged", patch: { method: v } })}>
                 <SelectTrigger id="evidence-method">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="all">{tr("全部方法", "All methods")}</SelectItem>
+                    <SelectItem value="all">{t("All methods")}</SelectItem>
                     {METHODS.map((m) => (
                       <SelectItem key={m} value={m}>
                         {m}
@@ -160,15 +138,12 @@ export function TrafficPickerDialog({
               </Select>
             </Field>
             <Field>
-              <FieldLabel htmlFor="evidence-query">{tr("关键词", "Keyword")}</FieldLabel>
+              <FieldLabel htmlFor="evidence-query">{t("Keyword")}</FieldLabel>
               <Input
                 id="evidence-query"
                 value={query}
-                placeholder={tr("URL / 正文关键词", "URL / body keyword")}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setPage(0);
-                }}
+                placeholder={t("URL / body keyword")}
+                onChange={(e) => dispatch({ type: "filtersChanged", patch: { query: e.target.value } })}
               />
             </Field>
           </FieldGroup>
@@ -183,25 +158,22 @@ export function TrafficPickerDialog({
                 <TableRow>
                   <TableHead>
                     <Checkbox
-                      aria-label={tr("选择本页未关联流量", "Select unbound traffic on this page")}
+                      aria-label={t("Select unbound traffic on this page")}
                       disabled={loading || busy || selectable.length === 0}
                       checked={selectable.length > 0 && selectable.every((e) => selected.has(e.id))}
                       onCheckedChange={(checked) =>
-                        setSelected((previous) => {
-                          const next = new Set(previous);
-                          for (const e of selectable) {
-                            if (checked === true) next.add(e.id);
-                            else next.delete(e.id);
-                          }
-                          return next;
+                        dispatch({
+                          type: "selectionChanged",
+                          ids: selectable.map((e) => e.id),
+                          checked: checked === true,
                         })
                       }
                     />
                   </TableHead>
-                  <TableHead>{tr("方法 / URL", "Method / URL")}</TableHead>
-                  <TableHead>{tr("时间", "Time")}</TableHead>
-                  <TableHead>{tr("状态码", "Status code")}</TableHead>
-                  <TableHead>{tr("操作", "Actions")}</TableHead>
+                  <TableHead>{t("Method / URL")}</TableHead>
+                  <TableHead>{t("Time")}</TableHead>
+                  <TableHead>{t("Status code")}</TableHead>
+                  <TableHead>{t("Actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -209,25 +181,27 @@ export function TrafficPickerDialog({
                   <TableRow key={e.id}>
                     <TableCell>
                       <Checkbox
-                        aria-label={tr(`选择流量 ${e.id}`, `Select traffic ${e.id}`)}
+                        aria-label={t("Select traffic {id}", { id: e.id })}
                         checked={selected.has(e.id) || alreadyBound.has(e.id)}
                         disabled={busy || loading || alreadyBound.has(e.id)}
-                        onCheckedChange={(checked) => toggle(e.id, checked === true)}
+                        onCheckedChange={(checked) =>
+                          dispatch({ type: "selectionChanged", ids: [e.id], checked: checked === true })
+                        }
                       />
                     </TableCell>
                     <TableCell>
                       <span className="font-mono text-xs">
                         {e.method} {e.url}
                       </span>
-                      {alreadyBound.has(e.id) ? <Badge variant="secondary">{tr("已关联", "Bound")}</Badge> : null}
+                      {alreadyBound.has(e.id) ? <Badge variant="secondary">{t("Bound")}</Badge> : null}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-xs">
-                      {new Date(e.ts).toLocaleString(locale)}
+                      {new Date(e.ts).toLocaleString(intlLocale)}
                     </TableCell>
-                    <TableCell>{e.status === 0 ? tr("未观测", "Unobserved") : e.status}</TableCell>
+                    <TableCell>{e.status}</TableCell>
                     <TableCell>
-                      <Button variant="ghost" size="sm" onClick={() => setPreview(e.id)}>
-                        {tr("预览", "Preview")}
+                      <Button variant="ghost" size="sm" onClick={() => dispatch({ type: "previewChanged", id: e.id })}>
+                        {t("Preview")}
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -235,7 +209,7 @@ export function TrafficPickerDialog({
                 {!rows.length ? (
                   <TableRow>
                     <TableCell colSpan={5} className="py-8 text-center">
-                      {loading ? tr("正在加载…", "Loading…") : tr("没有匹配的流量", "No matching traffic")}
+                      {loading ? t("Loading…") : t("No matching traffic")}
                     </TableCell>
                   </TableRow>
                 ) : null}
@@ -244,39 +218,39 @@ export function TrafficPickerDialog({
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm">
-              {tr(`已选 ${selected.size} 条 · 共 ${data?.total ?? 0} 条`, `${selected.size} selected · ${data?.total ?? 0} total`)}
+              {t("{selected} selected · {total} total", { selected: selected.size, total })}
             </span>
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
                 disabled={loading || page === 0}
-                onClick={() => setPage((p) => p - 1)}
+                onClick={() => dispatch({ type: "pagination/pageChanged", page: page - 1 })}
               >
-                {tr("上一页", "Previous")}
+                {t("Previous")}
               </Button>
-              <span className="text-xs">{tr(`第 ${page + 1} 页`, `Page ${page + 1}`)}</span>
+              <span className="text-xs">{t("Page {page}", { page: page + 1 })}</span>
               <Button
                 variant="outline"
                 size="sm"
-                disabled={loading || (page + 1) * 25 >= (data?.total ?? 0)}
-                onClick={() => setPage((p) => p + 1)}
+                disabled={loading || (page + 1) * PAGE_SIZE >= total}
+                onClick={() => dispatch({ type: "pagination/pageChanged", page: page + 1 })}
               >
-                {tr("下一页", "Next")}
+                {t("Next")}
               </Button>
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" disabled={busy} onClick={onClose}>
-              {tr("取消", "Cancel")}
+              {t("Cancel")}
             </Button>
             <Button disabled={busy || selected.size === 0} onClick={() => void save()}>
-              {busy ? tr("正在保存…", "Saving…") : tr(`关联 ${selected.size} 条流量记录`, `Bind ${selected.size} traffic records`)}
+              {busy ? t("Saving…") : t("Bind {count} traffic records", { count: selected.size })}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <CapturedTrafficViewer id={preview} onClose={() => setPreview(null)} />
+      <CapturedTrafficViewer id={preview} onClose={() => dispatch({ type: "previewChanged", id: null })} />
     </>
   );
 }

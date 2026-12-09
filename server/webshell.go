@@ -169,7 +169,7 @@ func (s *Server) webshellCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var b webshellBody
-	if err := decode(r, &b); err != nil {
+	if err := decode(w, r, &b); err != nil {
 		writeErr(w, 400, "请求格式错误")
 		return
 	}
@@ -236,7 +236,7 @@ func (s *Server) webshellUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var p webshellPatch
-	if err := decode(r, &p); err != nil {
+	if err := decode(w, r, &p); err != nil {
 		writeErr(w, 400, "请求格式错误")
 		return
 	}

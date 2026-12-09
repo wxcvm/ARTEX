@@ -45,7 +45,7 @@ func TestPlannerOverviewCompactKeepsCriticalContext(t *testing.T) {
 
 func TestPlannerOverviewUsesCompactOnlyWhenSmaller(t *testing.T) {
 	tiny := map[string]any{"facts": 1}
-	got := renderGraphOverview(tiny)
+	got := renderGraphOverview(tiny, newDataEnvelope())
 	if !strings.Contains(got, "\""+"facts"+"\":1") || strings.Contains(got, "read-only compact") {
 		t.Fatalf("tiny snapshot should use original JSON: %s", got)
 	}
@@ -64,7 +64,7 @@ func TestPlannerOverviewUsesCompactOnlyWhenSmaller(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got = renderGraphOverview(large)
+	got = renderGraphOverview(large, newDataEnvelope())
 	if !strings.Contains(got, "read-only compact graph_overview") || len(got) >= len(raw) {
 		t.Fatalf("large overview not compact: compact=%d raw=%d", len(got), len(raw))
 	}

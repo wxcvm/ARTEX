@@ -12,9 +12,9 @@ import (
 // 回归背景：findingTrafficGuidance 曾经定义了却没人引用（死代码），
 // reproduction 字段在 schema 里可选、提示词里又没提，实测模型从不填。
 func TestFindingGuidanceIncludesReproduction(t *testing.T) {
-	oldPolicy := FindingTrafficBindingEnabled
-	t.Cleanup(func() { FindingTrafficBindingEnabled = oldPolicy })
-	FindingTrafficBindingEnabled = func() bool { return true }
+	oldPolicy := FindingTrafficBindingEnabled()
+	t.Cleanup(func() { SetFindingTrafficBindingEnabled(oldPolicy) })
+	SetFindingTrafficBindingEnabled(func() bool { return true })
 
 	ts := NewToolSet(nil, "fixture")
 	_, guidance := findingWorkflowTools("worker", []actool.CoreTool{ts.addFinding()})
@@ -28,9 +28,9 @@ func TestFindingGuidanceIncludesReproduction(t *testing.T) {
 
 // 没有 report_finding 的角色不该被塞这些引导。
 func TestFindingGuidanceSkippedWithoutReportTool(t *testing.T) {
-	oldPolicy := FindingTrafficBindingEnabled
-	t.Cleanup(func() { FindingTrafficBindingEnabled = oldPolicy })
-	FindingTrafficBindingEnabled = func() bool { return true }
+	oldPolicy := FindingTrafficBindingEnabled()
+	t.Cleanup(func() { SetFindingTrafficBindingEnabled(oldPolicy) })
+	SetFindingTrafficBindingEnabled(func() bool { return true })
 
 	ts := NewToolSet(nil, "fixture")
 	_, guidance := findingWorkflowTools("worker", []actool.CoreTool{ts.addHint()})

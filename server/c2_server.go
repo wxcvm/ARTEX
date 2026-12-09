@@ -162,7 +162,7 @@ func (s *Server) c2CreateListener(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var b c2ListenerBody
-	if err := decode(r, &b); err != nil {
+	if err := decode(w, r, &b); err != nil {
 		writeErr(w, 400, "请求格式错误")
 		return
 	}
@@ -359,7 +359,7 @@ func (s *Server) c2CreateTask(w http.ResponseWriter, r *http.Request) {
 		Source  string          `json:"source"`
 		Payload json.RawMessage `json:"payload"`
 	}
-	if err := decode(r, &body); err != nil {
+	if err := decode(w, r, &body); err != nil {
 		writeErr(w, 400, "请求格式错误")
 		return
 	}

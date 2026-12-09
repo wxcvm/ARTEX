@@ -10,8 +10,10 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/Autumn-27/artex/db"
+	"golang.org/x/text/unicode/norm"
 )
 
 // Rendering for the findings page "Export": renders a batch of findings table rows
@@ -23,7 +25,7 @@ func sortFindingsForExport(fs []*db.DBFinding) {
 	sort.SliceStable(fs, func(i, j int) bool {
 		ri, rj := severityRank(fs[i].Severity), severityRank(fs[j].Severity)
 		if ri != rj {
-			return ri < rj // smaller sevRank means more severe
+			return ri < rj // smaller rank means more severe
 		}
 		return fs[i].CreatedAt.After(fs[j].CreatedAt)
 	})
@@ -37,64 +39,56 @@ func findingTitle(f *db.DBFinding) string {
 // FindingsMarkdown combines a batch of findings into a summary report (summary + grouped by severity,
 // each entry with class/status/owning task/evidence/detailed report).
 func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
-	return FindingsMarkdownLocalized(fs, generatedAt, "en")
-}
-
-func FindingsMarkdownLocalized(fs []*db.DBFinding, generatedAt time.Time, locale string) string {
-	tr := func(zh, en string) string { return reportText(locale, zh, en) }
 	items := append([]*db.DBFinding(nil), fs...)
 	sortFindingsForExport(items)
 
 	var b strings.Builder
-	b.WriteString(tr("# 漏洞发现汇总报告\n\n", "# Vulnerability Findings Summary Report\n\n"))
-	fmt.Fprintf(&b, tr("- **生成时间**：%s\n", "- **Generated at**: %s\n"), generatedAt.Format("2006-01-02 15:04:05"))
-	fmt.Fprintf(&b, tr("- **发现总数**：%d\n\n", "- **Total findings**: %d\n\n"), len(items))
+	b.WriteString("# Vulnerability Findings Summary Report\n\n")
+	fmt.Fprintf(&b, "- **Generated at**: %s\n", generatedAt.Format("2006-01-02 15:04:05"))
+	fmt.Fprintf(&b, "- **Total findings**: %d\n\n", len(items))
 
 	// Summary: counts per severity.
 	counts := map[string]int{}
 	for _, f := range items {
-		counts[severityKey(f.Severity)]++
+		counts[f.Severity]++
 	}
-	b.WriteString(tr("## 摘要\n\n", "## Summary\n\n"))
-	b.WriteString(tr("| 严重程度 | 数量 |\n| --- | --- |\n", "| Severity | Count |\n| --- | --- |\n"))
+	b.WriteString("## Summary\n\n")
+	b.WriteString("| Severity | Count |\n| --- | --- |\n")
 	for _, s := range []struct{ key, label string }{
-		{"critical", "Critical"}, {"high", "High"}, {"medium", "Medium"}, {"low", "Low"}, {"info", "Info"}, {"unknown", "Unknown"},
+		{"critical", "Critical"}, {"high", "High"}, {"medium", "Medium"}, {"low", "Low"},
 	} {
-		fmt.Fprintf(&b, "| %s | %d |\n", reportText(locale, reportSeverity(locale, s.key), s.label), counts[s.key])
+		fmt.Fprintf(&b, "| %s | %d |\n", s.label, counts[s.key])
 	}
 	b.WriteString("\n")
 
 	if len(items) == 0 {
-		b.WriteString(tr("_没有符合条件的漏洞。_\n", "_No matching vulnerabilities._\n"))
+		b.WriteString("_No matching vulnerabilities._\n")
 		return b.String()
 	}
 
-	b.WriteString(tr("## 漏洞详情\n\n", "## Vulnerability Details\n\n"))
+	b.WriteString("## Vulnerability Details\n\n")
 	for i, f := range items {
-		fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, reportSeverity(locale, severityKey(f.Severity)), nz(f.Name, nz(f.VulnClass, tr("未分类", "Uncategorized"))))
+		fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, strings.ToUpper(nz(f.Severity, "info")), findingTitle(f))
 		if f.VulnClass != "" {
-			fmt.Fprintf(&b, tr("- **类型**：%s\n", "- **Class**: %s\n"), f.VulnClass)
+			fmt.Fprintf(&b, "- **Class**: %s\n", f.VulnClass)
 		}
-		fmt.Fprintf(&b, tr("- **状态**：%s\n", "- **Status**: %s\n"), nz(f.Status, "pending"))
+		fmt.Fprintf(&b, "- **Status**: %s\n", nz(f.Status, "pending"))
+		fmt.Fprintf(&b, "- **Report stage**: %s\n", nz(f.ReportState, "none"))
 		if desc := strings.TrimSpace(f.TaskDescription); desc != "" {
-			fmt.Fprintf(&b, tr("- **任务**：%s\n", "- **Task**: %s\n"), desc)
+			fmt.Fprintf(&b, "- **Task**: %s\n", desc)
 		}
-		fmt.Fprintf(&b, tr("- **发现时间**：%s\n\n", "- **Found at**: %s\n\n"), f.CreatedAt.Format("2006-01-02 15:04:05"))
+		fmt.Fprintf(&b, "- **Found at**: %s\n", f.CreatedAt.Format("2006-01-02 15:04:05"))
+		q := qualityFromDBFinding(f)
+		b.WriteString(qualityBullets(q, false))
 		if s := strings.TrimSpace(f.Summary); s != "" {
 			fmt.Fprintf(&b, "%s\n\n", s)
 		}
 		if e := strings.TrimSpace(f.Evidence); e != "" {
-			fmt.Fprintf(&b, tr("**证据：**\n\n```\n%s\n```\n\n", "**Evidence:**\n\n```\n%s\n```\n\n"), e)
+			fmt.Fprintf(&b, "**Evidence:**\n\n%s\n", fencedBlock(e))
 		}
-		if rep := strings.TrimSpace(f.Report); rep != "" {
-			b.WriteString(tr("**详细报告：**\n\n", "**Detailed report:**\n\n"))
-			b.WriteString(rep)
-			b.WriteString("\n\n")
-		}
-		b.WriteString(findingTrafficMarkdownLocalized(f, false, locale))
-		b.WriteString(findingScreenshotsMarkdown(f, false, locale, "####"))
-		b.WriteString(findingReproductionMarkdown(f, locale, "####"))
-		b.WriteString(reproductionMarkdown(f, "**复现步骤：**"))
+		b.WriteString(qualityNarrative(q))
+		b.WriteString(detailedReportFull(f.Report, "**Detailed report:**"))
+		b.WriteString(findingTrafficMarkdown(f, false))
 		b.WriteString("---\n\n")
 	}
 	return b.String()
@@ -102,65 +96,147 @@ func FindingsMarkdownLocalized(fs []*db.DBFinding, generatedAt time.Time, locale
 
 // SingleFindingMarkdown renders a single vulnerability as a standalone Markdown (used for "one file per vulnerability" packaging).
 func SingleFindingMarkdown(f *db.DBFinding, generatedAt time.Time) string {
-	return SingleFindingMarkdownLocalized(f, generatedAt, "en")
-}
-
-func SingleFindingMarkdownLocalized(f *db.DBFinding, generatedAt time.Time, locale string) string {
-	tr := func(zh, en string) string { return reportText(locale, zh, en) }
 	var b strings.Builder
-	fmt.Fprintf(&b, "# [%s] %s\n\n", reportSeverity(locale, severityKey(f.Severity)), nz(f.Name, nz(f.VulnClass, tr("未分类", "Uncategorized"))))
+	fmt.Fprintf(&b, "# [%s] %s\n\n", strings.ToUpper(nz(f.Severity, "info")), findingTitle(f))
 	if f.VulnClass != "" {
-		fmt.Fprintf(&b, tr("- **类型**：%s\n", "- **Class**: %s\n"), f.VulnClass)
+		fmt.Fprintf(&b, "- **Class**: %s\n", f.VulnClass)
 	}
-	fmt.Fprintf(&b, tr("- **严重程度**：%s\n", "- **Severity**: %s\n"), nz(f.Severity, "info"))
-	fmt.Fprintf(&b, tr("- **状态**：%s\n", "- **Status**: %s\n"), nz(f.Status, "pending"))
+	fmt.Fprintf(&b, "- **Severity**: %s\n", nz(f.Severity, "info"))
+	fmt.Fprintf(&b, "- **Status**: %s\n", nz(f.Status, "pending"))
+	fmt.Fprintf(&b, "- **Report stage**: %s\n", nz(f.ReportState, "none"))
 	if desc := strings.TrimSpace(f.TaskDescription); desc != "" {
-		fmt.Fprintf(&b, tr("- **任务**：%s\n", "- **Task**: %s\n"), desc)
+		fmt.Fprintf(&b, "- **Task**: %s\n", desc)
 	}
-	fmt.Fprintf(&b, tr("- **发现时间**：%s\n", "- **Found at**: %s\n"), f.CreatedAt.Format("2006-01-02 15:04:05"))
-	fmt.Fprintf(&b, tr("- **生成时间**：%s\n\n", "- **Generated at**: %s\n\n"), generatedAt.Format("2006-01-02 15:04:05"))
+	fmt.Fprintf(&b, "- **Found at**: %s\n", f.CreatedAt.Format("2006-01-02 15:04:05"))
+	fmt.Fprintf(&b, "- **Generated at**: %s\n", generatedAt.Format("2006-01-02 15:04:05"))
+	q := qualityFromDBFinding(f)
+	b.WriteString(qualityBullets(q, false))
 	if s := strings.TrimSpace(f.Summary); s != "" {
-		fmt.Fprintf(&b, tr("## 摘要\n\n%s\n\n", "## Summary\n\n%s\n\n"), s)
+		fmt.Fprintf(&b, "## Summary\n\n%s\n\n", s)
 	}
 	if e := strings.TrimSpace(f.Evidence); e != "" {
-		fmt.Fprintf(&b, tr("## 证据\n\n```\n%s\n```\n\n", "## Evidence\n\n```\n%s\n```\n\n"), e)
+		fmt.Fprintf(&b, "## Evidence\n\n%s\n", fencedBlock(e))
 	}
-	if rep := strings.TrimSpace(f.Report); rep != "" {
-		b.WriteString(tr("## 详细报告\n\n", "## Detailed Report\n\n"))
-		b.WriteString(rep)
-		b.WriteString("\n")
-	}
-	b.WriteString(findingTrafficMarkdownLocalized(f, true, locale))
-	b.WriteString(findingScreenshotsMarkdown(f, true, locale, "##"))
-	b.WriteString(findingReproductionMarkdown(f, locale, "##"))
-	b.WriteString(reproductionMarkdown(f, "## 复现步骤"))
+	b.WriteString(qualityNarrative(q))
+	b.WriteString(detailedReportFull(f.Report, "## Detailed Report"))
+	b.WriteString(findingTrafficMarkdown(f, true))
 	return b.String()
 }
 
 var unsafeFilenameChars = regexp.MustCompile(`[^\p{Han}\p{L}\p{N}._-]+`)
 
+const maxFindingFilenameBaseBytes = 120
+
+// stripCombiningAndFormat drops uncombined non-spacing marks (e.g. Arabic
+// diacritics after NFC composition) and format controls (e.g. BiDi RLO/LRO)
+// so they are omitted rather than turned into underscores between letters.
+func stripCombiningAndFormat(s string) string {
+	s = norm.NFC.String(s)
+	return strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, s)
+}
+
+func truncateUTF8Bytes(s string, maxBytes int) string {
+	if maxBytes <= 0 {
+		return ""
+	}
+	if len(s) <= maxBytes {
+		return s
+	}
+	n := 0
+	for i := range s {
+		if i > maxBytes {
+			break
+		}
+		n = i
+	}
+	if n == 0 && len(s) > 0 {
+		_, size := utf8.DecodeRuneInString(s)
+		if size <= maxBytes {
+			return s[:size]
+		}
+		return ""
+	}
+	return s[:n]
+}
+
 // FindingFilename generates a safe .md filename for "one file per vulnerability", e.g.
-// `critical_SQL_injection_#123.md`. Strips path separators and control characters to avoid illegal paths inside the zip.
+// `critical_SQL_injection_123.md`. Strips path separators, combining diacritics, and
+// control characters to avoid illegal paths inside the zip while preserving the ID suffix.
 func FindingFilename(f *db.DBFinding) string {
-	sev := nz(f.Severity, "info")
-	title := findingTitle(f)
-	name := fmt.Sprintf("%s_%s_#%d", sev, title, f.ID)
-	name = unsafeFilenameChars.ReplaceAllString(name, "_")
-	name = strings.Trim(name, "._")
-	if name == "" {
+	sev := unsafeFilenameChars.ReplaceAllString(stripCombiningAndFormat(nz(f.Severity, "info")), "_")
+	sev = strings.Trim(sev, "._")
+	if sev == "" {
+		sev = "info"
+	}
+	title := unsafeFilenameChars.ReplaceAllString(stripCombiningAndFormat(findingTitle(f)), "_")
+	title = strings.Trim(title, "._")
+	suffix := fmt.Sprintf("_%d", f.ID)
+	prefix := sev
+	if title != "" {
+		prefix = sev + "_" + title
+	}
+	budget := maxFindingFilenameBaseBytes - len(suffix)
+	if len(prefix) > budget {
+		prefix = strings.TrimRight(truncateUTF8Bytes(prefix, budget), "._")
+	}
+	var name string
+	if prefix == "" {
 		name = fmt.Sprintf("finding_%d", f.ID)
+	} else {
+		name = prefix + suffix
 	}
 	// Defensive: strip one more path layer to rule out zip slip.
 	name = path.Base(name)
-	if len(name) > 120 {
-		name = name[:120]
+	if name == "" || name == "." || name == ".." {
+		name = fmt.Sprintf("finding_%d", f.ID)
 	}
 	return name + ".md"
 }
 
-// safeCSVCell neutralizes formulas in untrusted text when a CSV file is opened
-// by spreadsheet software. csv.Writer handles quoting and separators; this
-// protects the cell value itself, including formulas after leading whitespace.
+// FindingsCSV renders a batch of findings as CSV (with a UTF-8 BOM so Excel detects the encoding correctly).
+// It omits the long report/evidence full text and keeps only summary-level fields; use Markdown/JSON export for full text.
+func FindingsCSV(fs []*db.DBFinding) []byte {
+	items := append([]*db.DBFinding(nil), fs...)
+	sortFindingsForExport(items)
+
+	var buf bytes.Buffer
+	buf.WriteString("\xEF\xBB\xBF") // UTF-8 BOM
+	w := csv.NewWriter(&buf)
+	_ = w.Write([]string{"ID", "Name", "Class", "Severity", "Status", "Report Stage", "Task", "Found At", "Summary", "Traffic Evidence Count", "Traffic Evidence IDs"})
+	for _, f := range items {
+		_ = w.Write([]string{
+			fmt.Sprintf("%d", f.ID),
+			csvCell(findingTitle(f)),
+			csvCell(f.VulnClass),
+			csvCell(nz(f.Severity, "info")),
+			csvCell(nz(f.Status, "pending")),
+			csvCell(nz(f.ReportState, "none")),
+			csvCell(f.TaskDescription),
+			csvCell(f.CreatedAt.Format("2006-01-02 15:04:05")),
+			csvCell(strings.TrimSpace(f.Summary)),
+			fmt.Sprint(len(f.TrafficBindings)),
+			csvCell(findingTrafficIDs(f)),
+		})
+	}
+	w.Flush()
+	return buf.Bytes()
+}
+
+// csvCell prefixes cells that spreadsheet apps treat as formulas. encoding/csv
+// only quotes delimiters; Excel/LibreOffice still evaluate a leading
+// '=', '+', '-', '@', tab, or CR when the file is opened.
+func csvCell(s string) string {
+	return safeCSVCell(s)
+}
+
+// safeCSVCell neutralizes a spreadsheet formula without stripping the leading
+// whitespace or zero-width characters a reader still sees: a formula hidden
+// behind "\t" or U+FEFF must be quoted too.
 func safeCSVCell(value string) string {
 	leading := strings.TrimLeftFunc(value, func(r rune) bool {
 		return unicode.IsSpace(r) || r == '\uFEFF' || r == '\u200B'
@@ -174,41 +250,6 @@ func safeCSVCell(value string) string {
 	return value
 }
 
-// sanitizeCSVCell replaces embedded CR/LF with spaces so a multi-line summary
-// cannot break the record into extra rows when the file is opened in Excel.
-// CRLF is two characters and therefore becomes two spaces.
-func sanitizeCSVCell(value string) string {
-	value = strings.ReplaceAll(value, "\r", " ")
-	return strings.ReplaceAll(value, "\n", " ")
-}
-
-// FindingsCSV renders a batch of findings as CSV (with a UTF-8 BOM so Excel detects the encoding correctly).
-// It omits the long report/evidence full text and keeps only summary-level fields; use Markdown/JSON export for full text.
-func FindingsCSV(fs []*db.DBFinding) []byte {
-	items := append([]*db.DBFinding(nil), fs...)
-	sortFindingsForExport(items)
-
-	var buf bytes.Buffer
-	buf.WriteString("\xEF\xBB\xBF") // UTF-8 BOM
-	w := csv.NewWriter(&buf)
-	_ = w.Write([]string{"ID", "Name", "Class", "Severity", "Status", "Task", "Found At", "Summary", "Traffic Evidence Count", "Traffic Evidence IDs"})
-	for _, f := range items {
-		_ = w.Write([]string{
-			fmt.Sprintf("%d", f.ID),
-			safeCSVCell(sanitizeCSVCell(findingTitle(f))),
-			safeCSVCell(sanitizeCSVCell(f.VulnClass)),
-			safeCSVCell(sanitizeCSVCell(nz(f.Severity, "info"))),
-			safeCSVCell(sanitizeCSVCell(nz(f.Status, "pending"))),
-			safeCSVCell(sanitizeCSVCell(f.TaskDescription)),
-			f.CreatedAt.Format("2006-01-02 15:04:05"),
-			safeCSVCell(sanitizeCSVCell(strings.TrimSpace(f.Summary))),
-			fmt.Sprint(len(f.TrafficBindings)), findingTrafficIDs(f),
-		})
-	}
-	w.Flush()
-	return buf.Bytes()
-}
-
 func findingTrafficIDs(f *db.DBFinding) string {
 	ids := make([]string, 0, len(f.TrafficBindings))
 	for _, b := range f.TrafficBindings {
@@ -218,35 +259,43 @@ func findingTrafficIDs(f *db.DBFinding) string {
 }
 
 func findingTrafficMarkdown(f *db.DBFinding, attachments bool) string {
-	return findingTrafficMarkdownLocalized(f, attachments, "en")
-}
-
-func findingTrafficMarkdownLocalized(f *db.DBFinding, attachments bool, locale string) string {
-	return findingTrafficMarkdownSection(f, attachments, locale, "##")
-}
-
-func findingTrafficMarkdownSection(f *db.DBFinding, attachments bool, locale, heading string) string {
-	tr := func(zh, en string) string { return reportText(locale, zh, en) }
-	stale := f.Report != "" && f.EvidenceVersion != f.ReportEvidenceVersion
+	stale := reportStale(f.Report, f.EvidenceVersion, f.ReportEvidenceVersion)
 	if len(f.TrafficBindings) == 0 && !stale {
 		return ""
 	}
 	var out strings.Builder
-	fmt.Fprintf(&out, "\n%s %s\n\n", heading, tr("关联流量证据", "Related Traffic Evidence"))
-	fmt.Fprintf(&out, tr("证据版本：%d；关联数量：%d。\n\n", "Evidence version: %d; bindings: %d.\n\n"), f.EvidenceVersion, len(f.TrafficBindings))
-	if stale {
-		out.WriteString(tr("证据已变更，详细报告需要更新。\n\n", "The evidence has changed; the detailed report needs updating.\n\n"))
-	}
-	out.WriteString(tr("以下按保存的证据顺序展示；排序和说明不代表自动推断的复现步骤。\n\n", "The following records use the saved evidence order; ordering and notes are not inferred reproduction steps.\n\n"))
+	out.WriteString("\n## Related Traffic Evidence\n\n")
+	fmt.Fprintf(&out, "Evidence version: %d; bindings: %d.\n\n", f.EvidenceVersion, len(f.TrafficBindings))
+	out.WriteString(staleReportNotice(stale))
 	for i, b := range f.TrafficBindings {
-		fmt.Fprintf(&out, tr("%d. **证据 #%d · %s** — `%s %s`，状态码 %d\n", "%d. **Evidence #%d · %s** — `%s %s`, status %d\n"), i+1, b.ID, b.Role, b.Snapshot.Method, strings.ReplaceAll(b.Snapshot.URL, "`", "%60"), b.Snapshot.Status)
+		fmt.Fprintf(&out, "%d. **Evidence #%d · %s** — `%s %s`, status %d\n", i+1, b.ID, b.Role, b.Snapshot.Method, strings.ReplaceAll(b.Snapshot.URL, "`", "%60"), b.Snapshot.Status)
 		if b.Note != "" {
 			fmt.Fprintf(&out, "   %s\n", strings.ReplaceAll(b.Note, "\n", "\n   "))
 		}
 		if attachments {
-			fmt.Fprintf(&out, tr("   [请求报文](evidence/%d/%d/request.http) · [响应报文](evidence/%d/%d/response.http)\n", "   [Request message](evidence/%d/%d/request.http) · [Response message](evidence/%d/%d/response.http)\n"), f.ID, b.ID, f.ID, b.ID)
+			fmt.Fprintf(&out, "   [Request message](evidence/%d/%d/request.http) · [Response message](evidence/%d/%d/response.http)\n", f.ID, b.ID, f.ID, b.ID)
 		}
 	}
 	out.WriteString("\n")
 	return out.String()
+}
+
+// fencedBlock wraps s in a Markdown code fence that is longer than any run of
+// backticks inside s, so evidence that itself contains a ``` line (a captured
+// response body, a README, a prompt) cannot close the block early and turn the
+// rest of the text into live Markdown. The result ends with a newline.
+func fencedBlock(s string) string {
+	longest, run := 0, 0
+	for _, r := range s {
+		if r == '`' {
+			run++
+			if run > longest {
+				longest = run
+			}
+		} else {
+			run = 0
+		}
+	}
+	fence := strings.Repeat("`", max(3, longest+1))
+	return fence + "\n" + s + "\n" + fence + "\n"
 }

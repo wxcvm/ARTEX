@@ -16,6 +16,7 @@ import (
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/evidence"
+	"github.com/Autumn-27/artex/server/perm"
 	actool "github.com/Autumn-27/norma/tool"
 )
 
@@ -117,16 +118,16 @@ func (s *Server) seedReporterEvidenceBindings() {
 	}
 }
 
-func (s *Server) registerFindingTraffic(mux *http.ServeMux) {
+func (s *Server) registerFindingTraffic(mux *apiMux) {
 	base := "/api/exploration/findings/{id}/traffic"
-	mux.HandleFunc("GET "+base, s.getFindingTraffic)
-	mux.HandleFunc("GET "+base+"/compare", s.compareFindingTraffic)
-	mux.HandleFunc("POST "+base, s.bindFindingTraffic)
-	mux.HandleFunc("PATCH "+base+"/{binding_id}", s.editFindingTraffic)
-	mux.HandleFunc("DELETE "+base+"/{binding_id}", s.editFindingTraffic)
-	mux.HandleFunc("PUT "+base+"/order", s.editFindingTraffic)
-	mux.HandleFunc("GET "+base+"/{binding_id}", s.getFindingTrafficDetail)
-	mux.HandleFunc("GET "+base+"/{binding_id}/body", s.getFindingTrafficBody)
+	s.handle(mux, "GET "+base, perm.Authenticated, s.getFindingTraffic)
+	s.handle(mux, "GET "+base+"/compare", perm.Authenticated, s.compareFindingTraffic)
+	s.handle(mux, "POST "+base, perm.Authenticated, s.bindFindingTraffic)
+	s.handle(mux, "PATCH "+base+"/{binding_id}", perm.Authenticated, s.editFindingTraffic)
+	s.handle(mux, "DELETE "+base+"/{binding_id}", perm.Authenticated, s.editFindingTraffic)
+	s.handle(mux, "PUT "+base+"/order", perm.Authenticated, s.editFindingTraffic)
+	s.handle(mux, "GET "+base+"/{binding_id}", perm.Authenticated, s.getFindingTrafficDetail)
+	s.handle(mux, "GET "+base+"/{binding_id}/body", perm.Authenticated, s.getFindingTrafficBody)
 }
 
 func evidenceError(w http.ResponseWriter, err error) {

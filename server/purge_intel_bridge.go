@@ -119,7 +119,7 @@ func (s *Server) managePurgeIntelPairing(w http.ResponseWriter, r *http.Request)
 	var req struct {
 		CompanyID int64 `json:"company_id"`
 	}
-	if err := decode(r, &req); err != nil || req.CompanyID < 1 {
+	if err := decode(w, r, &req); err != nil || req.CompanyID < 1 {
 		writeErr(w, 400, "invalid company id")
 		return
 	}

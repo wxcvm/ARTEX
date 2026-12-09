@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -96,6 +97,7 @@ WHERE relation.source_task_id=$1 LIMIT 1`, taskID).Scan(&dependent)
 		{`DELETE FROM task_llm_profiles WHERE task_id=$1`, []any{taskID}},
 		{`DELETE FROM task_scope WHERE task_id=$1`, []any{taskID}},
 		{`DELETE FROM coverage_ledger WHERE task_id=$1`, []any{taskID}},
+		{`DELETE FROM planner_progress WHERE exploration_id=$1`, []any{expID}},
 		{`DELETE FROM task_constraints WHERE exploration_id=$1`, []any{expID}},
 		{`DELETE FROM activity WHERE exploration_id=$1`, []any{expID}},
 		{`DELETE FROM exploration_nodes WHERE exploration_id=$1`, []any{expID}},
@@ -251,6 +253,11 @@ WHERE archive.id=$1 FOR UPDATE OF archive,task`, archiveID).Scan(&taskID, &expID
 			return nil, fmt.Errorf("restore %s: %w", table, err)
 		}
 	}
+	// Archives can predate migration 0016. Repair the graph and its digests
+	// before any restored node becomes visible to readers.
+	if _, err := tx.Exec(`SELECT repair_legacy_fact_captures($1)`, expID); err != nil {
+		return nil, fmt.Errorf("restore fact provenance: %w", err)
+	}
 	if warning, err := restoreTaskRelations(tx, taskID, remappedTables["task_relations"]); err != nil {
 		return nil, err
 	} else {
@@ -383,28 +390,40 @@ func rowExists(tx *sql.Tx, table string, id int64) bool {
 	return exists
 }
 
-func insertArchiveRows(tx *sql.Tx, table string, raw json.RawMessage) error {
-	// json_populate_recordset inserts NULL for absent columns, bypassing SQL
-	// defaults. Preserve compatibility with v3 archives predating side memory.
-	if (table == "side_question_sessions" || table == "side_question_requests") && len(raw) > 0 {
-		var rows []map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &rows); err != nil {
-			return err
-		}
-		field := "memory"
-		if table == "side_question_requests" {
-			field = "context_info"
-		}
-		for _, row := range rows {
+// archiveDefaults are the columns that did not exist when older archives were
+// written. json_populate_recordset inserts NULL for an absent key, bypassing the
+// SQL default, and a NOT NULL column then rejects the whole restore.
+var archiveDefaults = map[string]map[string]string{
+	"side_question_sessions": {"memory": `{}`},
+	"side_question_requests": {"context_info": `{}`},
+	"findings":               {"report_state": `"none"`},
+}
+
+// fillArchiveDefaults restores the default of a column an older archive
+// predates, so a restore keeps working across schema additions.
+func fillArchiveDefaults(table string, raw json.RawMessage) (json.RawMessage, error) {
+	defaults, ok := archiveDefaults[table]
+	if !ok || len(raw) == 0 {
+		return raw, nil
+	}
+	var rows []map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		for field, def := range defaults {
 			if len(row[field]) == 0 || string(row[field]) == "null" {
-				row[field] = json.RawMessage(`{}`)
+				row[field] = json.RawMessage(def)
 			}
 		}
-		var err error
-		raw, err = json.Marshal(rows)
-		if err != nil {
-			return err
-		}
+	}
+	return json.Marshal(rows)
+}
+
+func insertArchiveRows(tx *sql.Tx, table string, raw json.RawMessage) error {
+	raw, err := fillArchiveDefaults(table, raw)
+	if err != nil {
+		return err
 	}
 	allowed := map[string]bool{
 		"exploration_nodes": true, "exploration_edges": true, "exploration_anchors": true,
@@ -419,7 +438,7 @@ func insertArchiveRows(tx *sql.Tx, table string, raw json.RawMessage) error {
 	if rawRowCount(raw) == 0 {
 		return nil
 	}
-	_, err := tx.Exec(`INSERT INTO `+table+` SELECT * FROM json_populate_recordset(NULL::`+table+`,$1::json)`, string(raw))
+	_, err = tx.Exec(`INSERT INTO `+table+` SELECT * FROM json_populate_recordset(NULL::`+table+`,$1::json)`, string(raw))
 	return err
 }
 
@@ -470,8 +489,9 @@ func restoreArchiveAssets(tx *sql.Tx, taskID int64, raw json.RawMessage) (map[in
 			row["company_source"] = "explicit"
 			warnings = append(warnings, fmt.Sprintf("asset %d's company %d has been deleted; restored as unaffiliated", oldID, companyID))
 		}
-		// Legacy archives can contain URL credentials. Use the live asset identity
-		// before both lookup and insertion to avoid leaking credentials or duplicating rows.
+		// Archives taken before normalizeURL stripped userinfo can hold
+		// http://user:pass@host URLs. Normalise like the live upserts so the
+		// restore neither stores the credential nor misses the clean row.
 		if typeName, _ := row["type"].(string); typeName == "service" || typeName == "endpoint" {
 			if rawURL, ok := row["url"].(string); ok {
 				row["url"] = normalizeURL(rawURL)
@@ -576,9 +596,7 @@ func findArchiveAssetNaturalID(tx *sql.Tx, row map[string]any) (int64, bool, err
 
 func remapArchiveAssetReferences(tables map[string]json.RawMessage, mapping map[int64]int64) (map[string]json.RawMessage, error) {
 	out := make(map[string]json.RawMessage, len(tables))
-	for name, raw := range tables {
-		out[name] = raw
-	}
+	maps.Copy(out, tables)
 	for _, table := range []string{"exploration_anchors", "task_asset_links"} {
 		rows, err := decodeArchiveRows(tables[table])
 		if err != nil {
@@ -656,6 +674,9 @@ func restoreTaskScopes(tx *sql.Tx, raw json.RawMessage) ([]string, error) {
 			warnings = append(warnings, fmt.Sprintf("company %d has been deleted; associated scope skipped", companyID))
 			continue
 		}
+		if _, ok := row["approved_by_operator"]; !ok {
+			row["approved_by_operator"] = false
+		}
 		kept = append(kept, row)
 	}
 	if len(kept) == 0 {
@@ -712,8 +733,13 @@ func restoreInterceptRows(tx *sql.Tx, raw json.RawMessage) error {
 			}
 			row["decision_source"] = source
 		}
+		// Archives predating decided_by lack this NOT NULL column too.
+		if row["decided_by"] == nil {
+			row["decided_by"] = ""
+		}
 		if status, _ := row["status"].(string); status == "pending" {
 			row["status"] = "timeout"
+			row["decided_by"] = "system"
 			row["reason"] = "approval timed out while the task was archived"
 			row["decided_at"] = time.Now().UTC()
 			if audit, ok := row["audit"].(map[string]any); ok {
@@ -789,6 +815,13 @@ WHERE archive.id=$1 FOR UPDATE OF archive,task`, archiveID).Scan(&taskID, &expID
 		return fmt.Errorf("%w: task %d", ErrTaskArchiveDeleteBlocked, dependent)
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	// As in DeleteTaskCascadePrepared: pins stay as revoked history.
+	if err := revokeTaskPins(tx, taskID); err != nil {
+		return err
+	}
+	if err := settleTaskTargetRequests(tx, taskID); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM tasks WHERE id=$1 AND archived_at IS NOT NULL`, taskID); err != nil {

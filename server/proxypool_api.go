@@ -128,7 +128,7 @@ func (s *Server) proxyPoolFetch(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		URL string `json:"url"`
 	}
-	if err := decode(r, &body); err != nil {
+	if err := decode(w, r, &body); err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
@@ -313,7 +313,7 @@ func (s *Server) proxyPoolSwitch(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name string `json:"name"`
 	}
-	if err := decode(r, &body); err != nil {
+	if err := decode(w, r, &body); err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
@@ -473,7 +473,7 @@ func (s *Server) proxyPoolSetAutoSwitch(w http.ResponseWriter, r *http.Request) 
 	var body struct {
 		Enabled bool `json:"enabled"`
 	}
-	if err := decode(r, &body); err != nil {
+	if err := decode(w, r, &body); err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}

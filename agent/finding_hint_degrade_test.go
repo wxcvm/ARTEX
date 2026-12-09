@@ -26,9 +26,9 @@ func (r *capturingRecorder) Record(_ context.Context, in db.RecordFindingInput, 
 // still could not register the finding, because it sent "evidence_hint_id": 0
 // for the absent optional field. 0 must mean "no hint", never an error.
 func TestReportFindingZeroHintIDIsNotAnError(t *testing.T) {
-	prev := FindingTrafficBindingEnabled
-	t.Cleanup(func() { FindingTrafficBindingEnabled = prev })
-	FindingTrafficBindingEnabled = func() bool { return true }
+	prev := FindingTrafficBindingEnabled()
+	t.Cleanup(func() { SetFindingTrafficBindingEnabled(prev) })
+	SetFindingTrafficBindingEnabled(func() bool { return true })
 
 	d := testDB(t)
 	defer d.Close()
@@ -63,9 +63,9 @@ func TestReportFindingZeroHintIDIsNotAnError(t *testing.T) {
 // evidence_hint_id. That must degrade to the explicit traffic_refs the caller
 // already supplied instead of discarding an otherwise complete finding.
 func TestReportFindingNonHintNodeDegradesToExplicitRefs(t *testing.T) {
-	prev := FindingTrafficBindingEnabled
-	t.Cleanup(func() { FindingTrafficBindingEnabled = prev })
-	FindingTrafficBindingEnabled = func() bool { return true }
+	prev := FindingTrafficBindingEnabled()
+	t.Cleanup(func() { SetFindingTrafficBindingEnabled(prev) })
+	SetFindingTrafficBindingEnabled(func() bool { return true })
 
 	d := testDB(t)
 	defer d.Close()
@@ -112,9 +112,9 @@ func TestReportFindingNonHintNodeDegradesToExplicitRefs(t *testing.T) {
 // must succeed even when no explicit traffic_refs are supplied (the default
 // workflow where the report agent binds traffic afterward).
 func TestReportFindingAbsentOrZeroHintIDWithoutTrafficRefs(t *testing.T) {
-	prev := FindingTrafficBindingEnabled
-	t.Cleanup(func() { FindingTrafficBindingEnabled = prev })
-	FindingTrafficBindingEnabled = func() bool { return true }
+	prev := FindingTrafficBindingEnabled()
+	t.Cleanup(func() { SetFindingTrafficBindingEnabled(prev) })
+	SetFindingTrafficBindingEnabled(func() bool { return true })
 
 	d := testDB(t)
 	defer d.Close()
@@ -162,9 +162,9 @@ func TestReportFindingAbsentOrZeroHintIDWithoutTrafficRefs(t *testing.T) {
 // without explicit traffic_refs must degrade cleanly (record the finding as
 // not_bound with an explanatory evidence_note) instead of discarding it.
 func TestReportFindingStaleOrNonHintIDWithoutTrafficRefsDegradesCleanly(t *testing.T) {
-	prev := FindingTrafficBindingEnabled
-	t.Cleanup(func() { FindingTrafficBindingEnabled = prev })
-	FindingTrafficBindingEnabled = func() bool { return true }
+	prev := FindingTrafficBindingEnabled()
+	t.Cleanup(func() { SetFindingTrafficBindingEnabled(prev) })
+	SetFindingTrafficBindingEnabled(func() bool { return true })
 
 	d := testDB(t)
 	defer d.Close()

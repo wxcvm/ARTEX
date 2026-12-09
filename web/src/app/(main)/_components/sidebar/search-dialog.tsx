@@ -17,10 +17,9 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
+import { t } from "@/i18n";
 import type { NavMainItem } from "@/navigation/sidebar/sidebar-items";
-import { useUiLocale } from "@/lib/ui-locale.client";
-import { uiText, type UiLocale } from "@/lib/ui-locale";
-import { localizedSidebarItems } from "@/navigation/sidebar/sidebar-items";
+import { sidebarItems } from "@/navigation/sidebar/sidebar-items";
 
 type SearchItem = {
   id: string;
@@ -32,15 +31,13 @@ type SearchItem = {
   newTab?: boolean;
 };
 
-function buildSearchItems(locale: UiLocale): SearchItem[] {
-  const sidebarItems = localizedSidebarItems(locale);
-  const sidebarGroupLabels = new Set(sidebarItems.flatMap((group) => (group.label ? [group.label] : [])));
+const sidebarGroupLabels = new Set(sidebarItems.flatMap((group) => (group.label ? [group.label] : [])));
 
 function getSubItemGroup(groupLabel: string | undefined, itemTitle: string) {
-  return sidebarGroupLabels.has(itemTitle) ? (groupLabel ?? uiText(locale, "其他", "Other")) : itemTitle;
+  return sidebarGroupLabels.has(itemTitle) ? (groupLabel ?? t("Other")) : itemTitle;
 }
 
-return sidebarItems.flatMap((group) =>
+const searchItems: SearchItem[] = sidebarItems.flatMap((group) =>
   group.items.flatMap((item) => {
     if (item.subItems) {
       return item.subItems.map((sub) => ({
@@ -56,7 +53,7 @@ return sidebarItems.flatMap((group) =>
     return [
       {
         id: item.id,
-        group: group.label ?? uiText(locale, "其他", "Other"),
+        group: group.label ?? t("Other"),
         label: item.title,
         url: item.url,
         icon: item.icon,
@@ -66,11 +63,12 @@ return sidebarItems.flatMap((group) =>
     ];
   }),
 );
-}
 
 function getAvailableItems(items: SearchItem[]) {
   return items.filter((item) => !item.disabled && !item.url.includes("coming-soon"));
 }
+
+const recommendations = getAvailableItems(searchItems);
 
 function groupBy(items: SearchItem[]) {
   const groups = [...new Set(items.map((item) => item.group))];
@@ -84,9 +82,6 @@ export function SearchDialog() {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const router = useRouter();
-  const locale = useUiLocale();
-  const searchItems = React.useMemo(() => buildSearchItems(locale), [locale]);
-  const recommendations = getAvailableItems(searchItems);
 
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -144,16 +139,16 @@ export function SearchDialog() {
         className="px-0! font-normal text-muted-foreground hover:no-underline"
       >
         <Search data-icon="inline-start" />
-        {uiText(locale, "搜索", "Search")}
+        {t("Search")}
         <kbd className="inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-medium text-[10px]">
           <span className="text-xs">⌘</span>J
         </kbd>
       </Button>
       <CommandDialog open={open} onOpenChange={handleOpenChange}>
         <Command>
-          <CommandInput placeholder={uiText(locale, "搜索页面、工具和更多内容…", "Search pages, tools, and more…")} value={query} onValueChange={setQuery} />
+          <CommandInput placeholder={t("Search dashboards, users, and more…")} value={query} onValueChange={setQuery} />
           <CommandList>
-            <CommandEmpty>{uiText(locale, "未找到结果。", "No results found.")}</CommandEmpty>
+            <CommandEmpty>{t("No results found.")}</CommandEmpty>
             {query ? renderGroups(searchItems) : renderGroups(recommendations)}
           </CommandList>
         </Command>

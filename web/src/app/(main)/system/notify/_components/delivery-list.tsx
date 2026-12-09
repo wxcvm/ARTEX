@@ -1,9 +1,5 @@
 "use client";
 
-import { useUiLocale } from "@/lib/ui-locale.client";
-import { uiText } from "@/lib/ui-locale";
-
-
 import * as React from "react";
 
 import { RefreshCwIcon, RotateCcwIcon } from "lucide-react";
@@ -14,33 +10,28 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { intlLocale, t } from "@/i18n";
 import { api } from "@/lib/api";
-import { statusLabel, statusMeta, toneClasses } from "@/lib/status";
-import type { NotificationChannel, NotificationDelivery } from "@/lib/types";
+import { statusMeta, toneClasses } from "@/lib/status";
+import type { NotificationChannel } from "@/lib/types";
 
-// DeliveryList 是投递记录表：可按渠道与状态筛选，失败项可手动重发。
+import { deliveryListReducer, initialDeliveryListState } from "../_state/delivery-list.reducer";
+
+// DeliveryList is the delivery records table: filterable by channel and state, with manual retry for failed items.
 export function DeliveryList({ channels }: { channels: NotificationChannel[] }) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
-  const [rows, setRows] = React.useState<NotificationDelivery[]>([]);
-  const [total, setTotal] = React.useState(0);
-  const [page, setPage] = React.useState(1);
-  const [channelID, setChannelID] = React.useState<number | undefined>(undefined);
-  const [state, setState] = React.useState<string | undefined>(undefined);
-  const [loading, setLoading] = React.useState(false);
-  const pageSize = 50;
+  const [listState, dispatch] = React.useReducer(deliveryListReducer, initialDeliveryListState);
+  const { channelID, state } = listState.filters;
+  const { page, size: pageSize } = listState.pagination;
+  const { items: rows, total, loading } = listState.list;
 
   const load = React.useCallback(() => {
-    setLoading(true);
+    dispatch({ type: "list/loadStarted" });
     api
       .notifyDeliveries({ channelId: channelID, state, page, pageSize })
-      .then((r) => {
-        setRows(r.deliveries);
-        setTotal(r.total);
-      })
-      .catch((e) => toast.error("读取投递记录失败：" + (e as Error).message))
-      .finally(() => setLoading(false));
-  }, [channelID, state, page]);
+      .then((r) => dispatch({ type: "list/loaded", items: r.deliveries, total: r.total }))
+      .catch((e) => toast.error(t("Failed to load delivery records: {error}", { error: (e as Error).message })))
+      .finally(() => dispatch({ type: "list/loadFinished" }));
+  }, [channelID, state, page, pageSize]);
   React.useEffect(() => {
     load();
   }, [load]);
@@ -48,10 +39,10 @@ export function DeliveryList({ channels }: { channels: NotificationChannel[] }) 
   async function retry(id: number) {
     try {
       await api.notifyRetryDelivery(id);
-      toast.success(tr("已重新入队", "Requeued"));
+      toast.success(t("Re-queued"));
       load();
     } catch (e) {
-      toast.error(tr("重发失败：", "Resend failed: ") + (e as Error).message);
+      toast.error(t("Retry failed: {error}", { error: (e as Error).message }));
     }
   }
 
@@ -63,15 +54,14 @@ export function DeliveryList({ channels }: { channels: NotificationChannel[] }) 
         <Select
           value={channelID ? String(channelID) : "all"}
           onValueChange={(v) => {
-            setPage(1);
-            setChannelID(v === "all" ? undefined : Number(v));
+            dispatch({ type: "filtersChanged", patch: { channelID: v === "all" ? undefined : Number(v) } });
           }}
         >
           <SelectTrigger size="sm" className="w-44">
-            <SelectValue placeholder={tr("全部渠道", "All channels")} />
+            <SelectValue placeholder={t("All channels")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{tr("全部渠道", "All channels")}</SelectItem>
+            <SelectItem value="all">{t("All channels")}</SelectItem>
             {channels.map((c) => (
               <SelectItem key={c.id} value={String(c.id)}>
                 {c.name}
@@ -82,38 +72,37 @@ export function DeliveryList({ channels }: { channels: NotificationChannel[] }) 
         <Select
           value={state ?? "all"}
           onValueChange={(v) => {
-            setPage(1);
-            setState(v === "all" ? undefined : v);
+            dispatch({ type: "filtersChanged", patch: { state: v === "all" ? undefined : v } });
           }}
         >
           <SelectTrigger size="sm" className="w-32">
-            <SelectValue placeholder={tr("全部状态", "All statuses")} />
+            <SelectValue placeholder={t("All statuses")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{tr("全部状态", "All statuses")}</SelectItem>
+            <SelectItem value="all">{t("All statuses")}</SelectItem>
             {["pending", "sending", "sent", "failed", "skipped"].map((s) => (
               <SelectItem key={s} value={s}>
-                {statusLabel("delivery", s, locale)}
+                {statusMeta("delivery", s).label}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
         <Button size="sm" variant="outline" onClick={load} disabled={loading}>
-          <RefreshCwIcon className={loading ? "animate-spin" : ""} /> {tr("刷新", "Refresh")}
+          <RefreshCwIcon className={loading ? "animate-spin" : ""} /> {t("Refresh")}
         </Button>
-        <span className="text-muted-foreground ml-auto text-xs">{tr(`共 ${total} 条`, `${total} total`)}</span>
+        <span className="text-muted-foreground ml-auto text-xs">{t("{count} in total", { count: total })}</span>
       </div>
 
       <Card className="py-0">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-40">{tr("时间", "Time")}</TableHead>
-              <TableHead>{tr("漏洞", "Finding")}</TableHead>
-              <TableHead className="w-40">{tr("渠道", "Channel")}</TableHead>
-              <TableHead className="w-24">{tr("状态", "Status")}</TableHead>
-              <TableHead className="w-16">{tr("尝试", "Attempts")}</TableHead>
-              <TableHead>{tr("错误", "Error")}</TableHead>
+              <TableHead className="w-40">{t("Time")}</TableHead>
+              <TableHead>{t("Vulnerability")}</TableHead>
+              <TableHead className="w-40">{t("Channel")}</TableHead>
+              <TableHead className="w-24">{t("Status")}</TableHead>
+              <TableHead className="w-16">{t("Attempts")}</TableHead>
+              <TableHead>{t("Error")}</TableHead>
               <TableHead className="w-20" />
             </TableRow>
           </TableHeader>
@@ -121,7 +110,7 @@ export function DeliveryList({ channels }: { channels: NotificationChannel[] }) 
             {rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="text-muted-foreground py-8 text-center">
-                  {loading ? tr("加载中…", "Loading…") : tr("暂无投递记录", "No delivery records")}
+                  {loading ? t("Loading…") : t("No delivery records")}
                 </TableCell>
               </TableRow>
             ) : (
@@ -133,12 +122,12 @@ export function DeliveryList({ channels }: { channels: NotificationChannel[] }) 
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <Badge variant="outline" className={toneClasses[statusMeta("severity", d.severity).tone]}>
-                        {statusLabel("severity", d.severity, locale)}
+                        {statusMeta("severity", d.severity).label}
                       </Badge>
-                      <span className="truncate text-sm">{d.title || tr("（无标题）", "(Untitled)")}</span>
+                      <span className="truncate text-sm">{d.title || t("(untitled)")}</span>
                       {d.event_kind === "finding_status_changed" && (
                         <Badge variant="outline" className="shrink-0">
-                          {tr("状态变更", "Status change")}
+                          {t("Status change")}
                         </Badge>
                       )}
                     </div>
@@ -146,16 +135,16 @@ export function DeliveryList({ channels }: { channels: NotificationChannel[] }) 
                   <TableCell className="text-sm">{d.channel_name}</TableCell>
                   <TableCell>
                     <Badge variant="outline" className={toneClasses[statusMeta("delivery", d.state).tone]}>
-                      {statusLabel("delivery", d.state, locale)}
+                      {statusMeta("delivery", d.state).label}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-muted-foreground text-sm">{d.attempts}</TableCell>
                   <TableCell className="text-muted-foreground max-w-md text-xs break-all">{d.last_error}</TableCell>
                   <TableCell>
-                    {/* 只有失败/跳过的才给重发入口：已送达的重发会造成重复推送。 */}
+                    {/* Only failed/skipped items get a retry button: re-sending a delivered one would duplicate the push. */}
                     {(d.state === "failed" || d.state === "skipped") && (
                       <Button size="sm" variant="outline" onClick={() => retry(d.id)}>
-                        <RotateCcwIcon /> {tr("重发", "Resend")}
+                        <RotateCcwIcon /> {t("Retry")}
                       </Button>
                     )}
                   </TableCell>
@@ -168,14 +157,24 @@ export function DeliveryList({ channels }: { channels: NotificationChannel[] }) 
 
       {maxPage > 1 && (
         <div className="flex items-center justify-end gap-2">
-          <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-            {tr("上一页", "Previous")}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={page <= 1}
+            onClick={() => dispatch({ type: "pageStepped", delta: -1 })}
+          >
+            {t("Previous")}
           </Button>
           <span className="text-muted-foreground text-sm">
             {page} / {maxPage}
           </span>
-          <Button size="sm" variant="outline" disabled={page >= maxPage} onClick={() => setPage((p) => p + 1)}>
-            {tr("下一页", "Next")}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={page >= maxPage}
+            onClick={() => dispatch({ type: "pageStepped", delta: 1 })}
+          >
+            {t("Next")}
           </Button>
         </div>
       )}
@@ -186,5 +185,5 @@ export function DeliveryList({ channels }: { channels: NotificationChannel[] }) 
 function formatTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("zh-CN", { hour12: false });
+  return d.toLocaleString(intlLocale, { hour12: false });
 }

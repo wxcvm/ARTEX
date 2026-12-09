@@ -4,10 +4,13 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,8 +27,23 @@ type EvidenceExchange struct {
 	ReqLen, RespLen              int64
 	ReqHash, RespHash            string
 	Request, Response            io.Reader
-	HARPage                      *HARPageAttribution
-	CaptureID                    string
+}
+
+// ExchangeExists reports whether id is an exchange in this capture store. A nil
+// store or a failed lookup is an error, never a silent false or true.
+func (t *Traffic) ExchangeExists(ctx context.Context, id string) (bool, error) {
+	if t == nil {
+		return false, errors.New("traffic recording store unavailable")
+	}
+	var one int
+	err := t.db.QueryRowContext(ctx, `SELECT 1 FROM exchanges WHERE id=?`, id).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func (t *Traffic) ReadEvidence(ctx context.Context, ids []string, consume func(EvidenceExchange) error) error {
@@ -52,18 +70,9 @@ func (t *Traffic) readEvidence(id string, consume func(EvidenceExchange) error) 
 		Scan(&e.TS, &e.URL, &e.Method, &e.Status, &e.ContentType, &e.ReqLen, &e.RespLen, &legacy); err != nil {
 		return err
 	}
-	page, err := t.readHARPage(id)
-	if err != nil {
-		return err
-	}
-	e.HARPage = page
-	e.CaptureID, err = t.readCaptureID(id)
-	if err != nil {
-		return err
-	}
 	var req, resp []byte
 	var reqBlob, respBlob sql.NullString
-	err = t.db.QueryRow(`SELECT req_head,req_body,req_blob,resp_head,resp_body,resp_blob FROM exchange_bodies WHERE id=?`, id).
+	err := t.db.QueryRow(`SELECT req_head,req_body,req_blob,resp_head,resp_body,resp_blob FROM exchange_bodies WHERE id=?`, id).
 		Scan(&e.ReqHead, &req, &reqBlob, &e.RespHead, &resp, &respBlob)
 	if errors.Is(err, sql.ErrNoRows) && legacy != "" {
 		if !filepath.IsLocal(legacy) {
@@ -136,28 +145,63 @@ func splitLegacyEvidence(r io.Reader) (string, io.Reader, error) {
 	}
 }
 
-// readHARPage returns nil for live captures and older imports without provenance.
-func (t *Traffic) readHARPage(id string) (*HARPageAttribution, error) {
-	var p HARPageAttribution
-	err := t.db.QueryRow(`SELECT state,ordinal FROM har_page_attribution WHERE exchange_id=?`, id).Scan(&p.State, &p.Ordinal)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+// LatestProbeResponse returns the newest captured exchange for (host, path) since
+// sinceTS, with status, response length, and SHA-256 hash of the response body.
+func (t *Traffic) LatestProbeResponse(host, path string, sinceTS int64) (status int, length int64, bodyHash string, ok bool, err error) {
+	if t == nil || t.db == nil {
+		return 0, 0, "", false, nil
 	}
+	host = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
+	path = strings.TrimSpace(path)
+	if host == "" || path == "" {
+		return 0, 0, "", false, nil
+	}
+	rows, err := t.db.Query(`SELECT id, url, status, resp_len FROM exchanges WHERE lower(host)=? AND ts>=? ORDER BY ts DESC LIMIT 25`, host, sinceTS)
 	if err != nil {
-		return nil, err
+		return 0, 0, "", false, err
 	}
-	if !p.valid() {
-		return nil, errors.New("invalid stored HAR page attribution")
+	defer rows.Close()
+	var matchID string
+	for rows.Next() {
+		var id, rawURL string
+		var st int
+		var ln int64
+		if scanErr := rows.Scan(&id, &rawURL, &st, &ln); scanErr != nil {
+			continue
+		}
+		u, perr := url.Parse(rawURL)
+		if perr != nil {
+			continue
+		}
+		p := u.Path
+		if p == "" {
+			p = "/"
+		}
+		if p == path {
+			matchID, status, length = id, st, ln
+			break
+		}
 	}
-	return &p, nil
-}
-
-// readCaptureID returns an optional extension-supplied capture group, not an authenticated browser identity.
-func (t *Traffic) readCaptureID(id string) (string, error) {
-	var captureID string
-	err := t.db.QueryRow(`SELECT capture_id FROM capture_attribution WHERE exchange_id=?`, id).Scan(&captureID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
+	if matchID == "" {
+		return 0, 0, "", false, nil
 	}
-	return captureID, err
+	var resp []byte
+	var respBlob sql.NullString
+	err = t.db.QueryRow(`SELECT resp_body, resp_blob FROM exchange_bodies WHERE id=?`, matchID).Scan(&resp, &respBlob)
+	if err != nil {
+		return status, length, "", true, nil
+	}
+	if respBlob.Valid && respBlob.String != "" {
+		f, _, berr := t.Blob(respBlob.String)
+		if berr == nil {
+			defer f.Close()
+			h := sha256.New()
+			_, _ = io.Copy(h, f)
+			bodyHash = hex.EncodeToString(h.Sum(nil))
+			return status, length, bodyHash, true, nil
+		}
+	}
+	sum := sha256.Sum256(resp)
+	bodyHash = hex.EncodeToString(sum[:])
+	return status, length, bodyHash, true, nil
 }

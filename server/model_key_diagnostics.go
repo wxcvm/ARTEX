@@ -33,7 +33,7 @@ func (s *Server) migrateModelKeys(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		ExpectedIDs []string `json:"expected_ids"`
 	}
-	if err := decode(r, &body); err != nil || body.ExpectedIDs == nil {
+	if err := decode(w, r, &body); err != nil || body.ExpectedIDs == nil {
 		writeErr(w, http.StatusBadRequest, "expected_ids must be provided from the diagnostic preview")
 		return
 	}

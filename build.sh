@@ -8,7 +8,7 @@
 #   ARTEX_TARGET_OS=linux             One target OS in single-target mode.
 #   ARTEX_TARGET_ARCH=amd64           One target arch in single-target mode.
 #   ARTEX_TARGETS=linux/amd64,...     Comma-separated targets for multi-target mode.
-#   ARTEX_BUILD_VERSION=v0.3.3        Version embedded in the binary and archive name.
+#   ARTEX_BUILD_VERSION=vX.Y.Z        Version embedded in the binary and archive name.
 #   ARTEX_OUTPUT=/path/to/artex       Explicit binary path in single-target mode.
 #   ARTEX_OUTPUT_DIR=dist             Directory for default binary paths.
 #   ARTEX_PACKAGE=1                   Create a zip archive for each target.
@@ -92,19 +92,26 @@ command -v go >/dev/null 2>&1 || die "Go not detected (the project requires Go 1
 
 ARTEX_GOSUMDB="${ARTEX_GOSUMDB:-sum.golang.org}"
 if [ -z "${ARTEX_BUILD_VERSION:-}" ]; then
-  # 版本号以 VERSION 文件为准（正式版固定写在这里），不再用 git describe——
+  # 版本号以 VERSION 文件为准（正式版固定写在这里），不用 git describe：
   # 仓库里的 commit 描述（0.3.15-3-g...-dirty）不是发布版本，且会带脏标记。
   if [ -f VERSION ]; then
-    ARTEX_BUILD_VERSION="$(tr -d ' 
-' < VERSION)"
+    ARTEX_BUILD_VERSION="$(tr -d '[:space:]' < VERSION)"
   elif command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     ARTEX_BUILD_VERSION="$(git describe --tags --always --dirty)"
   else
     ARTEX_BUILD_VERSION="dev"
   fi
 fi
-# Release tags are commonly passed as v0.3.3; keep the binary version consistent.
+# Release tags are commonly passed with a v prefix; keep the binary version consistent.
 ARTEX_BUILD_VERSION="${ARTEX_BUILD_VERSION#v}"
+# Source revision, shown by /health and the UI next to the version. Docker builds
+# pass it explicitly because the build context has no .git; a local build derives
+# it from the checkout.
+ARTEX_REVISION="${ARTEX_REVISION:-}"
+if [ -z "$ARTEX_REVISION" ] && command -v git >/dev/null 2>&1 \
+   && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  ARTEX_REVISION="$(git rev-parse HEAD 2>/dev/null || true)"
+fi
 ARTEX_OUTPUT_DIR="${ARTEX_OUTPUT_DIR:-dist}"
 ARTEX_PACKAGE_DIR="${ARTEX_PACKAGE_DIR:-$ARTEX_OUTPUT_DIR}"
 ARTEX_UPX_ARGS="${ARTEX_UPX_ARGS:---best --lzma}"
@@ -117,8 +124,8 @@ else
   ARTEX_TARGETS="${ARTEX_TARGETS:-${ARTEX_TARGET_OS}/${ARTEX_TARGET_ARCH}}"
 fi
 
-# Adapted from WSARTEX's incremental launcher: only the normal local build
-# may reuse an existing static export. Releases always rebuild their frontend.
+# Adapted from WSARTEX's incremental launcher: only a local build may reuse an
+# existing static export. Releases always rebuild their frontend.
 frontend_cache_fresh() {
   stamp="server/webui/dist/index.html"
   [ -s "$stamp" ] && [ -d "server/webui/dist/_next" ] || return 1
@@ -142,6 +149,12 @@ elif [ "${ARTEX_INCREMENTAL:-0}" = "1" ] && [ "$ARTEX_RELEASE" != "1" ] && front
   info "Frontend unchanged; reusing server/webui/dist (ARTEX_INCREMENTAL=1)"
 else
   command -v npm >/dev/null 2>&1 || die "npm not detected (building the frontend static assets requires Node.js/npm)"
+  # Next.js 16 requires Node >= 20.9; CI and the Dockerfile use Node 22.
+  node_ver="$(node --version 2>/dev/null | sed 's/^v//')"
+  node_major="${node_ver%%.*}"; node_rest="${node_ver#*.}"; node_minor="${node_rest%%.*}"
+  if [ -z "$node_major" ] || [ "$node_major" -lt 20 ] || { [ "$node_major" -eq 20 ] && [ "${node_minor:-0}" -lt 9 ]; }; then
+    die "Node.js >= 20.9 is required to build the frontend (found ${node_ver:-none}); Node 22 LTS recommended. Install via nvm/fnm/NodeSource, or set ARTEX_SKIP_FRONTEND=1 to reuse server/webui/dist."
+  fi
   command -v rsync >/dev/null 2>&1 || die "rsync not detected"
   info "Building frontend static assets"
   if [ "${ARTEX_SKIP_NPM_CI:-0}" != "1" ]; then
@@ -151,7 +164,7 @@ else
       && [ ! web/package.json -nt web/node_modules/.package-lock.json ]; then
       info "Node dependencies unchanged; skipping npm ci"
     else
-      (cd web && npm ci)
+      (cd web && npm ci --ignore-scripts)
     fi
   fi
   (cd web && npm run build:static)
@@ -219,6 +232,8 @@ package_binary() {
     chmod +x "$package_root/start.sh"
   fi
   cp -R skills "$package_root/"
+  cp -R wordlists "$package_root/"
+  rm -rf "$package_root/wordlists/seclists" "$package_root/wordlists/upstream" "$package_root/wordlists/.cache"
   cp -R extension "$package_root/"
   cp config.example.json "$package_root/"
   if [ -f README.md ]; then cp README.md "$package_root/"; fi
@@ -249,7 +264,9 @@ build_target() {
   fi
   mkdir -p "$(dirname "$output")"
 
-  info "Compiling ${goos}/${goarch}, version ${ARTEX_BUILD_VERSION}"
+  info "Compiling ${goos}/${goarch}, version ${ARTEX_BUILD_VERSION}${ARTEX_REVISION:+ (${ARTEX_REVISION:0:12})}"
+  LDFLAGS="-s -w -buildid= -X main.version=${ARTEX_BUILD_VERSION}"
+  [ -n "${ARTEX_REVISION:-}" ] && LDFLAGS="${LDFLAGS} -X main.revision=${ARTEX_REVISION}"
   GOSUMDB="$ARTEX_GOSUMDB" \
   CGO_ENABLED=0 \
   GOOS="$goos" \
@@ -257,7 +274,7 @@ build_target() {
   go build \
     -tags embedui \
     -trimpath \
-    -ldflags "-s -w -buildid= -X main.version=${ARTEX_BUILD_VERSION}" \
+    -ldflags "${LDFLAGS}" \
     -o "$output" \
     ./cmd/artex
 

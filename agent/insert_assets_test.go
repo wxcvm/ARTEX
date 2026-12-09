@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -14,11 +15,11 @@ func testDB(t *testing.T) *db.DB {
 	t.Helper()
 	dsn, _, err := db.DSN()
 	if err != nil {
-		t.Skipf("no database config (%v)", err)
+		db.SkipPGUnavailable(t, err)
 	}
 	d, err := db.Open(dsn)
 	if err != nil {
-		t.Skipf("postgres unavailable (%v)", err)
+		db.SkipPGUnavailable(t, err)
 	}
 	return d
 }
@@ -447,5 +448,109 @@ func TestInsertAssetsRejectsHostnameIPPerItem(t *testing.T) {
 	}
 	if stored != 0 {
 		t.Fatalf("rejected hostname still stored in assets.ip (%d rows)", stored)
+	}
+}
+
+func TestInsertAssetsRuleLoadFailure(t *testing.T) {
+	if out, refused := insertAssetsRuleLoadFailure(nil); refused || out.IsError {
+		t.Fatalf("nil error must not refuse: refused=%v IsError=%v %q", refused, out.IsError, out.Flatten())
+	}
+
+	out, refused := insertAssetsRuleLoadFailure(errors.New("sql: database is closed"))
+	text := out.Flatten()
+	if !refused || !out.IsError || !strings.Contains(text, "asset intercept rules are unavailable") {
+		t.Fatalf("want fail-closed refusal, refused=%v IsError=%v %q", refused, out.IsError, text)
+	}
+	for _, leak := range []string{"sql:", "database is closed"} {
+		if strings.Contains(text, leak) {
+			t.Fatalf("tool result leaked the load error: %q", text)
+		}
+	}
+}
+
+func TestInsertAssetsRefusesWhenInterceptRulesUnavailable(t *testing.T) {
+	d := testDB(t)
+	ts := NewToolSet(nil, "")
+	ts.SetAssetStore(d.Assets(), d.Companies())
+	d.Close()
+
+	raw, err := json.Marshal(map[string]any{
+		"assets": []any{
+			map[string]any{"type": "ip", "ip": "203.0.113.50"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := ts.insertAssets().Call(context.Background(), raw, nil)
+	if err != nil {
+		t.Fatalf("Call error: %v", err)
+	}
+	text := res.Flatten()
+	if !res.IsError || !strings.Contains(text, "asset intercept rules are unavailable") {
+		t.Fatalf("want fail-closed refusal, IsError=%v %q", res.IsError, text)
+	}
+	for _, leak := range []string{"sql:", "database is closed", "pq:", "connection"} {
+		if strings.Contains(strings.ToLower(text), strings.ToLower(leak)) {
+			t.Fatalf("tool result leaked the load error: %q", text)
+		}
+	}
+}
+
+// TestAssetInterceptCandidatesIPv6URLHost: a URL host that is an IPv6 literal
+// in any spelling, zone-qualified or not, is an IP candidate, so exact_ip,
+// fuzzy_ip and cidr rules see it.
+func TestAssetInterceptCandidatesIPv6URLHost(t *testing.T) {
+	for _, u := range []string{"http://[fe80::1%25eth0]:8080/x", "http://[FE80:0:0:0:0:0:0:1]/"} {
+		_, ips, _ := assetInterceptCandidates(assetInputItem{Type: "service", URL: u})
+		for _, r := range []db.AssetInterceptRule{
+			{Kind: "exact_ip", Pattern: "fe80::1", Enabled: true},
+			{Kind: "fuzzy_ip", Pattern: "fe80::1", Enabled: true},
+			{Kind: "cidr", Pattern: "fe80::/10", Enabled: true},
+		} {
+			if d := db.EvaluateAssetGate([]db.AssetInterceptRule{r}, nil, nil, ips, nil); d.Allowed {
+				t.Fatalf("URL %s: %s rule %s did not block, ips=%v", u, r.Kind, r.Pattern, ips)
+			}
+		}
+	}
+}
+
+// TestInsertAssetsFuzzyIPRuleBlocksIPv6Spellings: a fuzzy_ip block rule holds
+// for every spelling of the address it names, through the insert_assets
+// handler, both for an ip asset and for a URL host.
+func TestInsertAssetsFuzzyIPRuleBlocksIPv6Spellings(t *testing.T) {
+	d := testDB(t)
+	defer d.Close()
+
+	rule, err := d.CreateAssetInterceptRule("fuzzy_ip", "2001:db8:5e::1", "ipv6 spelling test", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.DeleteAssetInterceptRule(rule.ID)
+	defer d.Exec(`DELETE FROM assets WHERE ip ILIKE '2001:%db8:%5e:%' OR url ILIKE 'http://[2001:%db8:%5e:%'`)
+
+	ts := NewToolSet(nil, "")
+	ts.SetAssetStore(d.Assets(), d.Companies())
+	items := []any{
+		map[string]any{"type": "ip", "ip": "2001:db8:5e::1"},
+		map[string]any{"type": "ip", "ip": "2001:db8:5e:0:0:0:0:1"},
+		map[string]any{"type": "ip", "ip": "2001:0db8:005e:0000:0000:0000:0000:0001"},
+		map[string]any{"type": "ip", "ip": "2001:DB8:5E::0001"},
+		map[string]any{"type": "service", "url": "http://[2001:db8:5e:0::1]:8080/"},
+		map[string]any{"type": "service", "url": "http://[2001:db8:5e:0:0:0:0:1%25eth0]/"},
+	}
+	out := callInsertAssets(t, ts, map[string]any{"assets": items})
+	if results, _ := out["results"].([]any); len(results) != 0 {
+		t.Fatalf("results=%v, want every spelling blocked", results)
+	}
+	errs, _ := out["errors"].([]any)
+	if len(errs) != len(items) {
+		t.Fatalf("errors=%v, want one per item", errs)
+	}
+	for _, e := range errs {
+		entry, _ := e.(map[string]any)
+		if msg, _ := entry["error"].(string); !strings.Contains(msg, "insertion forbidden") {
+			t.Fatalf("item %v not refused by the block rule: %q", entry["index"], msg)
+		}
 	}
 }

@@ -1,15 +1,15 @@
 "use client";
 
-import { useUiLocale } from "@/lib/ui-locale.client";
-import { uiText } from "@/lib/ui-locale";
-
 import * as React from "react";
 
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import {
+  findingTrafficPanelReducer,
+  initialFindingTrafficPanelState,
+} from "@/components/_state/finding-traffic-panel.reducer";
 import { TrafficEvidenceViewer } from "@/components/traffic-evidence-viewer";
-import { TrafficCompareSheet } from "@/components/traffic-compare-sheet";
 import { TrafficPickerDialog } from "@/components/traffic-picker-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -28,15 +28,15 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { intlLocale, t } from "@/i18n";
 import { api } from "@/lib/api";
-import type { FindingTraffic, FindingTrafficBinding, TrafficEvidenceRole } from "@/lib/types";
+import type { FindingTraffic, TrafficEvidenceRole } from "@/lib/types";
 
-const CHINESE_ROLES: Record<TrafficEvidenceRole, string> = { baseline: "基准请求", proof: "漏洞证据", verification: "补充验证", supporting: "辅助证据" };
 const ROLES: Record<TrafficEvidenceRole, string> = {
-  baseline: "Baseline",
-  proof: "Vulnerability proof",
-  verification: "Supplementary verification",
-  supporting: "Supporting evidence",
+  baseline: t("Baseline"),
+  proof: t("Vulnerability proof"),
+  verification: t("Supplementary verification"),
+  supporting: t("Supporting evidence"),
 };
 
 export function FindingTrafficPanel({
@@ -50,52 +50,39 @@ export function FindingTrafficPanel({
   readOnly?: boolean;
   onChanged: () => void;
 }) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
-  const [data, setData] = React.useState<FindingTraffic | null>(null);
-  const [error, setError] = React.useState("");
-  const [adding, setAdding] = React.useState(false);
-  const [preview, setPreview] = React.useState<string | null>(null);
-  const [compareSelected, setCompareSelected] = React.useState<string[]>([]);
-  const [compareIDs, setCompareIDs] = React.useState<[string, string] | null>(null);
-  const [compareVersion, setCompareVersion] = React.useState<number | undefined>(undefined);
-  const [editing, setEditing] = React.useState<FindingTrafficBinding | null>(null);
-  const [role, setRole] = React.useState<TrafficEvidenceRole>("supporting");
-  const [note, setNote] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [reload, setReload] = React.useState(0);
+  const [state, dispatch] = React.useReducer(findingTrafficPanelReducer, initialFindingTrafficPanelState);
+  const { data, error, reloadTick } = state.evidence;
+  const { binding: editing, role, note } = state.editor;
+  const { adding, preview } = state;
+  const busy = state.requests.mutate.pending;
   // biome-ignore lint/correctness/useExhaustiveDependencies: retry token intentionally refreshes this request.
   React.useEffect(() => {
     let active = true;
-    setData(null);
-    setError("");
-    setCompareSelected([]);
-    setCompareIDs(null);
+    dispatch({ type: "loadStarted" });
     api
       .findingTraffic(findingId, contextTask)
       .then((value) => {
-        if (active) setData(value);
+        if (active) dispatch({ type: "loaded", data: value });
       })
       .catch((e: Error) => {
-        if (active) setError(e.message);
+        if (active) dispatch({ type: "loadFailed", error: e.message });
       });
     return () => {
       active = false;
     };
-  }, [findingId, contextTask, reload]);
+  }, [findingId, contextTask, reloadTick]);
 
   async function mutate(action: () => Promise<FindingTraffic>) {
-    setBusy(true);
+    dispatch({ type: "request/started", key: "mutate" });
     try {
-      setData(await action());
-      setEditing(null);
+      dispatch({ type: "mutated", data: await action() });
       onChanged();
-      toast.success(tr("流量证据已更新", "Traffic evidence updated"));
+      toast.success(t("Traffic evidence updated"));
     } catch (e) {
       toast.error((e as Error).message);
-      setReload((n) => n + 1);
+      dispatch({ type: "reloadRequested" });
     } finally {
-      setBusy(false);
+      dispatch({ type: "request/finished", key: "mutate" });
     }
   }
 
@@ -106,32 +93,41 @@ export function FindingTrafficPanel({
     void mutate(() => api.orderFindingTraffic(findingId, ids, data.version, contextTask));
   }
 
-  const activeCompare = compareSelected.filter((id) => data?.bindings.some((b) => b.id === id));
   return (
     <>
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle>{tr("关联流量", "Linked traffic")} {data ? `(${data.bindings.length})` : ""}</CardTitle>
+            <CardTitle>
+              {t("Linked traffic")} {data ? `(${data.bindings.length})` : ""}
+            </CardTitle>
             {!readOnly ? (
-              <Button variant="outline" size="sm" disabled={!data || busy} onClick={() => setAdding(true)}>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!data || busy}
+                onClick={() => dispatch({ type: "addingChanged", open: true })}
+              >
                 <PlusIcon data-icon="inline-start" />
-                {tr("关联流量", "Link traffic")}
+                {t("Link traffic")}
               </Button>
             ) : (
-              <Badge variant="outline">{tr("继承的证据 · 只读", "Inherited evidence · read-only")}</Badge>
+              <Badge variant="outline">{t("Inherited evidence · read-only")}</Badge>
             )}
           </div>
-          <CardDescription>{tr("按复现顺序组织请求与响应。原始流量清理后，已绑定证据仍会保留。", "Requests and responses organized in reproduction order. Bound evidence is kept even after raw traffic is purged.")}</CardDescription>
-          {data && data.bindings.length >= 2 && <Button variant="outline" size="sm" disabled={activeCompare.length !== 2} onClick={() => { setCompareVersion(data.version); setCompareIDs([activeCompare[0], activeCompare[1]]); }}>{tr("比较两条已保存证据", "Compare two saved evidence records")} ({activeCompare.length}/2)</Button>}
+          <CardDescription>
+            {t(
+              "Requests and responses organized in reproduction order. Bound evidence is kept even after raw traffic is purged.",
+            )}
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {error ? (
             <Alert variant="destructive">
               <AlertDescription>
                 {error}
-                <Button variant="link" onClick={() => setReload((n) => n + 1)}>
-                  {tr("重试", "Retry")}
+                <Button variant="link" onClick={() => dispatch({ type: "reloadRequested" })}>
+                  {t("Retry")}
                 </Button>
               </AlertDescription>
             </Alert>
@@ -141,8 +137,10 @@ export function FindingTrafficPanel({
           ) : data.bindings.length === 0 ? (
             <Empty>
               <EmptyHeader>
-                <EmptyTitle>{tr("暂无关联流量", "No linked traffic")}</EmptyTitle>
-                <EmptyDescription>{tr("关联基准、漏洞证据及补充验证请求。", "Link baseline, vulnerability proof, and supplementary verification requests.")}</EmptyDescription>
+                <EmptyTitle>{t("No linked traffic")}</EmptyTitle>
+                <EmptyDescription>
+                  {t("Link baseline, vulnerability proof, and supplementary verification requests.")}
+                </EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : (
@@ -150,41 +148,28 @@ export function FindingTrafficPanel({
               <div key={b.id} className="flex min-w-0 flex-col gap-2 rounded-md border p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="outline">
-                    {index + 1}. {(locale === "en" ? ROLES : CHINESE_ROLES)[b.role]}
+                    {index + 1}. {ROLES[b.role]}
                   </Badge>
                   <Badge variant="secondary">
-                    {b.snapshot.method} · {b.snapshot.status === 0 ? tr("状态未观测", "Status unobserved") : b.snapshot.status}
-                    {b.snapshot.source_traffic_id.startsWith("har-") ? " · HAR" : ""}
+                    {b.snapshot.method} · {b.snapshot.status}
                   </Badge>
-                  {b.snapshot.source_traffic_id.startsWith("har-") && (
-                    <span className="text-xs text-muted-foreground">{b.snapshot.har_page_state === "unique"
-                      ? tr("HAR 页面 #" + b.snapshot.har_page_ordinal, "HAR page #" + b.snapshot.har_page_ordinal)
-                      : b.snapshot.har_page_state === "missing" ? tr("未提供页面引用", "No page reference")
-                      : b.snapshot.har_page_state === "ambiguous" ? tr("页面引用歧义", "Ambiguous page reference")
-                      : b.snapshot.har_page_state === "unknown" ? tr("未知页面引用", "Unknown page reference")
-                      : tr("页面归属未观测", "Page attribution unobserved")}</span>
-                  )}
-                  {b.snapshot.capture_id && <span className="text-xs text-muted-foreground" title={b.snapshot.capture_id}>{tr("捕获批次", "Capture group")} {b.snapshot.capture_id.slice(0, 8)}…</span>}
-                  <span className="text-xs text-muted-foreground">{tr("证据", "Evidence")} #{b.id}</span>
+                  <span className="text-xs text-muted-foreground">{t("Evidence #{id}", { id: b.id })}</span>
                 </div>
                 <Button
                   variant="link"
                   className="h-auto justify-start p-0 text-left whitespace-normal"
-                  onClick={() => setPreview(b.id)}
+                  onClick={() => dispatch({ type: "previewChanged", id: b.id })}
                 >
                   <span className="break-all font-mono text-xs">{b.snapshot.url}</span>
                 </Button>
                 {b.note ? <p className="text-sm whitespace-pre-wrap">{b.note}</p> : null}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs text-muted-foreground">
-                    {new Date(b.snapshot.captured_at * 1000).toLocaleString(locale)}
+                    {new Date(b.snapshot.captured_at * 1000).toLocaleString(intlLocale)}
                   </span>
                   <div className="flex flex-wrap gap-1">
-                    <Button variant={activeCompare.includes(b.id) ? "default" : "outline"} size="sm" disabled={!activeCompare.includes(b.id) && activeCompare.length >= 2} onClick={() => setCompareSelected(activeCompare.includes(b.id) ? activeCompare.filter((id) => id !== b.id) : [...activeCompare, b.id])}>
-                      {activeCompare.includes(b.id) ? tr("取消比较选择", "Remove from comparison") : tr("加入比较", "Add to comparison")}
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => setPreview(b.id)}>
-                      {tr("查看报文", "View message")}
+                    <Button variant="outline" size="sm" onClick={() => dispatch({ type: "previewChanged", id: b.id })}>
+                      {t("View message")}
                     </Button>
                     {!readOnly ? (
                       <>
@@ -192,18 +177,14 @@ export function FindingTrafficPanel({
                           variant="ghost"
                           size="sm"
                           disabled={busy}
-                          onClick={() => {
-                            setEditing(b);
-                            setRole(b.role);
-                            setNote(b.note);
-                          }}
+                          onClick={() => dispatch({ type: "editStarted", binding: b })}
                         >
-                          {tr("编辑备注", "Edit note")}
+                          {t("Edit note")}
                         </Button>
                         <Button
                           variant="ghost"
                           size="icon-sm"
-                          aria-label={tr(`上移证据 ${b.id}`, `Move evidence ${b.id} up`)}
+                          aria-label={t("Move evidence {id} up", { id: b.id })}
                           disabled={busy || index === 0}
                           onClick={() => move(index, -1)}
                         >
@@ -212,7 +193,7 @@ export function FindingTrafficPanel({
                         <Button
                           variant="ghost"
                           size="icon-sm"
-                          aria-label={tr(`下移证据 ${b.id}`, `Move evidence ${b.id} down`)}
+                          aria-label={t("Move evidence {id} down", { id: b.id })}
                           disabled={busy || index === data.bindings.length - 1}
                           onClick={() => move(index, 1)}
                         >
@@ -226,7 +207,7 @@ export function FindingTrafficPanel({
                             void mutate(() => api.removeFindingTraffic(findingId, b.id, data.version, contextTask))
                           }
                         >
-                          {tr("取消关联", "Unlink")}
+                          {t("Unlink")}
                         </Button>
                       </>
                     ) : null}
@@ -242,41 +223,45 @@ export function FindingTrafficPanel({
           findingId={findingId}
           contextTask={contextTask}
           bound={data.bindings}
-          onClose={() => setAdding(false)}
+          onClose={() => dispatch({ type: "addingChanged", open: false })}
           onBound={() => {
-            setReload((n) => n + 1);
+            dispatch({ type: "reloadRequested" });
             onChanged();
           }}
         />
       ) : null}
-      <TrafficCompareSheet ids={compareIDs} findingId={findingId} contextTask={contextTask} evidenceVersion={compareVersion} onClose={() => setCompareIDs(null)} />
       <TrafficEvidenceViewer
         findingId={findingId}
         bindingId={preview}
         contextTask={contextTask}
-        onClose={() => setPreview(null)}
+        onClose={() => dispatch({ type: "previewChanged", id: null })}
       />
       <Dialog
         open={editing !== null}
         onOpenChange={(open) => {
-          if (!open && !busy) setEditing(null);
+          if (!open && !busy) dispatch({ type: "editorChanged", patch: { binding: null } });
         }}
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{tr("编辑流量证据", "Edit traffic evidence")}</DialogTitle>
-            <DialogDescription>{tr("说明该组请求与响应如何支持漏洞结论。", "Explain how this set of requests/responses supports the vulnerability conclusion.")}</DialogDescription>
+            <DialogTitle>{t("Edit traffic evidence")}</DialogTitle>
+            <DialogDescription>
+              {t("Explain how this set of requests/responses supports the vulnerability conclusion.")}
+            </DialogDescription>
           </DialogHeader>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="evidence-role">{tr("角色", "Role")}</FieldLabel>
-              <Select value={role} onValueChange={(v) => setRole(v as TrafficEvidenceRole)}>
+              <FieldLabel htmlFor="evidence-role">{t("Role")}</FieldLabel>
+              <Select
+                value={role}
+                onValueChange={(v) => dispatch({ type: "editorChanged", patch: { role: v as TrafficEvidenceRole } })}
+              >
                 <SelectTrigger id="evidence-role">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    {Object.entries(locale === "en" ? ROLES : CHINESE_ROLES).map(([value, label]) => (
+                    {Object.entries(ROLES).map(([value, label]) => (
                       <SelectItem key={value} value={value}>
                         {label}
                       </SelectItem>
@@ -286,13 +271,21 @@ export function FindingTrafficPanel({
               </Select>
             </Field>
             <Field>
-              <FieldLabel htmlFor="evidence-note">{tr("证据备注", "Evidence note")}</FieldLabel>
-              <Textarea id="evidence-note" value={note} onChange={(e) => setNote(e.target.value)} />
+              <FieldLabel htmlFor="evidence-note">{t("Evidence note")}</FieldLabel>
+              <Textarea
+                id="evidence-note"
+                value={note}
+                onChange={(e) => dispatch({ type: "editorChanged", patch: { note: e.target.value } })}
+              />
             </Field>
           </FieldGroup>
           <DialogFooter>
-            <Button variant="outline" disabled={busy} onClick={() => setEditing(null)}>
-              {tr("取消", "Cancel")}
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => dispatch({ type: "editorChanged", patch: { binding: null } })}
+            >
+              {t("Cancel")}
             </Button>
             <Button
               disabled={busy || !editing || !data}
@@ -303,7 +296,7 @@ export function FindingTrafficPanel({
                   );
               }}
             >
-              {tr("保存备注", "Save note")}
+              {t("Save note")}
             </Button>
           </DialogFooter>
         </DialogContent>

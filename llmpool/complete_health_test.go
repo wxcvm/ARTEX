@@ -53,7 +53,6 @@ func TestCompleteNonFailoverErrorPreservesHealth(t *testing.T) {
 			if after := reg.Get(1); after != before {
 				t.Fatalf("non-success changed health: before=%+v after=%+v", before, after)
 			}
-			flushRegistry(t, reg)
 			if forgotten.Load() {
 				t.Fatal("non-success deleted persisted circuit-breaker state")
 			}
@@ -90,7 +89,6 @@ func TestCompleteSuccessClearsHealth(t *testing.T) {
 	if err != nil {
 		t.Fatalf("successful completion returned %v", err)
 	}
-	flushRegistry(t, reg)
 	if after := reg.Get(1); after != (State{}) || !forgotten.Load() {
 		t.Fatalf("success did not clear health: state=%+v forgotten=%v", after, forgotten.Load())
 	}

@@ -1,7 +1,9 @@
 package server
 
 import (
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log"
@@ -34,6 +36,25 @@ func journalBudgetLimit(value int64) int64 {
 		return 0
 	}
 	return value
+}
+
+// newIntentClaimToken mints a fresh 128-bit run ID for a durable budget epoch.
+// The claim model in db owns per-intent tokens; this one keys the task's budget
+// journal row, so it is generated here instead of in db.
+func newIntentClaimToken() (string, error) {
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return "", fmt.Errorf("generate intent claim token: %w", err)
+	}
+	return hex.EncodeToString(raw[:]), nil
+}
+
+// leaseLostCause names a cancel that propagates the durable-owner loss through
+// the task runtime instead of a bare error, so a worker cancelled by it is
+// classified as an infrastructure abort rather than a model failure.
+func leaseLostCause(taskID string, err error) error {
+	return agent.Causef("budget_lease_lost", "Durable budget owner lease lost",
+		"task %s lost its durable budget owner lease: %v", taskID, err)
 }
 
 // acquireTaskOwner reuses the task's unclosed accounting epoch across process
@@ -144,7 +165,7 @@ func (e *Engine) maintainTaskOwner(rt *taskRuntime, t *Task, owner *durableTaskO
 			if err := owner.renew(); err != nil {
 				log.Printf("[engine] task %s lost durable execution lease: %v; cancelling local runtime", t.ID, err)
 				lost = true
-				rt.cancel()
+				rt.cancel(leaseLostCause(t.ID, err))
 				e.cancelExec(t.ID, err)
 				goto drain
 			}
@@ -172,7 +193,7 @@ drain:
 				if err := owner.renew(); err != nil {
 					log.Printf("[engine] task %s lost durable execution lease while draining: %v", t.ID, err)
 					lost = true
-					rt.cancel()
+					rt.cancel(leaseLostCause(t.ID, err))
 					e.cancelExec(t.ID, err)
 				}
 			}

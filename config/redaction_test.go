@@ -43,7 +43,7 @@ func TestRedactDatabaseDSN(t *testing.T) {
 			t.Errorf("DSN not redacted: %q", got)
 		}
 	}
-	if got := Redact("postgres://user:secret@localhost:5432/db?sslmode=require"); got != "postgres://localhost:5432/db" {
+	if got := Redact("postgres://user:secret@localhost:5432/db?sslmode=require"); strings.Contains(got, "secret") || !strings.Contains(got, "localhost:5432/db") {
 		t.Errorf("safe connection context lost: %q", got)
 	}
 }

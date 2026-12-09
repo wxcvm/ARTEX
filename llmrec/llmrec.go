@@ -8,7 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"iter"
-	"log"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -16,6 +16,11 @@ import (
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/transcript"
 )
+
+// errStreamAbandoned marks a stream whose consumer stopped reading before
+// message_stop while its context was still live. The call did not complete,
+// so it is metered as an error rather than inferred from ctx.Err().
+var errStreamAbandoned = errors.New("llmrec: consumer stopped reading before message_stop")
 
 type taskIDContextKey struct{}
 type workerContextKey struct{}
@@ -63,9 +68,31 @@ func workerFrom(ctx context.Context) string {
 
 type usageSinkContextKey struct{}
 
-// WithUsageSink attaches an optional per-run usage meter.
+// WithUsageSink attaches a callback that receives the usage of every metered
+// call made under ctx — the same value, at the same point, as the llm_usage row.
+// The task runtime uses it to meter run budgets.
 func WithUsageSink(ctx context.Context, sink func(llm.Usage)) context.Context {
 	return context.WithValue(ctx, usageSinkContextKey{}, sink)
+}
+
+type stopSinkContextKey struct{}
+
+// WithStopSink attaches a callback that receives the stop reason of every call
+// made under ctx that completes normally, once per call, after the provider's
+// last event ("" when the provider reported none). The harness keeps the stop
+// reason only long enough to decide whether a turn used tools, so a host that
+// must tell a provider refusal (Anthropic stop_reason "refusal", or
+// finish_reason "content_filter" on OpenAI-compatible endpoints) from an
+// ordinary end of turn observes it here.
+func WithStopSink(ctx context.Context, sink func(stopReason string)) context.Context {
+	return context.WithValue(ctx, stopSinkContextKey{}, sink)
+}
+
+// reportStop hands stopReason to the ctx stop sink, if one is attached.
+func reportStop(ctx context.Context, stopReason string) {
+	if sink, _ := ctx.Value(stopSinkContextKey{}).(func(string)); sink != nil {
+		sink(stopReason)
+	}
 }
 
 // Recorder wraps an llm.Provider and records every completion call.
@@ -130,6 +157,7 @@ func (r *Recorder) Stream(ctx context.Context, req llm.CompletionRequest) iter.S
 	// stats and must be complete even for interrupted/failed runs, so it is NOT
 	// gated. Only body serialization + response accumulation are skipped when off.
 	recordBodies := r.enabled == nil || r.enabled()
+	collectContext := ContextTelemetryEnabled()
 	start := time.Now()
 	session := transcript.SessionIDFrom(ctx)
 	parsedID, worker := parseSession(session)
@@ -144,6 +172,11 @@ func (r *Recorder) Stream(ctx context.Context, req llm.CompletionRequest) iter.S
 		taskID = parsedID
 	}
 
+	var ctxMetrics ContextMetrics
+	if collectContext {
+		ctxMetrics = MeasureContext(req)
+	}
+
 	// Serialize the request only when storing bodies (this is the expensive part).
 	// Alongside it, attach a Capture so the HTTP transport can hand back the
 	// untouched wire bodies — the normalized view below cannot reconstruct them
@@ -155,7 +188,6 @@ func (r *Recorder) Stream(ctx context.Context, req llm.CompletionRequest) iter.S
 		reqBody = r.serializeRequest(req)
 		ctx, capt = NewCapture(ctx)
 	}
-
 
 	return func(yield func(llm.StreamEvent, error) bool) {
 		var (
@@ -176,6 +208,10 @@ func (r *Recorder) Stream(ctx context.Context, req llm.CompletionRequest) iter.S
 				status = "error"
 			}
 			r.recordUsageTelemetry(taskID, expID, worker, usage, int(time.Since(start).Milliseconds()), status)
+			// Context size telemetry (on by default) — independent of recordBodies.
+			if collectContext {
+				r.recordContext(taskID, worker, ctxMetrics, usage, status)
+			}
 			if recordBodies {
 				r.record(req, session, taskID, worker, reqBody, capt, start, text, thinking, usage, stopReason, streamErr)
 			}
@@ -219,7 +255,12 @@ func (r *Recorder) Stream(ctx context.Context, req llm.CompletionRequest) iter.S
 					if ev.StopReason != "" {
 						stopReason = ev.StopReason
 					}
-					attemptUsage.Add(ev.Usage)
+					// Since Norma v0.4.7 message_delta also echoes the input side next
+					// to the output, so it is folded with llm.Usage.MergeEcho (max on
+					// echoed fields, sum on output), as llm.Accumulator does; Add would
+					// count the input and cache twice. An output-only delta folds the
+					// same either way.
+					attemptUsage.MergeEcho(ev.Usage)
 				case llm.SETextDelta:
 					if recordBodies {
 						textBuf.WriteString(ev.Text)
@@ -249,6 +290,12 @@ func (r *Recorder) Stream(ctx context.Context, req llm.CompletionRequest) iter.S
 				}
 			}
 			completed := streamErr == nil && ctx.Err() == nil && (providerDone || !stopped)
+			// The provider reached a normal end of turn: hand the stop reason to the
+			// ctx stop sink, so a host can tell a provider refusal from an ordinary
+			// end even when no tool call followed.
+			if completed {
+				reportStop(ctx, stopReason)
+			}
 			if journalErr := attemptScope.Finish(attemptUsage, completed); journalErr != nil {
 				if streamErr == nil {
 					streamErr = journalErr
@@ -257,7 +304,7 @@ func (r *Recorder) Stream(ctx context.Context, req llm.CompletionRequest) iter.S
 					}
 				} else {
 					streamErr = errors.Join(streamErr, journalErr)
-					log.Printf("[llmrec] provider attempt journal also failed after stream error: %v", journalErr)
+					slog.Warn("[llmrec] provider attempt journal also failed after stream error", "error", journalErr)
 				}
 			}
 			usage.Add(attemptUsage)
@@ -300,6 +347,7 @@ func isResponseContent(ev llm.StreamEvent) bool {
 // usage metering, normalized body recording and raw wire capture as Stream.
 func (r *Recorder) Complete(ctx context.Context, req llm.CompletionRequest) (llm.Message, string, llm.Usage, error) {
 	recordBodies := r.enabled == nil || r.enabled()
+	collectContext := ContextTelemetryEnabled()
 	start := time.Now()
 	session := transcript.SessionIDFrom(ctx)
 	parsedID, worker := parseSession(session)
@@ -312,13 +360,17 @@ func (r *Recorder) Complete(ctx context.Context, req llm.CompletionRequest) (llm
 		taskID = parsedID
 	}
 
+	var ctxMetrics ContextMetrics
+	if collectContext {
+		ctxMetrics = MeasureContext(req)
+	}
+
 	reqBody := ""
 	var capt *Capture
 	if recordBodies {
 		reqBody = r.serializeRequest(req)
 		ctx, capt = NewCapture(ctx)
 	}
-
 
 	var (
 		msg        llm.Message
@@ -351,6 +403,14 @@ func (r *Recorder) Complete(ctx context.Context, req llm.CompletionRequest) (llm
 	status := "ok"
 	if err != nil {
 		status = "error"
+	} else {
+		reportStop(ctx, stopReason)
+	}
+	// Each physical attempt already charged the ctx usage sink (meterPhysicalAttempt);
+	// this row reports the aggregated logical call. Writing recordUsage here as well
+	// would both charge the sink twice and insert a second llm_usage row.
+	if collectContext {
+		r.recordContext(taskID, worker, ctxMetrics, usage, status)
 	}
 	r.recordUsageTelemetry(taskID, expID, worker, usage, int(time.Since(start).Milliseconds()), status)
 	if recordBodies {
@@ -429,7 +489,7 @@ func (r *Recorder) recordUsageTelemetry(taskID string, expID int64, worker strin
 		Status:        status,
 	})
 	if err != nil {
-		log.Printf("[llmusage] insert: %v", err)
+		slog.Error("[llmusage] insert failed", "err", err)
 	}
 }
 
@@ -490,7 +550,7 @@ func (r *Recorder) record(req llm.CompletionRequest, session, taskID, worker, re
 	}
 
 	if err := r.pg.InsertLLMRecord(rec); err != nil {
-		log.Printf("[llmrec] insert: %v", err)
+		slog.Error("[llmrec] insert failed", "err", err)
 	}
 }
 

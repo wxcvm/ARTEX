@@ -14,7 +14,7 @@ import (
 func TestTaskOutcomeCard(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		db.SkipPGUnavailable(t, err)
 	}
 	defer m.Close()
 	task, err := m.CreateTask("outcome card", "goal", nil, 0, 0)
@@ -22,7 +22,13 @@ func TestTaskOutcomeCard(t *testing.T) {
 		t.Fatal(err)
 	}
 	taskID, _ := strconv.ParseInt(task.ID, 10, 64)
-	defer func() { _ = m.pg.DeleteTask(taskID) }()
+	defer func() {
+		_, _ = m.pg.DeleteFindingsByTask(taskID)
+		_ = m.pg.DeleteTask(taskID)
+	}()
+	// skill_usage has no foreign keys, so DeleteTask leaves these rows behind,
+	// and their misses would outrank TestSkillGapsReport's fixture in later runs.
+	defer func() { _, _ = m.pg.Exec(`DELETE FROM skill_usage WHERE task_id=$1`, taskID) }()
 
 	if _, err := m.pg.Exec(`
 INSERT INTO findings(task_id,vulnclass,name,severity,status) VALUES
@@ -53,28 +59,13 @@ INSERT INTO tool_usage(tool_key,task_id) VALUES ('traffic_search',$1),('report_f
 		t.Fatal(err)
 	}
 	if _, err := m.pg.Exec(`
-INSERT INTO skill_usage(skill,task_id,found) VALUES
- ('api-recon',$1,true),('api-recon',$1,true),('graphql-audit',$1,false)`, taskID); err != nil {
+INSERT INTO skill_usage(skill,task_id,found) VALUES ('api-recon',$1,true),('graphql-audit',$1,false)`, taskID); err != nil {
 		t.Fatal(err)
 	}
 
-	// The prior lesson was considered in two distinct modes; both records
-	// remain attributable to this task rather than to its findings.
-	var lessonID int64
-	if err := m.pg.QueryRow(`
-INSERT INTO rsi_lessons(dedupe_key,kind,cue,action)
-VALUES ($1,'positive','xss','Recheck reflected XSS') RETURNING id`,
-		"outcome-"+task.ID).Scan(&lessonID); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _, _ = m.pg.Exec(`DELETE FROM rsi_lessons WHERE id=$1`, lessonID) }()
-	if _, err := m.pg.Exec(`
-INSERT INTO rsi_lesson_usage(lesson_id,task_id,mode)
-VALUES ($1,$2,'shadow'), ($1,$2,'inject')`, lessonID, taskID); err != nil {
-		t.Fatal(err)
-	}
-
-	s := New(context.Background(), m, t.TempDir(), t.TempDir(), t.TempDir())
+	ctx, cancel := context.WithCancel(context.Background())
+	s := New(ctx, m, t.TempDir(), t.TempDir(), t.TempDir())
+	defer stopTestServer(t, s, cancel)
 	token, err := signJWT(s.jwtKey)
 	if err != nil {
 		t.Fatal(err)
@@ -117,12 +108,6 @@ VALUES ($1,$2,'shadow'), ($1,$2,'inject')`, lessonID, taskID); err != nil {
 	}
 	if got.SkillMisses != 1 {
 		t.Fatalf("skill_misses=%d want 1", got.SkillMisses)
-	}
-	if len(got.SkillsUsed) != 1 || got.SkillsUsed[0].Skill != "api-recon" || got.SkillsUsed[0].Calls != 2 {
-		t.Fatalf("skills_used=%+v want one api-recon with two loads", got.SkillsUsed)
-	}
-	if got.LessonExposure.Shadow != 1 || got.LessonExposure.Injected != 1 {
-		t.Fatalf("lesson_exposure=%+v want one shadow and one inject", got.LessonExposure)
 	}
 	if got.WallSeconds < 0 {
 		t.Fatalf("wall_seconds=%d", got.WallSeconds)

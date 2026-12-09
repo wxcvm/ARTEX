@@ -43,7 +43,6 @@ type taskProxyInst struct {
 // newTaskProxyManager 构造;全部方法并发安全。
 type taskProxyManager struct {
 	dir         string        // 实例根目录(data/traffic-tasks)
-	caRoot      string        // 共享 CA 根目录(全局 data/traffic/_ca)；空=各实例自建
 	store       tunnelLister  // 隧道台账(上游选择的数据源)
 	globalProxy func() string // 无隧道时的回落上游(Manager.GlobalProxy,每轮读)
 	portMin     int           // 实例监听端口池(默认 21100-21199,见 config.TaskProxyPortRange)
@@ -54,7 +53,7 @@ type taskProxyManager struct {
 
 func newTaskProxyManager(dir string, store tunnelLister, globalProxy func() string, portMin, portMax int) *taskProxyManager {
 	return &taskProxyManager{
-		dir: filepath.Join(dir, "traffic-tasks"), caRoot: filepath.Join(dir, "traffic", "_ca"),
+		dir:   filepath.Join(dir, "traffic-tasks"),
 		store: store, globalProxy: globalProxy,
 		portMin: portMin, portMax: portMax, proxies: map[int64]*taskProxyInst{},
 	}
@@ -140,8 +139,10 @@ func (m *taskProxyManager) buildLocked(ctx context.Context, taskID int64) (*task
 	if err != nil {
 		return nil, err
 	}
-	tr, err := traffic.OpenWithCARoot(filepath.Join(m.dir, strconv.FormatInt(taskID, 10)),
-		net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), m.caRoot)
+	// 本次同步不移植 per-task 共享 CA 根：每个任务实例用自己的 CA 目录
+	// （data/traffic-tasks/<taskID>/_ca），浏览器需按实例信任对应 CA。
+	tr, err := traffic.Open(filepath.Join(m.dir, strconv.FormatInt(taskID, 10)),
+		net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 	if err != nil {
 		return nil, err
 	}

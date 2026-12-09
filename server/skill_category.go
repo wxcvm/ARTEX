@@ -267,7 +267,7 @@ func (s *Server) setSkillCategory(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Category string `json:"category"`
 	}
-	if err := decode(r, &body); err != nil {
+	if err := decode(w, r, &body); err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}

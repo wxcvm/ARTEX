@@ -50,16 +50,7 @@ func TestReviewCompletionSendsCurrentCallWithoutHistory(t *testing.T) {
 	if !strings.Contains(prompt, intercept.JudgeOutputContract) || p.request.MaxTokens < 1024 {
 		t.Fatal("review request cannot return a complete explanation")
 	}
-	// 裁判输入按不可信数据包裹（intercept/prompt.go 的裁判提示词明确要求
-	// <untrusted-data source="tool-input"> 包裹，防止工具参数里的注入文本被
-	// 当成指令）—— 先钉住「必须裹」，再剥壳核对信封内容。
-	raw := p.request.Messages[0].Content[0].Text
-	const openTag = `<untrusted-data source="tool-input">` + "\n"
-	const closeTag = "\n</untrusted-data>"
-	if !strings.HasPrefix(raw, openTag) || !strings.HasSuffix(raw, closeTag) {
-		t.Fatalf("review input 未按不可信数据包裹: %s", raw)
-	}
-	body := strings.TrimSuffix(strings.TrimPrefix(raw, openTag), closeTag)
+	body := p.request.Messages[0].Content[0].Text
 	var got intercept.ReviewInput
 	if err := json.Unmarshal([]byte(body), &got); err != nil {
 		t.Fatal(err)

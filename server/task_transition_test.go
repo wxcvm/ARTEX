@@ -223,7 +223,7 @@ func TestTaskTransitionDeleteAfterAdmissionPreventsSettlementWork(t *testing.T) 
 		t.Fatal(a)
 	}
 	e.BeginDelete(task.ID)
-	e.settleTask(context.Background(), task) // nil manager would panic if planner/DB work started
+	e.settleTask(context.Background(), task, false) // nil manager would panic if planner/DB work started
 	if task.lifecycleSnapshot().Status != "running" {
 		t.Fatal("deletion changed terminal status")
 	}

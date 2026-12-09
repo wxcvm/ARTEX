@@ -3,8 +3,10 @@
 # ARTEX admin password reset script
 #
 # The login username is fixed as ARTEX; the password is stored as a bcrypt hash in
-# the auth.password_hash key of the settings table. This script uses pgcrypto to
-# generate the bcrypt hash in-database — compatible with the backend (x/crypto/bcrypt).
+# the auth.password_hash key of the settings table. The same transaction increments
+# auth.password_version and revokes the account's sessions. This script uses pgcrypto to generate the bcrypt hash
+# in-database, compatible with the backend (x/crypto/bcrypt). The running process
+# reads that version only at startup, so ARTEX must be restarted after a reset.
 #
 # Two deployments:
 #   local (default) — host connects to the database directly with psql. Connection
@@ -14,7 +16,7 @@
 #
 # Usage examples:
 #   ./reset-password.sh                          # local, auto-reads config.json/env, prompts for the new password
-#   ./reset-password.sh -p 'NewPass!'            # local, new password given directly
+#   ./reset-password.sh -p 'New-Passphrase!'     # local, new password given directly (at least 12 characters)
 #   ./reset-password.sh --dsn postgres://u:p@h:5432/artex
 #   ./reset-password.sh -H 127.0.0.1 -P 5433 -U autopentest -W pass -d artex
 #   ./reset-password.sh -m docker                # docker deployment (reads POSTGRES_* from .env)
@@ -26,6 +28,7 @@
 set -euo pipefail
 
 PASS_KEY="auth.password_hash"
+VERSION_KEY="auth.password_version"
 BCRYPT_COST=10
 
 MODE=""            # local | docker (empty = auto-detect)
@@ -95,7 +98,7 @@ PY
 }
 
 apply_config_fields() {
-  local line key val
+  local key val
   while IFS=$'\t' read -r key val; do
     [[ -z "$key" ]] && continue
     case "$key" in
@@ -130,19 +133,42 @@ if [[ -z "$NEWPASS" ]]; then
   [[ "$NEWPASS" == "$NEWPASS2" ]] || die "the two entries do not match"
 fi
 [[ -n "$NEWPASS" ]] || die "password cannot be empty"
+# Same minimum as the server (minPasswordRunes in server/auth.go), counted in
+# characters like the server: UTF-8 bytes minus continuation bytes, whatever the locale.
+NEWPASS_CHARS=$(printf '%s' "$NEWPASS" | LC_ALL=C tr -d '\200-\277' | wc -c)
+(( NEWPASS_CHARS >= 12 )) || die "password must be at least 12 characters"
 
 # Hand the password to psql via environment variable (read with \getenv, never in argv/ps)
 export ARTEX_RESET_NEWPASS="$NEWPASS"
 
-# Generate bcrypt in-database and upsert; the password is auto-escaped with :'newpw'. CREATE EXTENSION is idempotent;
-# if the database role lacks permission to create extensions it errors here (see the hint in the run failure branch below).
+# Generate bcrypt in-database and upsert the hash and the password version in one
+# transaction. The password is auto-escaped with :'newpw'. CREATE EXTENSION is
+# idempotent; if the database role lacks permission to create extensions it errors
+# here (see the hint in the run failure branch below).
 SQL=$(cat <<SQL
 \\set ON_ERROR_STOP on
 \\getenv newpw ARTEX_RESET_NEWPASS
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
+BEGIN;
 INSERT INTO settings(key, value)
 VALUES ('$PASS_KEY', crypt(:'newpw', gen_salt('bf', $BCRYPT_COST)))
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();
+INSERT INTO settings(key, value)
+VALUES ('$VERSION_KEY', '1')
+ON CONFLICT (key) DO UPDATE
+SET value = (settings.value::bigint + 1)::text, updated_at = now();
+-- Sign out every session of the account (#790). Skipped on a database that
+-- has no user_sessions table yet (before migration 0029).
+DO \$\$
+BEGIN
+  IF to_regclass('user_sessions') IS NOT NULL THEN
+    UPDATE user_sessions SET revoked_at = now()
+    WHERE revoked_at IS NULL
+      AND user_id IN (SELECT id FROM users WHERE lower(username) = 'artex');
+  END IF;
+END
+\$\$;
+COMMIT;
 SQL
 )
 
@@ -191,13 +217,32 @@ else
   command -v docker >/dev/null 2>&1 || die "docker not found"
   CONTAINER="${CONTAINER:-postgres}"
 
-  # Choose the exec method: prefer docker compose exec (service name), otherwise docker exec (container name)
+  # Detect an available Compose v2 command (prefer CLI plugin, fall back to standalone v2)
+  declare -a COMPOSE_CMD=()
+  detect_compose() {
+    local ver
+    if docker compose version >/dev/null 2>&1; then
+      COMPOSE_CMD=(docker compose)
+      return 0
+    elif command -v docker-compose >/dev/null 2>&1; then
+      ver="$(docker-compose --version 2>/dev/null || true)"
+      if [[ "$ver" =~ version[[:space:]]+v?([2-9]|[1-9][0-9]+)\. ]]; then
+        COMPOSE_CMD=(docker-compose)
+        return 0
+      fi
+    fi
+    return 1
+  }
+
+  # Choose the exec method: prefer compose exec (service name), otherwise docker exec (container name)
   if [[ -z "$EXEC_KIND" ]]; then
-    if docker compose version >/dev/null 2>&1 && [[ -f docker-compose.yml ]]; then
+    if detect_compose && [[ -f docker-compose.yml ]]; then
       EXEC_KIND="compose"
     else
       EXEC_KIND="docker"
     fi
+  elif [[ "$EXEC_KIND" == "compose" ]]; then
+    detect_compose || die "--exec compose was specified, but neither 'docker compose' nor standalone 'docker-compose' v2 was detected"
   fi
 
   # psql credentials inside the container: command line first, then POSTGRES_* from .env, then compose defaults (artex)
@@ -219,7 +264,7 @@ else
   # -e with a name only (no value) → inherited from the current environment, so the password never appears in the docker command argv.
   declare -a EXEC_CMD
   if [[ "$EXEC_KIND" == "compose" ]]; then
-    EXEC_CMD=(docker compose exec -T -e ARTEX_RESET_NEWPASS -e PGPASSWORD "$CONTAINER"
+    EXEC_CMD=("${COMPOSE_CMD[@]}" exec -T -e ARTEX_RESET_NEWPASS -e PGPASSWORD "$CONTAINER"
               psql -U "$DUSER" -d "$DNAME" -v ON_ERROR_STOP=1 -q)
   else
     EXEC_CMD=(docker exec -i -e ARTEX_RESET_NEWPASS -e PGPASSWORD "$CONTAINER"
@@ -232,4 +277,4 @@ else
 fi
 
 unset ARTEX_RESET_NEWPASS
-echo "✓ ARTEX admin password has been reset. Log in with username ARTEX + the new password (no service restart needed)."
+echo "✓ ARTEX admin password has been reset. Restart ARTEX, then log in with username ARTEX and the new password. Sessions from before the restart stop working."

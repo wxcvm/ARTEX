@@ -86,7 +86,7 @@ func (s *Server) classifyUnknownSurfaces(ctx context.Context) {
 	cctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 	cctx = llmrec.WithWorker(cctx, surfaceClassifierLane)
-	text, err := streamCollectText(cctx, prov, surfaceSystemPrompt, string(user))
+	text, err := streamCollectText(cctx, prov, surfaceSystemPrompt, string(user), 1024)
 	if err != nil {
 		log.Printf("[surface] 自动归类调用失败: %v", err)
 		return

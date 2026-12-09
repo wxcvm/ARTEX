@@ -45,7 +45,7 @@ func chatTaskTools(agentKey string, tb *TaskBinding) []actool.CoreTool {
 		tsx.SetAssetStore(tb.Assets, tb.Assets.Companies())
 	}
 	tsx.SetTaskID(tb.TaskID)
-	tsx.SetCoverageEnabled(tb.Assets == nil || tb.Assets.CoverageEnabled(tb.TaskID))
+	tsx.SetCoverageEnabled(coverageOn(tb.Assets, tb.TaskID))
 	tsx.SetNotify(tb.Notify)
 	tsx.SetNotifyFinding(tb.NotifyFinding)
 	return tsx.WorkerTools()

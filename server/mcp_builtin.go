@@ -17,10 +17,18 @@ package server
 import (
 	"encoding/json"
 	"log"
+	"os"
 	"path/filepath"
 
 	"github.com/Autumn-27/artex/db"
 )
+
+// fileExists reports whether p is an existing regular file (not a directory).
+// Shared by the built-in MCP registration and the MCP preset list.
+func fileExists(p string) bool {
+	info, err := os.Stat(p)
+	return err == nil && !info.IsDir()
+}
 
 const builtinMCPName = "fofa"
 

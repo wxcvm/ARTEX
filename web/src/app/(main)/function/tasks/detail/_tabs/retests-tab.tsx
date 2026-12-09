@@ -1,8 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useUiLocale } from "@/lib/ui-locale.client";
-import { uiText, type UiLocale } from "@/lib/ui-locale";
 
 import Link from "next/link";
 
@@ -16,24 +14,22 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { t } from "@/i18n";
 import { api } from "@/lib/api";
-import type { Finding, FindingsPage } from "@/lib/types";
+import type { Finding } from "@/lib/types";
 
-const PAGE_SIZE = 20;
+import { initialRetestsTabState, PAGE_SIZE, retestsTabReducer } from "../_state/retests-tab.reducer";
 
 function findingLabel(finding: Finding) {
-  return finding.name?.trim() || finding.vulnclass.trim() || "Uncategorized";
+  return finding.name?.trim() || finding.vulnclass.trim() || t("Uncategorized");
 }
 
 export function RetestsTab({ taskId }: { taskId: string }) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
-  const [page, setPage] = React.useState(1);
-  const [data, setData] = React.useState<FindingsPage | null>(null);
-  const [selectedId, setSelectedId] = React.useState("");
-  const [error, setError] = React.useState("");
-  const [refreshVersion, setRefreshVersion] = React.useState(0);
-  const refresh = React.useCallback(() => setRefreshVersion((version) => version + 1), []);
+  const [state, dispatch] = React.useReducer(retestsTabReducer, initialRetestsTabState);
+  const { selectedId, refreshVersion } = state;
+  const { page } = state.pagination;
+  const { data, error } = state.list;
+  const refresh = React.useCallback(() => dispatch({ type: "refreshRequested" }), []);
 
   // Only this task's own findings, including those without graph nodes.
   // Fetch history only for the selection, and wait for each poll to finish.
@@ -46,16 +42,12 @@ export function RetestsTab({ taskId }: { taskId: string }) {
         if (disposed) return;
         const lastPage = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
         if (page > lastPage) {
-          setPage(lastPage);
+          dispatch({ type: "pagination/pageChanged", page: lastPage });
           return;
         }
-        setData(result);
-        setSelectedId((current) =>
-          result.items.some((finding) => finding.id === current) ? current : (result.items[0]?.id ?? ""),
-        );
-        setError("");
+        dispatch({ type: "pageLoaded", data: result });
       } catch (e) {
-        if (!disposed) setError((e as Error).message);
+        if (!disposed) dispatch({ type: "loadFailed", error: (e as Error).message });
       } finally {
         if (!disposed) timer = setTimeout(() => void load(), 3000);
       }
@@ -77,9 +69,9 @@ export function RetestsTab({ taskId }: { taskId: string }) {
       {error ? (
         <Alert variant="destructive">
           <AlertDescription>
-            {tr("加载任务漏洞失败：", "Failed to load findings: ")}{error}
+            {t("Failed to load task vulnerabilities: {error}", { error })}
             <Button variant="outline" size="sm" onClick={refresh}>
-              {tr("重试", "Retry")}
+              {t("Retry")}
             </Button>
           </AlertDescription>
         </Alert>
@@ -87,8 +79,13 @@ export function RetestsTab({ taskId }: { taskId: string }) {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
         <Card className="min-w-0">
           <CardHeader>
-            <CardTitle>{tr("选择漏洞", "Select finding")}{data ? ` · ${data.total}` : ""}</CardTitle>
-            <CardDescription>{tr("查看当前任务漏洞的复测历史，或启动新的复测。", "View retest history for this task or start a new retest.")}</CardDescription>
+            <CardTitle>
+              {t("Select a vulnerability")}
+              {data ? ` · ${data.total}` : ""}
+            </CardTitle>
+            <CardDescription>
+              {t("View retest history for this task's vulnerabilities, or start a new retest.")}
+            </CardDescription>
           </CardHeader>
           <CardContent className="flex max-h-[32rem] flex-col overflow-y-auto">
             {!loaded && !error ? <Skeleton className="h-24 w-full" /> : null}
@@ -98,9 +95,9 @@ export function RetestsTab({ taskId }: { taskId: string }) {
                 <Button
                   variant={finding.id === selectedId ? "secondary" : "ghost"}
                   className="h-auto w-full shrink-0 flex-col items-start gap-2 whitespace-normal py-3 text-left"
-                  aria-label={tr(`选择漏洞：${findingLabel(finding)}`, `Select finding: ${findingLabel(finding)}`)}
+                  aria-label={t("Select vulnerability: {name}", { name: findingLabel(finding) })}
                   aria-pressed={finding.id === selectedId}
-                  onClick={() => setSelectedId(finding.id)}
+                  onClick={() => dispatch({ type: "findingSelected", id: finding.id })}
                 >
                   <span className="line-clamp-2 break-words">{findingLabel(finding)}</span>
                   <span className="flex flex-wrap items-center gap-2">
@@ -113,8 +110,10 @@ export function RetestsTab({ taskId }: { taskId: string }) {
             {loaded && findings.length === 0 ? (
               <Empty>
                 <EmptyHeader>
-                  <EmptyTitle>{tr("暂无可复测漏洞", "No findings to retest")}</EmptyTitle>
-                  <EmptyDescription>{tr("任务发现漏洞后，可在此手动启动复测。", "Start a manual retest here after findings are recorded.")}</EmptyDescription>
+                  <EmptyTitle>{t("No vulnerabilities to retest")}</EmptyTitle>
+                  <EmptyDescription>
+                    {t("Once this task discovers vulnerabilities, you can manually start a retest here.")}
+                  </EmptyDescription>
                 </EmptyHeader>
               </Empty>
             ) : null}
@@ -124,21 +123,21 @@ export function RetestsTab({ taskId }: { taskId: string }) {
               <Button
                 variant="outline"
                 size="icon-sm"
-                aria-label={tr("上一页漏洞", "Previous page of findings")}
+                aria-label={t("Previous page of vulnerabilities")}
                 disabled={page === 1}
-                onClick={() => setPage(page - 1)}
+                onClick={() => dispatch({ type: "pagination/pageChanged", page: page - 1 })}
               >
                 <ChevronLeftIcon />
               </Button>
               <span className="text-muted-foreground text-xs">
-                Page {page} / {Math.ceil(data.total / PAGE_SIZE)}
+                {t("Page {page} / {total}", { page, total: Math.ceil(data.total / PAGE_SIZE) })}
               </span>
               <Button
                 variant="outline"
                 size="icon-sm"
-                aria-label={tr("下一页漏洞", "Next page of findings")}
+                aria-label={t("Next page of vulnerabilities")}
                 disabled={page * PAGE_SIZE >= data.total}
-                onClick={() => setPage(page + 1)}
+                onClick={() => dispatch({ type: "pagination/pageChanged", page: page + 1 })}
               >
                 <ChevronRightIcon />
               </Button>
@@ -152,7 +151,7 @@ export function RetestsTab({ taskId }: { taskId: string }) {
                 <h2 className="min-w-0 flex-1 break-words font-medium">{findingLabel(selected)}</h2>
                 <Button asChild variant="ghost" size="sm">
                   <Link href={`/function/findings/detail?id=${selected.finding_id || selected.id}`}>
-                    {tr("漏洞详情", "Finding details")} <ArrowUpRightIcon data-icon="inline-end" />
+                    {t("Vulnerability details")} <ArrowUpRightIcon data-icon="inline-end" />
                   </Link>
                 </Button>
               </div>

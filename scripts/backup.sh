@@ -11,12 +11,13 @@
 #   --output-dir   where to write (default backups/, relative to the repo root)
 #
 # The database dump runs inside the postgres compose service, so no psql client
-# is needed on the host. For isolated, empty-database restore and separately
-# protected configuration/key backups, see the README Backups section.
+# is needed on the host. Restore into an empty database:
+#   gunzip -c backups/artex-db-<ts>.sql.gz | docker compose exec -T postgres \
+#     sh -c 'exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-usage() { sed -n '2,15p' "$0" | sed 's/^# \?//'; }
+usage() { sed -n '2,16p' "$0" | sed -E 's/^# ?//'; }
 
 KEEP=14
 OUTPUT_DIR="backups"
@@ -30,6 +31,8 @@ while [ $# -gt 0 ]; do
     *) echo "unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
+# Reject 0 (prune would delete the dump this run just wrote), leading zeros
+# ($((KEEP + 1)) would read them as octal) and anything above the rotation cap.
 if ! [[ "$KEEP" =~ ^[1-9][0-9]{0,8}$ ]]; then
   echo "--keep must be an integer between 1 and 999999999 (without leading zeros)" >&2
   exit 2
@@ -45,34 +48,59 @@ fi
 PGUSER_NAME="${POSTGRES_USER:-artex}"
 PGDATABASE_NAME="${POSTGRES_DB:-artex}"
 
-# Dumps may include credentials and private task data. Restrict new files
-# and directories even when the caller has a permissive umask.
+# Dumps may include credentials and private task data. Restrict new files and
+# directories even when the caller has a permissive umask.
 umask 077
 mkdir -p "$OUTPUT_DIR"
 case "$OUTPUT_DIR" in /*) ;; *) OUTPUT_DIR="./$OUTPUT_DIR" ;; esac
 TS=$(date -u +%Y%m%dT%H%M%SZ)
 DB_OUT="$OUTPUT_DIR/artex-db-$TS.sql.gz"
+DATA_OUT="$OUTPUT_DIR/artex-data-$TS.tar.gz"
 # Stage privately on the destination filesystem. Publish only validated files,
-# and never overwrite a completed backup with the same timestamp.
+# and never overwrite a completed backup that already owns this timestamp.
 STAGE=$(mktemp -d "$OUTPUT_DIR/.artex-backup.XXXXXXXX")
 trap 'rm -rf -- "$STAGE"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 DB_TMP="$STAGE/database.sql.gz"
-DATA_OUT="$OUTPUT_DIR/artex-data-$TS.tar.gz"
 DATA_TMP="$STAGE/data.tar.gz"
 if [ -e "$DB_OUT" ] || { [ "$WITH_DATA" -eq 1 ] && [ -e "$DATA_OUT" ]; }; then
   echo "refusing to overwrite an existing backup for $TS" >&2
   exit 1
 fi
 
-if ! docker compose exec -T postgres pg_dump -U "$PGUSER_NAME" "$PGDATABASE_NAME" | gzip > "$DB_TMP"; then
+COMPOSE_CMD=()
+detect_compose() {
+  local ver
+  if docker compose version >/dev/null 2>&1; then
+    COMPOSE_CMD=(docker compose)
+    return 0
+  elif command -v docker-compose >/dev/null 2>&1; then
+    ver="$(docker-compose --version 2>/dev/null || true)"
+    if [[ "$ver" =~ version[[:space:]]+v?([2-9]|[1-9][0-9]+)\. ]]; then
+      COMPOSE_CMD=(docker-compose)
+      return 0
+    fi
+  fi
+  return 1
+}
+detect_compose || { echo "Compose v2 ('docker compose' or standalone 'docker-compose' v2) not found" >&2; exit 1; }
+
+if ! "${COMPOSE_CMD[@]}" exec -T postgres pg_dump -U "$PGUSER_NAME" "$PGDATABASE_NAME" | gzip > "$DB_TMP"; then
   echo "pg_dump failed (is the stack running?)" >&2
   exit 1
 fi
 gzip -t "$DB_TMP"
 
 if [ "$WITH_DATA" -eq 1 ]; then
+  # data/ contains files written by the container (root); unreadable ones make
+  # tar exit 2. Fail loudly rather than ship a partial archive.
+  # Note: with docker-compose.desktop.yml, data lives in a named Docker volume
+  # rather than host ./data; back it up via:
+  #   docker compose -f docker-compose.yml -f docker-compose.desktop.yml cp artex:/app/data ./data
+  # or archive the Compose project's data volume (check names with
+  # `docker compose -f docker-compose.yml -f docker-compose.desktop.yml config --volumes`):
+  #   docker run --rm -v <project>_data:/from:ro -v "$PWD/backups":/to alpine tar -czf /to/artex-data.tar.gz -C /from .
   if ! tar -czf "$DATA_TMP" data 2>"$STAGE/tar.err"; then
     echo "data archive failed (check file access and whether data is changing):" >&2
     head -5 "$STAGE/tar.err" >&2
@@ -81,8 +109,9 @@ if [ "$WITH_DATA" -eq 1 ]; then
   gzip -t "$DATA_TMP"
 fi
 
-# A same-filesystem hard link publishes a complete file and fails if a file
-# already occupies the destination. Avoid GNU-only ln -T so BSD/macOS work too.
+# A same-filesystem hard link publishes a complete file atomically and fails if
+# something already occupies the destination. Avoid GNU-only ln -T so BSD/macOS
+# work too.
 publish_backup() {
   local source="$1" destination="$2" nested
   if [ -e "$destination" ] || [ -L "$destination" ]; then
@@ -92,9 +121,9 @@ publish_backup() {
   if ! ln "$source" "$destination"; then
     return 1
   fi
-  # BSD ln treats an existing directory as a target directory. Detect that
-  # case (including a raced-in symlink to a directory) and remove only the
-  # hard link we may have created inside it.
+  # BSD ln treats an existing directory as a target directory. Detect that case
+  # (including a raced-in symlink to a directory) and remove only the hard link
+  # we may have created inside it.
   if [ -d "$destination" ] || [ -L "$destination" ] ||
      [ ! -f "$destination" ] || [ ! "$source" -ef "$destination" ]; then
     nested="$destination/$(basename "$source")"

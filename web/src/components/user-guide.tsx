@@ -20,6 +20,19 @@ const quickStart = [
   { title: "复核与导出发现", heading: "8.2 从 Findings 批量导出", page: "/function/findings" },
 ];
 
+// Upstream Markdown renders every link with target="_blank", which would send
+// in-page anchors to a new tab. Intercept them at the page level and scroll to
+// the section instead — the fork's old Markdown supported this internally.
+function scrollToAnchor(event: React.MouseEvent<HTMLElement>) {
+  const anchor = (event.target as HTMLElement).closest('a[href^="#"]');
+  if (!anchor) return;
+  const id = decodeURIComponent(anchor.getAttribute("href")?.slice(1) ?? "");
+  const target = id ? document.getElementById(id) : null;
+  if (!target) return;
+  event.preventDefault();
+  target.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 // The source text is embedded when Next.js statically builds /help. No API
 // request or second document copy is required at runtime.
 export function UserGuide({ markdown }: { markdown: string }) {
@@ -36,7 +49,7 @@ export function UserGuide({ markdown }: { markdown: string }) {
     : sections;
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-5 sm:px-6">
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-5 sm:px-6" onClick={scrollToAnchor}>
       <header className="space-y-2">
         <div className="flex items-center gap-2">
           <BookOpenIcon className="size-6 text-primary" />
@@ -67,7 +80,7 @@ export function UserGuide({ markdown }: { markdown: string }) {
       {!query && (
         <>
           <div className="rounded-lg border bg-card p-4">
-            <Markdown text={guideLinks(guide.introduction)} internalAnchors />
+            <Markdown text={guideLinks(guide.introduction)} />
           </div>
           <nav aria-label={tr("首次使用的操作路线", "Getting started route")} className="rounded-lg border bg-card p-4">
             <h2 className="mb-3 text-base font-semibold">{tr("第一次使用：按顺序完成", "First use: follow these steps")}</h2>
@@ -108,7 +121,7 @@ export function UserGuide({ markdown }: { markdown: string }) {
         <section key={section.id} id={section.id}
           className="scroll-mt-20 space-y-4 rounded-lg border bg-card p-4 sm:p-6">
           <h2 className="text-lg font-semibold">{section.title}</h2>
-          <Markdown text={section.content} internalAnchors />
+          <Markdown text={section.content} />
         </section>
       )) : (
         <div className="rounded-lg border p-8 text-center text-sm text-muted-foreground">

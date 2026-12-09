@@ -184,7 +184,7 @@ func (s *Server) kbCreateEntry(w http.ResponseWriter, r *http.Request) {
 		Tags           string `json:"tags"`
 		Polarity       string `json:"polarity"`
 	}
-	if err := decode(r, &req); err != nil {
+	if err := decode(w, r, &req); err != nil {
 		writeErr(w, 400, "请求格式错误")
 		return
 	}

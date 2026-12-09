@@ -55,7 +55,7 @@ func TestLogsMethodsReturnRowsErr(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer raw.Close()
-	d := &DB{raw}
+	d := &DB{DB: raw}
 
 	if _, err := d.RecentLogs(10); err == nil {
 		t.Fatal("RecentLogs returned nil error on mid-stream rows.Next failure")

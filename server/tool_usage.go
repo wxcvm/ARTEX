@@ -33,19 +33,22 @@ func meterTool(t actool.CoreTool, recorder toolUsageRecorder, toolKey, agentKey 
 	return &meteredTool{CoreTool: t, recorder: recorder, toolKey: toolKey, agentKey: agentKey, ri: ri}
 }
 
+// AcceptsRawInput forwards the resolved tool's opt-out of the harness schema
+// check; the embedded interface alone would hide it from the harness's type
+// assertion.
+func (m *meteredTool) AcceptsRawInput() bool {
+	r, ok := m.CoreTool.(interface{ AcceptsRawInput() bool })
+	return ok && r.AcceptsRawInput()
+}
+
 func (m *meteredTool) Call(ctx context.Context, input json.RawMessage, tc *actool.ToolContext) (actool.Result, error) {
-	ri := agent.RunInfoFrom(ctx)
-	if ri.TaskID == 0 {
-		ri = m.ri
-	}
-	toolUseID := ""
-	if tc != nil {
-		toolUseID = tc.ToolUseID
-	}
 	if err := m.recorder.InsertToolUsage(&db.ToolUsage{
-		ToolKey: m.toolKey, AgentKey: m.agentKey, TaskID: ri.TaskID,
-		ExplorationID: ri.ExplorationID, IntentID: ri.IntentID, SessionID: ri.SessionID,
-		ToolUseID: toolUseID,
+		ToolKey:       m.toolKey,
+		AgentKey:      m.agentKey,
+		TaskID:        m.ri.TaskID,
+		ExplorationID: m.ri.ExplorationID,
+		IntentID:      m.ri.IntentID,
+		SessionID:     m.ri.SessionID,
 	}); err != nil {
 		log.Printf("[toolusage] insert %s: %v", m.toolKey, err)
 	}

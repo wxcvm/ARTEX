@@ -1,15 +1,5 @@
-"use client";
-
-import { useUiLocale } from "@/lib/ui-locale.client";
+import { type StatusDomain, statusMeta, type Tone, toneClasses, toneDot } from "@/lib/status";
 import { cn } from "@/lib/utils";
-import {
-  statusMeta,
-  statusLabel,
-  toneClasses,
-  toneDot,
-  type StatusDomain,
-  type Tone,
-} from "@/lib/status";
 
 export function StatusBadge({
   domain,
@@ -22,7 +12,6 @@ export function StatusBadge({
   dot?: boolean;
   className?: string;
 }) {
-  const locale = useUiLocale();
   const meta = statusMeta(domain, value);
   return (
     <span
@@ -32,10 +21,8 @@ export function StatusBadge({
         className,
       )}
     >
-      {dot && (
-        <span className={cn("size-1.5 rounded-full", toneDot[meta.tone])} />
-      )}
-      {statusLabel(domain, value, locale)}
+      {dot && <span className={cn("size-1.5 rounded-full", toneDot[meta.tone])} />}
+      {meta.label}
     </span>
   );
 }

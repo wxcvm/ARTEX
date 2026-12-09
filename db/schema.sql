@@ -113,33 +113,6 @@ DROP TRIGGER IF EXISTS trg_av2_upd ON assets;
 CREATE TRIGGER trg_av2_upd BEFORE UPDATE ON assets
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
--- Short-lived, high-confidence honeypot fingerprints prevent repeated agent
--- reasoning/tool work on the same suspected decoy. Weak heuristics are not stored.
-CREATE TABLE IF NOT EXISTS target_honeypot_assessments (
-    task_id     BIGINT NOT NULL,
-    host        TEXT NOT NULL,
-    score       SMALLINT NOT NULL CHECK (score BETWEEN 90 AND 100),
-    level       TEXT NOT NULL DEFAULT 'suspected' CHECK (level = 'suspected'),
-    signals     JSONB NOT NULL DEFAULT '[]'::jsonb,
-    observed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    expires_at  TIMESTAMPTZ NOT NULL,
-    PRIMARY KEY (task_id, host)
-);
-CREATE INDEX IF NOT EXISTS idx_target_honeypot_expiry
-    ON target_honeypot_assessments(task_id, expires_at);
-
--- Purge historical intelligence is deliberately separate from verified assets.
-CREATE TABLE IF NOT EXISTS purge_intel_snapshots (
-    id BIGSERIAL PRIMARY KEY,
-    company_id BIGINT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
-    digest TEXT NOT NULL,
-    payload JSONB NOT NULL,
-    received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE(company_id, digest)
-);
-CREATE INDEX IF NOT EXISTS idx_purge_intel_company_received
-    ON purge_intel_snapshots(company_id, received_at DESC, id DESC);
-
 CREATE TABLE IF NOT EXISTS company_scope (
     id         BIGSERIAL PRIMARY KEY,
     company_id BIGINT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
@@ -149,6 +122,9 @@ CREATE TABLE IF NOT EXISTS company_scope (
     value      TEXT,
     raw        TEXT NOT NULL,
     reason     TEXT,
+    -- true only for operator-entered rules; only those reach task_scope_egress
+    -- (migration 0025 adds it on existing installations).
+    approved_by_operator BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT uq_sv2_domain UNIQUE (company_id, domain),
     CONSTRAINT uq_sv2_net    UNIQUE (company_id, net),
@@ -221,8 +197,6 @@ CREATE TABLE IF NOT EXISTS exploration_nodes (
     )
 );
 ALTER TABLE exploration_nodes ADD COLUMN IF NOT EXISTS blocked_reason TEXT;
--- Fences worker settlement callbacks to the exact claim that started the run.
-ALTER TABLE exploration_nodes ADD COLUMN IF NOT EXISTS claim_token TEXT;
 -- Intent soft delete: when state='deleted', delete_reason records the user-provided deletion reason.
 ALTER TABLE exploration_nodes ADD COLUMN IF NOT EXISTS delete_reason TEXT;
 -- cold-digest (§2.3/§5.3): content_version bumps on any change that could alter a
@@ -230,6 +204,13 @@ ALTER TABLE exploration_nodes ADD COLUMN IF NOT EXISTS delete_reason TEXT;
 -- a node most recently went from "has a live downstream branch" to none (NULL = hot).
 ALTER TABLE exploration_nodes ADD COLUMN IF NOT EXISTS content_version  INT    NOT NULL DEFAULT 0;
 ALTER TABLE exploration_nodes ADD COLUMN IF NOT EXISTS cold_since_round BIGINT;
+-- Intent claim lease: unclaim_token is the fencing token of the current claim (fresh
+-- per claim, cleared when the claim is settled or taken over); last_heartbeat_at is
+-- the claimer's latest heartbeat. A running intent whose heartbeat is older than
+-- db.IntentClaimTTL may be taken over. Both are NULL on rows claimed before these
+-- columns existed, which counts as expired.
+ALTER TABLE exploration_nodes ADD COLUMN IF NOT EXISTS last_heartbeat_at TIMESTAMPTZ;
+ALTER TABLE exploration_nodes ADD COLUMN IF NOT EXISTS unclaim_token     TEXT;
 -- ck_node_kind: existing installs predate the 'digest' kind — recreate to allow it.
 DO $$
 BEGIN
@@ -392,12 +373,11 @@ CREATE TABLE IF NOT EXISTS settings (
 CREATE TABLE IF NOT EXISTS llm_profiles (
     id               BIGSERIAL PRIMARY KEY,
     name             TEXT NOT NULL UNIQUE,
-    format           TEXT NOT NULL CHECK (format IN ('openai','anthropic','openai-responses','ollama')),
+    format           TEXT NOT NULL CHECK (format IN ('openai','anthropic','openai-responses','ollama','bedrock-gateway')),
     base_url         TEXT,
     proxy            TEXT,
     model            TEXT NOT NULL,
     api_key          TEXT,
-    api_key_ciphertext TEXT,
     api_key_hint     TEXT,
     rate_per_second  DOUBLE PRECISION NOT NULL DEFAULT 0,
     rate_per_minute  DOUBLE PRECISION NOT NULL DEFAULT 0,
@@ -428,6 +408,7 @@ CREATE TABLE IF NOT EXISTS llm_profiles (
     session_header_key TEXT NOT NULL DEFAULT '',
     -- Custom User-Agent: when non-empty, every outbound LLM request overrides the User-Agent header with this value. ''=do not override (keep the default UA).
     user_agent       TEXT NOT NULL DEFAULT '',
+    custom_headers   TEXT NOT NULL DEFAULT '',
     -- Retry overrides: attempts 0=use global default / -1=disable / >0=use this value; interval 0=use default exponential backoff / >0=fixed milliseconds.
     -- The three groups correspond to connect retry, empty-response retry, and same-provider safe-window retry; see the ALTER comment below.
     retry_connect_attempts    INTEGER NOT NULL DEFAULT 0,
@@ -443,8 +424,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_llm_one_default ON llm_profiles(is_default)
 DROP TRIGGER IF EXISTS trg_llm_upd ON llm_profiles;
 CREATE TRIGGER trg_llm_upd BEFORE UPDATE ON llm_profiles
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
--- Optional application-level encryption; existing plaintext rows remain compatible.
-ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS api_key_ciphertext TEXT;
 -- Rotation order/exclusion flags; backfills old databases. Default 0 / false = every profile joins the rotation.
 ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS priority     INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS pool_exclude BOOLEAN NOT NULL DEFAULT false;
@@ -452,10 +431,10 @@ ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS pool_exclude BOOLEAN NOT NULL 
 ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS streaming    BOOLEAN NOT NULL DEFAULT true;
 -- Relax the format constraint to allow openai-responses (OpenAI Responses API) and
 -- ollama (local Ollama server, keyless OpenAI-compatible endpoint); backfills old databases.
--- Runs at every startup, idempotent: drop the old CHECK first, then create the new four-value CHECK.
+-- Runs at every startup, idempotent: drop the old CHECK first, then create the current format CHECK.
 ALTER TABLE llm_profiles DROP CONSTRAINT IF EXISTS llm_profiles_format_check;
 ALTER TABLE llm_profiles ADD  CONSTRAINT llm_profiles_format_check
-    CHECK (format IN ('openai','anthropic','openai-responses','ollama'));
+    CHECK (format IN ('openai','anthropic','openai-responses','ollama','bedrock-gateway'));
 
 -- Output cap and its field name; backfills old databases. Defaults 0 / '' = send no cap and keep the max_tokens field name;
 -- old configs behave exactly as before.
@@ -472,6 +451,22 @@ ALTER TABLE llm_profiles ADD  CONSTRAINT llm_profiles_max_tokens_check
 ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS session_header_key TEXT NOT NULL DEFAULT '';
 -- Custom User-Agent; backfills old databases. Default '' = do not override (keep the default UA); old configs behave unchanged.
 ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS user_agent TEXT NOT NULL DEFAULT '';
+ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS custom_headers TEXT NOT NULL DEFAULT '';
+
+-- NULL marks only the first migration: preserve explicit modes on later startups.
+ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS session_header_mode TEXT
+    CHECK (session_header_mode IN ('auto','custom','off'));
+UPDATE llm_profiles SET session_header_mode=CASE WHEN btrim(session_header_key)='' THEN 'off' ELSE 'custom' END
+    WHERE session_header_mode IS NULL;
+ALTER TABLE llm_profiles ALTER COLUMN session_header_mode SET DEFAULT 'off';
+ALTER TABLE llm_profiles ALTER COLUMN session_header_mode SET NOT NULL;
+ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS session_recovery_mode TEXT NOT NULL DEFAULT 'off'
+    CHECK (session_recovery_mode IN ('auto','off'));
+ALTER TABLE llm_profiles ALTER COLUMN session_recovery_mode SET DEFAULT 'off';
+ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS prompt_cache_key_mode TEXT NOT NULL DEFAULT 'off'
+    CHECK (prompt_cache_key_mode IN ('auto','session','off'));
+ALTER TABLE llm_profiles ALTER COLUMN prompt_cache_key_mode SET DEFAULT 'off';
+
 
 -- Per-profile retry overrides (see the LLM retry design doc). Each of the three groups is a pair of
 -- "attempts + fixed interval" with unified semantics: attempts 0=use the global default, -1=disable this layer's
@@ -583,6 +578,9 @@ CREATE TRIGGER trg_tasks_upd BEFORE UPDATE ON tasks
 -- planner heartbeat trigger interval (seconds); backfills old databases. Default 300s (5min). See docs/planner-trigger-impl-plan.md
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS plan_heartbeat_seconds INTEGER NOT NULL DEFAULT 300;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS plan_quiet_mode BOOLEAN NOT NULL DEFAULT true;
+-- Approval gate for asset targets, opt-in per task; backfills old databases. false (default) = no gate, behaviour unchanged.
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS target_gate BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS target_gate_opt_out BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS llm_rotate BOOLEAN NOT NULL DEFAULT false;
 -- Concurrency-limit hold state; backfills old databases. true=queued due to the concurrency limit, auto-starts when a slot frees up.
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS queued BOOLEAN NOT NULL DEFAULT false;
@@ -777,12 +775,13 @@ WHERE t.active_llm_profile_id IS NULL
   AND t.llm_profile_id IS NOT NULL
   AND EXISTS (SELECT 1 FROM task_llm_profiles x WHERE x.task_id=t.id AND x.profile_id=t.llm_profile_id);
 
--- Task test scope (the asset-coverage denominator + authorization boundary).
+-- Task test scope (the asset-coverage denominator; coverage scope, not enforced).
 --   Auto-filled (source='auto'): insertAssets' top level adds a conservative scope per asset type explicitly
 --     inserted by the worker (root_domain→root_domain, subdomain/service/endpoint→subdomain(host), ip→ip);
 --     side-effect-derived assets do not enter the scope (the hook sits at the handler top level; derivation is internal to the db layer).
 --   Agent-filled (source='agent'): add_task_scope adds company/root_domain/subdomain/ip.
 -- Coverage = among assets matching active rows (denominator), the share anchored by fact nodes (numerator).
+-- An auto row is active only under a declared (non-auto) domain or IP root of the same task (declaredScopeFilter in task_scope.go).
 CREATE TABLE IF NOT EXISTS task_scope (
     id          BIGSERIAL PRIMARY KEY,
     task_id     BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -793,8 +792,11 @@ CREATE TABLE IF NOT EXISTS task_scope (
     value       TEXT,          -- icp / keyword
     source      TEXT NOT NULL DEFAULT 'auto' CHECK (source IN ('auto','agent','manual')),
     reason      TEXT,
+    expanded    BOOLEAN NOT NULL DEFAULT FALSE,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE task_scope ADD COLUMN IF NOT EXISTS expanded BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE task_scope ADD COLUMN IF NOT EXISTS approved_by_operator BOOLEAN NOT NULL DEFAULT FALSE;
 -- Old database upgrade: expand task scope to match the company scope's single-textbox recognition capability.
 ALTER TABLE task_scope ADD COLUMN IF NOT EXISTS value TEXT;
 ALTER TABLE task_scope DROP CONSTRAINT IF EXISTS task_scope_kind_check;
@@ -807,6 +809,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_task_scope_v2 ON task_scope(
 CREATE INDEX IF NOT EXISTS idx_ts_domain  ON task_scope(domain) WHERE kind IN ('root_domain','subdomain');
 CREATE INDEX IF NOT EXISTS idx_ts_net     ON task_scope USING GIST(net inet_ops) WHERE kind IN ('ip','cidr');
 CREATE INDEX IF NOT EXISTS idx_ts_company ON task_scope(company_id) WHERE kind = 'company';
+
+-- Egress materialized from an operator-approved company grant. The sandbox
+-- proxy reads this table, not live company inventory, so writes the planner can
+-- make later (add_company_scope, attributed assets) cannot widen an approval.
+CREATE TABLE IF NOT EXISTS task_scope_egress (
+    task_id    BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL CHECK (kind IN ('domain','cidr')),
+    value      TEXT NOT NULL,
+    company_id BIGINT REFERENCES companies(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (task_id, kind, value)
+);
+CREATE INDEX IF NOT EXISTS idx_task_scope_egress_company ON task_scope_egress(company_id);
 
 -- =====================================================================
 -- E. Agents / prompt templates / variable catalog
@@ -983,15 +998,10 @@ CREATE TABLE IF NOT EXISTS tool_usage (
     task_id        BIGINT,
     exploration_id BIGINT,
     intent_id      BIGINT,
-    session_id     TEXT,
-    tool_use_id    TEXT
+    session_id     TEXT
 );
-ALTER TABLE tool_usage ADD COLUMN IF NOT EXISTS tool_use_id TEXT;
 CREATE INDEX IF NOT EXISTS idx_tool_usage_tool ON tool_usage(tool_key, ts DESC);
 CREATE INDEX IF NOT EXISTS idx_tool_usage_task ON tool_usage(task_id);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_tool_usage_task_session_call
-    ON tool_usage(task_id, session_id, tool_use_id)
-    WHERE task_id IS NOT NULL AND session_id IS NOT NULL AND tool_use_id IS NOT NULL;
 
 -- =====================================================================
 -- H. Built-in tool catalog
@@ -1025,6 +1035,8 @@ CREATE TABLE IF NOT EXISTS conversations (
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ALTER TABLE conversations ADD COLUMN IF NOT EXISTS pinned_at TIMESTAMPTZ;
+-- Approval gate for asset targets, opt-in per conversation (a chat has no task). false (default) = no gate.
+ALTER TABLE conversations ADD COLUMN IF NOT EXISTS target_gate BOOLEAN NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS idx_conversations_llm_profile ON conversations(llm_profile_id) WHERE llm_profile_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_conversations_pinned ON conversations(pinned_at DESC) WHERE pinned_at IS NOT NULL;
 DROP TRIGGER IF EXISTS trg_conversations_upd ON conversations;
@@ -1101,7 +1113,7 @@ CREATE TABLE IF NOT EXISTS intercept_rules (
     enabled         BOOLEAN NOT NULL DEFAULT true,
     priority        INTEGER NOT NULL DEFAULT 0,
     match_target    TEXT NOT NULL CHECK (match_target IN ('tool_name', 'tool_input')),
-    match_type      TEXT NOT NULL CHECK (match_type IN ('string', 'regex')),
+    match_type      TEXT NOT NULL CHECK (match_type IN ('string', 'regex', 'argv')),
     pattern         TEXT NOT NULL,
     action          TEXT NOT NULL CHECK (action IN ('allow', 'deny', 'ask')),
     message         TEXT NOT NULL DEFAULT '',
@@ -1111,6 +1123,10 @@ CREATE TABLE IF NOT EXISTS intercept_rules (
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+-- Allow argv prefix rules on databases created before them (pattern = JSON array of tokens).
+ALTER TABLE intercept_rules DROP CONSTRAINT IF EXISTS intercept_rules_match_type_check;
+ALTER TABLE intercept_rules ADD CONSTRAINT intercept_rules_match_type_check
+    CHECK (match_type IN ('string','regex','argv'));
 DROP TRIGGER IF EXISTS trg_intercept_rules_upd ON intercept_rules;
 CREATE TRIGGER trg_intercept_rules_upd BEFORE UPDATE ON intercept_rules
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
@@ -1138,11 +1154,66 @@ ALTER TABLE intercept_pending ADD COLUMN IF NOT EXISTS reason TEXT NOT NULL DEFA
 ALTER TABLE intercept_pending ADD COLUMN IF NOT EXISTS audit JSONB;
 ALTER TABLE intercept_pending ADD COLUMN IF NOT EXISTS decision_source TEXT NOT NULL DEFAULT '';
 UPDATE intercept_pending SET decision_source=CASE WHEN rule_id IS NOT NULL THEN 'rule'
- WHEN lower(reason) LIKE '[model]%' OR reason LIKE '[模型]%' THEN 'model' ELSE 'unknown' END WHERE decision_source='';
--- Repair existing decisions misclassified before model reason prefixes were unified.
+ WHEN reason LIKE '[Model]%' THEN 'model' ELSE 'unknown' END WHERE decision_source='';
+-- Judge decisions were stored as 'unknown' because the readers expected a capitalized
+-- prefix while the judge wrote '[model]' (and '[模型]' before e233c02). Idempotent:
+-- once corrected no row matches the WHERE clause again.
 UPDATE intercept_pending SET decision_source='model'
  WHERE decision_source='unknown' AND rule_id IS NULL
-   AND (lower(reason) LIKE '[model]%' OR reason LIKE '[模型]%');
+   AND (reason LIKE '[model]%' OR reason LIKE '[模型]%');
+-- Actor that settled the request: '' (pending, or decided before this column
+-- existed) | human | rule | model | system. No backfill: readers fall back to
+-- decision_source for legacy rows instead of rewriting history.
+ALTER TABLE intercept_pending ADD COLUMN IF NOT EXISTS decided_by TEXT NOT NULL DEFAULT '';
+-- Target approval requests. target_key = '<host>:<port>' of the asset target the row asks for;
+-- NULL = classic ask (and every row that predates the column). At most one open request per
+-- scope (task or conversation) and target: concurrent calls to one host share one row.
+ALTER TABLE intercept_pending ADD COLUMN IF NOT EXISTS target_key TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_intercept_pending_target
+    ON intercept_pending (COALESCE(task_id,''), COALESCE(conversation_id,0), target_key)
+    WHERE status = 'pending' AND target_key IS NOT NULL;
+
+-- Target pins: host + port approved by a human for one task or one conversation, with the
+-- addresses shown at approval time. Written only by the decide endpoint. No foreign keys on
+-- task_id, conversation_id and intercept_id: a pin outlives its task, its conversation and its
+-- request row as history (revoked, never deleted). status and revoked_reason carry no CHECK
+-- (validated in Go, same convention as findings.status).
+CREATE TABLE IF NOT EXISTS target_pins (
+    id              BIGSERIAL PRIMARY KEY,
+    task_id         BIGINT,
+    conversation_id BIGINT,
+    host            TEXT NOT NULL,                  -- normalised name, IP literal or CIDR
+    port            INTEGER NOT NULL DEFAULT 0,     -- 0 = port not declared: covers every port of the host
+    version         INTEGER NOT NULL DEFAULT 1,
+    pinned_ips      TEXT[] NOT NULL DEFAULT '{}',   -- canonical, sorted
+    resolver        TEXT NOT NULL DEFAULT '',
+    resolved_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    status          TEXT NOT NULL DEFAULT 'active', -- active | superseded | revoked
+    intercept_id    BIGINT,                         -- the request row that carried the click
+    decided_by      TEXT NOT NULL DEFAULT '',       -- approver: subject of the session token
+    decided_from    TEXT NOT NULL DEFAULT '',       -- remote address of the click
+    -- Approved while the upstream egress proxy was set: the proxy chooses the address, so the
+    -- pin covers the name only and its addresses are not compared. Stays true if the proxy is
+    -- removed later; enforcing addresses again takes a new approval.
+    name_only_effective BOOLEAN NOT NULL DEFAULT false,
+    revoked_at      TIMESTAMPTZ,
+    revoked_reason  TEXT NOT NULL DEFAULT '',       -- operator | task_deleted | conversation_deleted
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_target_pins_active
+    ON target_pins (COALESCE(task_id,0), COALESCE(conversation_id,0), host, port)
+    WHERE status = 'active';
+CREATE INDEX IF NOT EXISTS idx_target_pins_scope ON target_pins (task_id, conversation_id, status);
+
+-- Append-only history of the target-gate exemption list (settings key target_gate_exempt_hosts).
+CREATE TABLE IF NOT EXISTS target_gate_exemption_log (
+    id          BIGSERIAL PRIMARY KEY,
+    changed_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    changed_by  TEXT NOT NULL DEFAULT '',
+    before      JSONB,
+    after       JSONB,
+    digest      TEXT NOT NULL DEFAULT ''
+);
 
 -- =====================================================================
 -- L. Finding persistence
@@ -1178,21 +1249,6 @@ CREATE INDEX IF NOT EXISTS idx_findings_status ON findings(status, created_at DE
 -- The "by asset" view looks findings up via asset_ids @> '[<id>]'; without this GIN index that is a full table scan.
 CREATE INDEX IF NOT EXISTS idx_findings_asset_ids ON findings USING GIN(asset_ids jsonb_path_ops);
 
--- Imported DSH human-review progress is independent of ARTEX finding disposition.
--- A deleted finding removes its linked external feedback, without affecting other findings.
-CREATE TABLE IF NOT EXISTS finding_dsh_reviews (
-    finding_id BIGINT NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
-    dsh_engagement TEXT NOT NULL,
-    source_task_id BIGINT,
-    inspected_evidence_version BIGINT,
-    review_status TEXT NOT NULL CHECK (review_status IN ('pending','in_progress','needs_evidence','reviewed')),
-    note TEXT NOT NULL DEFAULT '',
-    source_updated_at TEXT NOT NULL,
-    imported_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (finding_id, dsh_engagement)
-);
-CREATE INDEX IF NOT EXISTS idx_finding_dsh_reviews_recent ON finding_dsh_reviews(imported_at DESC);
-
 -- Manual retests are independent sessions; the verdict is stored separately from the original finding's disposition status.
 CREATE TABLE IF NOT EXISTS finding_retests (
     id BIGSERIAL PRIMARY KEY,
@@ -1227,38 +1283,21 @@ CREATE TRIGGER trg_conversation_retest_delete BEFORE DELETE ON conversations
 
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS evidence_version BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS report_evidence_version BIGINT NOT NULL DEFAULT 0;
-
--- Human remediation state is independent of the finding's existing disposition.
--- A finding without a state row is pending_review at version zero.
-CREATE TABLE IF NOT EXISTS finding_remediations (
-    finding_id BIGINT PRIMARY KEY REFERENCES findings(id) ON DELETE CASCADE,
-    stage TEXT NOT NULL CHECK (stage IN ('pending_review','pending_fix','pending_acceptance','accepted')),
-    version BIGINT NOT NULL CHECK (version > 0),
-    owner TEXT NOT NULL DEFAULT '',
-    due_date DATE,
-    plan TEXT NOT NULL DEFAULT '',
-    reference TEXT NOT NULL DEFAULT '',
-    submitted_evidence_version BIGINT CHECK (submitted_evidence_version >= 0),
-    accepted_evidence_version BIGINT CHECK (accepted_evidence_version >= 0)
-);
-CREATE INDEX IF NOT EXISTS idx_finding_remediations_stage ON finding_remediations(stage, finding_id);
-
-CREATE TABLE IF NOT EXISTS finding_remediation_events (
-    finding_id BIGINT NOT NULL REFERENCES finding_remediations(finding_id) ON DELETE CASCADE,
-    version BIGINT NOT NULL CHECK (version > 0),
-    action TEXT NOT NULL CHECK (action IN ('review','update_plan','submit','accept','return','reopen')),
-    from_stage TEXT NOT NULL CHECK (from_stage IN ('pending_review','pending_fix','pending_acceptance','accepted')),
-    to_stage TEXT NOT NULL CHECK (to_stage IN ('pending_review','pending_fix','pending_acceptance','accepted')),
-    evidence_version BIGINT NOT NULL CHECK (evidence_version >= 0),
-    actor TEXT NOT NULL,
-    note TEXT NOT NULL DEFAULT '',
-    reference TEXT NOT NULL DEFAULT '',
-    plan TEXT NOT NULL DEFAULT '',
-    owner TEXT NOT NULL DEFAULT '',
-    due_date DATE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (finding_id, version)
-);
+-- Machine-checked proof state (S1). Separate from status (human disposition). Existing rows stay
+-- unverified / POE 0: history is never auto-verified. Values validated server-side, no CHECK.
+-- verification_status: verified / unverified / blocked / not_assessed / false_positive.
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS poe_level SMALLINT NOT NULL DEFAULT 0;
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS verification_status TEXT NOT NULL DEFAULT 'unverified';
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS verification_note TEXT NOT NULL DEFAULT '';
+-- Reporter-supplied reasoning, both optional (empty = not given): counterevidence is what was
+-- tested and did not work; confidence_rationale is why the conclusion holds.
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS counterevidence TEXT NOT NULL DEFAULT '';
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS confidence_rationale TEXT NOT NULL DEFAULT '';
+-- Report stage after triage (none / submitted / accepted / rejected / duplicate).
+-- Separate from status so a finding can be confirmed and submitted at once; RSI
+-- lessons still read status. Server whitelist, no CHECK (same as status).
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS report_state TEXT NOT NULL DEFAULT 'none';
+CREATE INDEX IF NOT EXISTS idx_findings_report_state ON findings (report_state, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS traffic_evidence_snapshots (
     id TEXT PRIMARY KEY,
@@ -1277,9 +1316,6 @@ CREATE TABLE IF NOT EXISTS traffic_evidence_snapshots (
     unreferenced_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-ALTER TABLE traffic_evidence_snapshots ADD COLUMN IF NOT EXISTS har_page_state TEXT NOT NULL DEFAULT '';
-ALTER TABLE traffic_evidence_snapshots ADD COLUMN IF NOT EXISTS har_page_ordinal INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE traffic_evidence_snapshots ADD COLUMN IF NOT EXISTS capture_id TEXT NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS finding_traffic_bindings (
     id BIGSERIAL PRIMARY KEY,
     finding_id BIGINT NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
@@ -1292,100 +1328,6 @@ CREATE TABLE IF NOT EXISTS finding_traffic_bindings (
 );
 CREATE INDEX IF NOT EXISTS idx_finding_traffic_order ON finding_traffic_bindings(finding_id, position, id);
 CREATE INDEX IF NOT EXISTS idx_finding_traffic_snapshot ON finding_traffic_bindings(snapshot_id);
-
--- Human-supplied visual evidence; bytes and metadata share the finding lifecycle.
-CREATE TABLE IF NOT EXISTS finding_screenshots (
-    id TEXT PRIMARY KEY,
-    finding_id BIGINT NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
-    binding_id BIGINT REFERENCES finding_traffic_bindings(id) ON DELETE SET NULL,
-    caption TEXT NOT NULL DEFAULT '',
-    mime TEXT NOT NULL CHECK (mime IN ('image/png', 'image/jpeg')),
-    image BYTEA NOT NULL CHECK (octet_length(image) BETWEEN 1 AND 8388608),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-ALTER TABLE finding_screenshots ADD COLUMN IF NOT EXISTS position INTEGER;
-CREATE INDEX IF NOT EXISTS idx_finding_screenshots_order ON finding_screenshots(finding_id, created_at, id);
-
--- Explicit human-authored observations, optionally linked to captured traffic.
--- User-managed knowledge documents are separate from the bundled read-only SQLite library.
-CREATE TABLE IF NOT EXISTS task_report_snapshots (
-    id TEXT PRIMARY KEY,
-    task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-    name TEXT NOT NULL,
-    format TEXT NOT NULL CHECK (format IN ('md','docx')),
-    scope TEXT NOT NULL,
-    locale TEXT NOT NULL,
-    template_name TEXT NOT NULL DEFAULT '',
-    payload BYTEA NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_task_report_snapshots_task ON task_report_snapshots(task_id, created_at DESC,id);
-
-CREATE TABLE IF NOT EXISTS report_templates (
-    id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    brand TEXT NOT NULL DEFAULT '',
-    cover_title TEXT NOT NULL DEFAULT '',
-    subtitle TEXT NOT NULL DEFAULT '',
-    prepared_for TEXT NOT NULL DEFAULT '',
-    author TEXT NOT NULL DEFAULT '',
-    confidentiality TEXT NOT NULL DEFAULT '',
-    footer TEXT NOT NULL DEFAULT '',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-ALTER TABLE report_templates ADD COLUMN IF NOT EXISTS logo BYTEA;
-ALTER TABLE report_templates ADD COLUMN IF NOT EXISTS sections JSONB NOT NULL DEFAULT '[]'::jsonb;
-ALTER TABLE report_templates ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb;
-
-CREATE TABLE IF NOT EXISTS knowledge_documents (
-    id TEXT PRIMARY KEY,
-    task_id BIGINT REFERENCES tasks(id) ON DELETE CASCADE,
-    title TEXT NOT NULL,
-    category TEXT NOT NULL DEFAULT '',
-    content TEXT NOT NULL,
-    source_filename TEXT NOT NULL DEFAULT '',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_knowledge_documents_scope ON knowledge_documents(task_id, updated_at DESC, id);
-
--- Derived local semantic index. Document deletion/archival removes its vectors;
--- edits invalidate old revisions and restored documents can be reindexed.
-CREATE TABLE IF NOT EXISTS knowledge_vectors (
-    document_id TEXT NOT NULL REFERENCES knowledge_documents(id) ON DELETE CASCADE,
-    chunk_number INTEGER NOT NULL,
-    char_offset INTEGER NOT NULL,
-    snippet TEXT NOT NULL,
-    document_version TIMESTAMPTZ NOT NULL,
-    index_key TEXT NOT NULL,
-    embedding JSONB NOT NULL,
-    PRIMARY KEY(document_id, chunk_number)
-);
-CREATE INDEX IF NOT EXISTS idx_knowledge_vectors_config ON knowledge_vectors(index_key, document_id);
-
-
--- Retrieval history records provenance, never document body or embeddings.
-CREATE TABLE IF NOT EXISTS knowledge_retrievals (
-    id TEXT PRIMARY KEY,
-    task_id BIGINT REFERENCES tasks(id) ON DELETE CASCADE,
-    agent_key TEXT NOT NULL,
-    query TEXT NOT NULL,
-    hits JSONB NOT NULL DEFAULT '[]'::jsonb,
-    degraded BOOLEAN NOT NULL DEFAULT false,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_knowledge_retrievals_scope ON knowledge_retrievals(task_id, created_at DESC, id);
-
-CREATE TABLE IF NOT EXISTS finding_reproduction_steps (
-    finding_id BIGINT NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
-    position INTEGER NOT NULL,
-    title TEXT NOT NULL,
-    observation TEXT NOT NULL DEFAULT '',
-    binding_id BIGINT REFERENCES finding_traffic_bindings(id) ON DELETE SET NULL,
-    PRIMARY KEY (finding_id, position)
-);
 
 -- =====================================================================
 -- M. Backend log persistence
@@ -1447,8 +1389,9 @@ ALTER TABLE side_question_requests ADD COLUMN IF NOT EXISTS context_info JSONB N
 -- Independent from §K command interception (intercept_rules): intercept_rules matches tool names/input text,
 -- while this table matches "target assets" — exact/fuzzy domains, IPs, URLs, and CIDR ranges.
 -- Rules only; the concrete match/intercept logic is implemented elsewhere.
--- Seven kinds:
+-- Eight kinds:
 --   exact_domain / exact_ip / exact_url  —— exact match
+--   domain_suffix                        —— a domain and its subdomains (label boundary)
 --   fuzzy_domain / fuzzy_ip / fuzzy_url  —— fuzzy match
 --   cidr                                 —— CIDR range
 -- =====================================================================
@@ -1456,7 +1399,7 @@ CREATE TABLE IF NOT EXISTS asset_intercept_rules (
     id          BIGSERIAL PRIMARY KEY,
     enabled     BOOLEAN NOT NULL DEFAULT true,
     kind        TEXT NOT NULL CHECK (kind IN (
-                    'exact_domain', 'exact_ip', 'exact_url',
+                    'exact_domain', 'exact_ip', 'exact_url', 'domain_suffix',
                     'fuzzy_domain', 'fuzzy_ip', 'fuzzy_url',
                     'cidr')),
     pattern     TEXT NOT NULL,
@@ -1485,7 +1428,7 @@ CREATE TABLE IF NOT EXISTS task_intercept_rules (
     enabled     BOOLEAN NOT NULL DEFAULT true,
     action      TEXT NOT NULL DEFAULT 'block' CHECK (action IN ('block','allow')),
     kind        TEXT NOT NULL CHECK (kind IN (
-                    'exact_domain', 'exact_ip', 'exact_url',
+                    'exact_domain', 'exact_ip', 'exact_url', 'domain_suffix',
                     'fuzzy_domain', 'fuzzy_ip', 'fuzzy_url',
                     'cidr')),
     pattern     TEXT NOT NULL,
@@ -1539,7 +1482,7 @@ CREATE TABLE IF NOT EXISTS notification_channels (
     -- dingtalk DingTalk / feishu Feishu (Lark) / wecom WeCom (WeChat Work) / webhook generic / telegram / email
     kind         TEXT NOT NULL,
     enabled      BOOLEAN NOT NULL DEFAULT true,
-    -- Credentials (stored in plaintext, masked when echoed to the UI; see maskChannelSecrets on the server side).
+    -- Credentials (encrypted at rest by db/secrets.go, masked when echoed to the UI; see notify.MaskConfig).
     -- The six channel kinds differ wildly in fields, so one JSONB column + strict per-kind validation on the Go
     -- side avoids a pile of NULL columns per channel:
     --   dingtalk {webhook,secret}
@@ -1653,15 +1596,21 @@ CREATE TABLE IF NOT EXISTS rsi_lessons (
 CREATE INDEX IF NOT EXISTS idx_rsi_lessons_scope ON rsi_lessons(company_id, category_id, status);
 CREATE INDEX IF NOT EXISTS idx_rsi_lessons_kind  ON rsi_lessons(kind, updated_at DESC);
 
--- One row per (lesson, source). The primary key makes extraction idempotent:
--- a second run for the same task adds nothing and cannot inflate support.
+-- Live evidence is unique per (lesson, source) via uq_rsi_lesson_evidence_live,
+-- making repeated extraction idempotent without inflating support. Withdrawn
+-- rows keep withdrawn_at set for history; re-confirming inserts a new live row.
 CREATE TABLE IF NOT EXISTS rsi_lesson_evidence (
-    lesson_id   BIGINT NOT NULL REFERENCES rsi_lessons(id) ON DELETE CASCADE,
-    source_kind TEXT NOT NULL,
-    source_id   BIGINT NOT NULL,
-    detail      TEXT NOT NULL DEFAULT '',
-    PRIMARY KEY (lesson_id, source_kind, source_id)
+    id           BIGSERIAL PRIMARY KEY,
+    lesson_id    BIGINT NOT NULL REFERENCES rsi_lessons(id) ON DELETE CASCADE,
+    source_kind  TEXT NOT NULL,
+    source_id    BIGINT NOT NULL,
+    detail       TEXT NOT NULL DEFAULT '',
+    withdrawn_at TIMESTAMPTZ
 );
+ALTER TABLE rsi_lesson_evidence ADD COLUMN IF NOT EXISTS withdrawn_at TIMESTAMPTZ;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_rsi_lesson_evidence_live
+    ON rsi_lesson_evidence(lesson_id, source_kind, source_id)
+    WHERE withdrawn_at IS NULL;
 
 -- What was shown to which task, and in which mode (shadow = logged but not
 -- injected; inject = appended to the planner/worker system prompt).
@@ -1673,18 +1622,231 @@ CREATE TABLE IF NOT EXISTS rsi_lesson_usage (
     PRIMARY KEY (lesson_id, task_id, mode)
 );
 
--- Current coverage observations, archived with the owning task.
+-- Coverage ledger (agent_reported layer, see db/coverage_ledger.go): what a worker
+-- examined, ruled out or left open, per (task, surface, risk_area). One current row
+-- per key; every write is also appended to coverage_ledger_history. A risk class with
+-- no row is unexamined, never clean. Rows exist only for tasks with coverage_enabled.
 CREATE TABLE IF NOT EXISTS coverage_ledger (
- task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
- surface TEXT NOT NULL,
- risk_area TEXT NOT NULL,
- outcome TEXT NOT NULL CHECK (outcome IN ('reported','no_issue_found','ruled_out','not_applicable','needs_follow_up')),
- evidence TEXT NOT NULL DEFAULT '',
- reason TEXT NOT NULL DEFAULT '',
- worker TEXT NOT NULL DEFAULT '',
- intent_id BIGINT,
- updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
- PRIMARY KEY (task_id,surface,risk_area)
+    id          BIGSERIAL PRIMARY KEY,
+    task_id     BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    surface     TEXT NOT NULL,
+    risk_area   TEXT NOT NULL,  -- stored lower-case, matched against goal vulnclass
+    outcome     TEXT NOT NULL
+                CHECK (outcome IN ('reported','no_issue_found','ruled_out','not_applicable','needs_follow_up')),
+    evidence    TEXT NOT NULL DEFAULT '',
+    reason      TEXT NOT NULL DEFAULT '',
+    worker      TEXT NOT NULL DEFAULT '',
+    intent_id   BIGINT,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (task_id, surface, risk_area)
+);
+CREATE TABLE IF NOT EXISTS coverage_ledger_history (
+    id          BIGSERIAL PRIMARY KEY,
+    task_id     BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    surface     TEXT NOT NULL,
+    risk_area   TEXT NOT NULL,
+    outcome     TEXT NOT NULL,
+    evidence    TEXT NOT NULL DEFAULT '',
+    reason      TEXT NOT NULL DEFAULT '',
+    worker      TEXT NOT NULL DEFAULT '',
+    intent_id   BIGINT,
+    recorded_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_coverage_ledger_history_task ON coverage_ledger_history(task_id, id);
+-- Why the current run ended ('' = normal, 'budget' = run-budget wrap-up). Per run:
+-- written with the guarded terminal status, cleared when the task moves back to a
+-- non-terminal state (revive), so an earlier run's reason never marks a later one.
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS end_reason TEXT NOT NULL DEFAULT '';
+
+-- =====================================================================
+-- N. 二开并集补齐（fork 0.7.0+ / ARTEX-private）：上游 0.7.1 基底未覆盖的对象
+--   - fork 独有建表（sessions/webshell/c2/credentials/tunnels/vps/purge intel/knowledge/...）
+--   - fork 独有索引与既有表的新增列（全部 IF NOT EXISTS / 幂等，可重复执行）
+--   - 同名表/列/索引上游已覆盖者以上游为准，本段只补上游不存在的对象
+--   - FK 父表（companies/assets/tasks/findings/conversations/rsi_lessons 等）均在 A–M 段已建
+-- =====================================================================
+
+-- Short-lived, high-confidence honeypot fingerprints prevent repeated agent
+-- reasoning/tool work on the same suspected decoy. Weak heuristics are not stored.
+CREATE TABLE IF NOT EXISTS target_honeypot_assessments (
+    task_id     BIGINT NOT NULL,
+    host        TEXT NOT NULL,
+    score       SMALLINT NOT NULL CHECK (score BETWEEN 90 AND 100),
+    level       TEXT NOT NULL DEFAULT 'suspected' CHECK (level = 'suspected'),
+    signals     JSONB NOT NULL DEFAULT '[]'::jsonb,
+    observed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at  TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (task_id, host)
+);
+CREATE INDEX IF NOT EXISTS idx_target_honeypot_expiry
+    ON target_honeypot_assessments(task_id, expires_at);
+
+-- Purge historical intelligence is deliberately separate from verified assets.
+CREATE TABLE IF NOT EXISTS purge_intel_snapshots (
+    id BIGSERIAL PRIMARY KEY,
+    company_id BIGINT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+    digest TEXT NOT NULL,
+    payload JSONB NOT NULL,
+    received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE(company_id, digest)
+);
+CREATE INDEX IF NOT EXISTS idx_purge_intel_company_received
+    ON purge_intel_snapshots(company_id, received_at DESC, id DESC);
+
+-- Fences worker settlement callbacks to the exact claim that started the run.
+ALTER TABLE exploration_nodes ADD COLUMN IF NOT EXISTS claim_token TEXT;
+
+-- Optional application-level encryption; existing plaintext rows remain compatible.
+ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS api_key_ciphertext TEXT;
+
+ALTER TABLE tool_usage ADD COLUMN IF NOT EXISTS tool_use_id TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tool_usage_task_session_call
+    ON tool_usage(task_id, session_id, tool_use_id)
+    WHERE task_id IS NOT NULL AND session_id IS NOT NULL AND tool_use_id IS NOT NULL;
+
+-- Imported DSH human-review progress is independent of ARTEX finding disposition.
+-- A deleted finding removes its linked external feedback, without affecting other findings.
+CREATE TABLE IF NOT EXISTS finding_dsh_reviews (
+    finding_id BIGINT NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
+    dsh_engagement TEXT NOT NULL,
+    source_task_id BIGINT,
+    inspected_evidence_version BIGINT,
+    review_status TEXT NOT NULL CHECK (review_status IN ('pending','in_progress','needs_evidence','reviewed')),
+    note TEXT NOT NULL DEFAULT '',
+    source_updated_at TEXT NOT NULL,
+    imported_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (finding_id, dsh_engagement)
+);
+CREATE INDEX IF NOT EXISTS idx_finding_dsh_reviews_recent ON finding_dsh_reviews(imported_at DESC);
+
+-- Human remediation state is independent of the finding's existing disposition.
+-- A finding without a state row is pending_review at version zero.
+CREATE TABLE IF NOT EXISTS finding_remediations (
+    finding_id BIGINT PRIMARY KEY REFERENCES findings(id) ON DELETE CASCADE,
+    stage TEXT NOT NULL CHECK (stage IN ('pending_review','pending_fix','pending_acceptance','accepted')),
+    version BIGINT NOT NULL CHECK (version > 0),
+    owner TEXT NOT NULL DEFAULT '',
+    due_date DATE,
+    plan TEXT NOT NULL DEFAULT '',
+    reference TEXT NOT NULL DEFAULT '',
+    submitted_evidence_version BIGINT CHECK (submitted_evidence_version >= 0),
+    accepted_evidence_version BIGINT CHECK (accepted_evidence_version >= 0)
+);
+CREATE INDEX IF NOT EXISTS idx_finding_remediations_stage ON finding_remediations(stage, finding_id);
+
+CREATE TABLE IF NOT EXISTS finding_remediation_events (
+    finding_id BIGINT NOT NULL REFERENCES finding_remediations(finding_id) ON DELETE CASCADE,
+    version BIGINT NOT NULL CHECK (version > 0),
+    action TEXT NOT NULL CHECK (action IN ('review','update_plan','submit','accept','return','reopen')),
+    from_stage TEXT NOT NULL CHECK (from_stage IN ('pending_review','pending_fix','pending_acceptance','accepted')),
+    to_stage TEXT NOT NULL CHECK (to_stage IN ('pending_review','pending_fix','pending_acceptance','accepted')),
+    evidence_version BIGINT NOT NULL CHECK (evidence_version >= 0),
+    actor TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    reference TEXT NOT NULL DEFAULT '',
+    plan TEXT NOT NULL DEFAULT '',
+    owner TEXT NOT NULL DEFAULT '',
+    due_date DATE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (finding_id, version)
+);
+
+ALTER TABLE traffic_evidence_snapshots ADD COLUMN IF NOT EXISTS har_page_state TEXT NOT NULL DEFAULT '';
+ALTER TABLE traffic_evidence_snapshots ADD COLUMN IF NOT EXISTS har_page_ordinal INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE traffic_evidence_snapshots ADD COLUMN IF NOT EXISTS capture_id TEXT NOT NULL DEFAULT '';
+
+-- Human-supplied visual evidence; bytes and metadata share the finding lifecycle.
+CREATE TABLE IF NOT EXISTS finding_screenshots (
+    id TEXT PRIMARY KEY,
+    finding_id BIGINT NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
+    binding_id BIGINT REFERENCES finding_traffic_bindings(id) ON DELETE SET NULL,
+    caption TEXT NOT NULL DEFAULT '',
+    mime TEXT NOT NULL CHECK (mime IN ('image/png', 'image/jpeg')),
+    image BYTEA NOT NULL CHECK (octet_length(image) BETWEEN 1 AND 8388608),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE finding_screenshots ADD COLUMN IF NOT EXISTS position INTEGER;
+CREATE INDEX IF NOT EXISTS idx_finding_screenshots_order ON finding_screenshots(finding_id, created_at, id);
+
+-- Explicit human-authored observations, optionally linked to captured traffic.
+-- User-managed knowledge documents are separate from the bundled read-only SQLite library.
+CREATE TABLE IF NOT EXISTS task_report_snapshots (
+    id TEXT PRIMARY KEY,
+    task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    format TEXT NOT NULL CHECK (format IN ('md','docx')),
+    scope TEXT NOT NULL,
+    locale TEXT NOT NULL,
+    template_name TEXT NOT NULL DEFAULT '',
+    payload BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_task_report_snapshots_task ON task_report_snapshots(task_id, created_at DESC,id);
+
+CREATE TABLE IF NOT EXISTS report_templates (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    brand TEXT NOT NULL DEFAULT '',
+    cover_title TEXT NOT NULL DEFAULT '',
+    subtitle TEXT NOT NULL DEFAULT '',
+    prepared_for TEXT NOT NULL DEFAULT '',
+    author TEXT NOT NULL DEFAULT '',
+    confidentiality TEXT NOT NULL DEFAULT '',
+    footer TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE report_templates ADD COLUMN IF NOT EXISTS logo BYTEA;
+ALTER TABLE report_templates ADD COLUMN IF NOT EXISTS sections JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE report_templates ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb;
+
+CREATE TABLE IF NOT EXISTS knowledge_documents (
+    id TEXT PRIMARY KEY,
+    task_id BIGINT REFERENCES tasks(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL,
+    source_filename TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_knowledge_documents_scope ON knowledge_documents(task_id, updated_at DESC, id);
+
+-- Derived local semantic index. Document deletion/archival removes its vectors;
+-- edits invalidate old revisions and restored documents can be reindexed.
+CREATE TABLE IF NOT EXISTS knowledge_vectors (
+    document_id TEXT NOT NULL REFERENCES knowledge_documents(id) ON DELETE CASCADE,
+    chunk_number INTEGER NOT NULL,
+    char_offset INTEGER NOT NULL,
+    snippet TEXT NOT NULL,
+    document_version TIMESTAMPTZ NOT NULL,
+    index_key TEXT NOT NULL,
+    embedding JSONB NOT NULL,
+    PRIMARY KEY(document_id, chunk_number)
+);
+CREATE INDEX IF NOT EXISTS idx_knowledge_vectors_config ON knowledge_vectors(index_key, document_id);
+
+-- Retrieval history records provenance, never document body or embeddings.
+CREATE TABLE IF NOT EXISTS knowledge_retrievals (
+    id TEXT PRIMARY KEY,
+    task_id BIGINT REFERENCES tasks(id) ON DELETE CASCADE,
+    agent_key TEXT NOT NULL,
+    query TEXT NOT NULL,
+    hits JSONB NOT NULL DEFAULT '[]'::jsonb,
+    degraded BOOLEAN NOT NULL DEFAULT false,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_knowledge_retrievals_scope ON knowledge_retrievals(task_id, created_at DESC, id);
+
+CREATE TABLE IF NOT EXISTS finding_reproduction_steps (
+    finding_id BIGINT NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    observation TEXT NOT NULL DEFAULT '',
+    binding_id BIGINT REFERENCES finding_traffic_bindings(id) ON DELETE SET NULL,
+    PRIMARY KEY (finding_id, position)
 );
 
 -- Account activity audit: fixed action/result values, never request bodies or credentials.
@@ -1695,7 +1857,6 @@ CREATE TABLE IF NOT EXISTS account_audit (
     result TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_account_audit_action ON account_audit(action, id DESC);
-
 
 -- =====================================================================
 -- Durable task execution ownership and budget journal.

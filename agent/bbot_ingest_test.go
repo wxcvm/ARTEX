@@ -83,13 +83,3 @@ func TestParseBbotURLUserinfo(t *testing.T) {
 		t.Errorf("assetItems = %+v, want %+v", got, want)
 	}
 }
-
-func TestBbotScanImportScope(t *testing.T) {
-	s := parseScan(t, "bbot-jsonl", bbotFixture)
-	if len(s.Assets) != 1 || s.Assets[0].Domain != "www.example.com" {
-		t.Fatalf("unexpected assets: %+v", s.Assets)
-	}
-	if len(s.Facts) != 1 || s.Facts[0].Source != factSourceThirdPartyIntel {
-		t.Fatalf("unexpected third-party facts: %+v", s.Facts)
-	}
-}

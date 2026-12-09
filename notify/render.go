@@ -128,10 +128,7 @@ func packItemCount(items []Item, maxSize, reserve int, footer string, size func(
 	if maxSize <= 0 {
 		return len(items)
 	}
-	budget := maxSize - reserve - size(footer)
-	if budget < 0 {
-		budget = 0
-	}
+	budget := max(maxSize-reserve-size(footer), 0)
 	used := 0
 	for i, it := range items {
 		used += size(render(it, i))
@@ -149,7 +146,7 @@ func byteSize(s string) int { return len(s) }
 func runeSize(s string) int { return utf8.RuneCountInString(s) }
 
 // assetLine renders an asset list into one line of display text; when there are
-// more than limit assets, the rest are omitted and the total is noted. A
+// more than limit assets, the rest are omitted and their count is noted. A
 // vulnerability can be anchored to dozens of assets, and listing them all would
 // blow up the message.
 func assetLine(assets []string, limit int) string {
@@ -159,7 +156,7 @@ func assetLine(assets []string, limit int) string {
 	if limit <= 0 || len(assets) <= limit {
 		return strings.Join(assets, ", ")
 	}
-	return strings.Join(assets[:limit], ", ") + " and " + itoa(len(assets)) + " more"
+	return strings.Join(assets[:limit], ", ") + " and " + itoa(len(assets)-limit) + " more"
 }
 
 // itoa is a short alias for strconv.Itoa, used only for assembling display text,

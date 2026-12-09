@@ -41,18 +41,6 @@ func nullableSideID(id int64) any {
 }
 
 func (d *DB) SaveSideSnapshot(ctx context.Context, s sidequestion.Snapshot) error {
-	// 父作用域二选一（数据库约束 side_question_sessions_check 的两种形状）：
-	//   · 会话作用域：只有 conversation_id；
-	//   · 任务作用域：task_id + exploration_id（intent_id 可选）。
-	// 调用方不小心两套都填时以【会话】为准（会话是这次运行的真正归属，任务字段只是同一次
-	// 运行的上下文），把任务字段清掉——否则整个检查点保存会被约束拒掉，而失败的快照会留在
-	// 重试队列里被无限重放，把日志刷爆（实测：任务绑定的专家会话刷了几小时）。
-	p := s.Parent
-	if p.ConversationID > 0 {
-		p.TaskID, p.ExplorationID, p.IntentID = 0, 0, 0
-	} else if p.TaskID <= 0 || p.ExplorationID <= 0 {
-		return ErrSideParentGone // 没有可用的父，按"父已消失"处理：不重试、不报错
-	}
 	b, err := json.Marshal(s)
 	if err != nil {
 		return err
@@ -62,13 +50,13 @@ func (d *DB) SaveSideSnapshot(ctx context.Context, s sidequestion.Snapshot) erro
 		return err
 	}
 	defer tx.Rollback()
-	if err = lockSideParent(ctx, tx, p); err != nil {
+	if err = lockSideParent(ctx, tx, s.Parent); err != nil {
 		return err
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO side_question_sessions(session_key,conversation_id,task_id,exploration_id,intent_id,run_id,version,snapshot)
 VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(session_key) DO UPDATE SET run_id=EXCLUDED.run_id,version=EXCLUDED.version,snapshot=EXCLUDED.snapshot
 WHERE (side_question_sessions.run_id,side_question_sessions.version)<(EXCLUDED.run_id,EXCLUDED.version)`,
-		p.Key(), nullableSideID(p.ConversationID), nullableSideID(p.TaskID), nullableSideID(p.ExplorationID), nullableSideID(p.IntentID), s.RunID, s.Version, string(jsonbClean(b)))
+		s.Parent.Key(), nullableSideID(s.Parent.ConversationID), nullableSideID(s.Parent.TaskID), nullableSideID(s.Parent.ExplorationID), nullableSideID(s.Parent.IntentID), s.RunID, s.Version, string(jsonbClean(b)))
 	if err != nil {
 		return err
 	}

@@ -30,7 +30,7 @@ func TestSessionSecretCrypto(t *testing.T) {
 	if err != nil {
 		t.Fatalf("encrypt: %v", err)
 	}
-	if !strings.HasPrefix(enc, secretPrefix) {
+	if !strings.HasPrefix(enc, sessionSecretPrefix) {
 		t.Fatalf("密文缺版本前缀: %q", enc[:16])
 	}
 	if strings.Contains(enc, "shell.php") || strings.Contains(enc, "cmd") {

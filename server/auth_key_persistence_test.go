@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestJWTKeyPersistsAcrossStartup(t *testing.T) {
@@ -17,7 +18,7 @@ func TestJWTKeyPersistsAcrossStartup(t *testing.T) {
 	if len(key1) < 32 {
 		t.Fatalf("new key length=%d", len(key1))
 	}
-	token, err := signJWT(key1)
+	token, err := signSessionJWT(key1, 1, "persist-jti", time.Now().Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +26,7 @@ func TestJWTKeyPersistsAcrossStartup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(key1) != string(key2) || !verifyJWT(token, key2) {
+	if string(key1) != string(key2) || !verifyJWT(token, key2, 1) {
 		t.Fatal("restart changed JWT key or invalidated existing sessions")
 	}
 	if _, err := os.Stat(filepath.Join(data, jwtKeyFilename)); !os.IsNotExist(err) {

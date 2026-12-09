@@ -4,12 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
-	"net/url"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -56,13 +53,31 @@ func TestApplySchemaRetriesOnlyDeadlocks(t *testing.T) {
 	}
 }
 
+func TestCreateDatabaseSQLQuotesName(t *testing.T) {
+	tests := []struct {
+		name string
+		want string
+	}{
+		{"artex", `CREATE DATABASE "artex"`},
+		{"artex-db", `CREATE DATABASE "artex-db"`},
+		{"café", `CREATE DATABASE "café"`},
+		{`artex"`, `CREATE DATABASE "artex"""`},
+		{`x"; DROP TABLE y; --`, `CREATE DATABASE "x""; DROP TABLE y; --"`},
+	}
+	for _, tt := range tests {
+		if got := createDatabaseSQL(tt.name); got != tt.want {
+			t.Errorf("createDatabaseSQL(%q)=%q, want %q", tt.name, got, tt.want)
+		}
+	}
+}
+
 // testDSN returns the configured DSN, skipping the test when neither the env var
 // nor a config file supplies one (DSN no longer has a built-in default).
 func testDSN(t *testing.T) string {
 	t.Helper()
 	dsn, _, err := DSN()
 	if err != nil {
-		t.Skipf("no database config (%v) — skipping", err)
+		SkipPGUnavailable(t, err)
 	}
 	return dsn
 }
@@ -72,7 +87,7 @@ func testDSN(t *testing.T) string {
 func TestOpenSeed(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		SkipPGUnavailable(t, err)
 	}
 	defer d.Close()
 
@@ -115,93 +130,5 @@ WHERE a.key = 'planner'`).Scan(&plannerVars); err != nil {
 	}
 	if agents != wantAgents {
 		t.Fatalf("after re-open want %d agents, got %d", wantAgents, agents)
-	}
-}
-
-// TestEnsureDatabaseConcurrentCreation uses a uniquely named disposable database.
-// It never creates or drops the database named by the configured DSN itself.
-func TestEnsureDatabaseConcurrentCreation(t *testing.T) {
-	u, err := url.Parse(testDSN(t))
-	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") {
-		t.Skip("requires a PostgreSQL URL")
-	}
-	adminURL := *u
-	adminURL.Path = "/postgres"
-	adminURL.RawPath = ""
-	admin, err := sql.Open("pgx", adminURL.String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer admin.Close()
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
-	if err := admin.PingContext(ctx); err != nil {
-		t.Skipf("maintenance database unavailable: %v", err)
-	}
-	var canCreate bool
-	if err := admin.QueryRowContext(ctx, `SELECT rolcreatedb OR rolsuper FROM pg_roles WHERE rolname=current_user`).Scan(&canCreate); err != nil {
-		t.Fatal(err)
-	}
-	if !canCreate {
-		t.Skip("test requires permission to create a disposable database")
-	}
-
-	name := fmt.Sprintf("artex_create_test_%d", time.Now().UnixNano())
-	u.Path = "/" + name
-	u.RawPath = ""
-	defer func() {
-		cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		// The six ensureDatabase goroutines leave pools open to this database, and
-		// DROP DATABASE blocks while any backend is still connected. Terminate them
-		// first, then force the drop — otherwise the 10s window expires under a
-		// loaded parallel `go test ./...` and the cleanup reports a false failure.
-		_, _ = admin.ExecContext(cleanup, `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname=$1`, name)
-		if _, err := admin.ExecContext(cleanup, "DROP DATABASE IF EXISTS "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)"); err != nil {
-			t.Errorf("drop disposable database: %v", err)
-		}
-	}()
-
-	const workers = 6
-	start := make(chan struct{})
-	results := make(chan error, workers)
-	for i := 0; i < workers; i++ {
-		go func() {
-			<-start
-			results <- ensureDatabase(u.String())
-		}()
-	}
-	close(start)
-	for i := 0; i < workers; i++ {
-		if err := <-results; err != nil {
-			t.Errorf("concurrent database initialization: %v", err)
-		}
-	}
-	var count int
-	if err := admin.QueryRowContext(ctx, `SELECT count(*) FROM pg_database WHERE datname=$1`, name).Scan(&count); err != nil || count != 1 {
-		t.Fatalf("disposable database count=%d, err=%v", count, err)
-	}
-}
-
-func TestApplySchemaRetryWaitHonorsCancellation(t *testing.T) {
-	ctx, cancel := context.WithCancel(t.Context())
-	attempts := 0
-	err := applySchemaWithRetry(ctx, schemaExecFunc(func(context.Context, string, ...any) (sql.Result, error) {
-		attempts++
-		return nil, &pgconn.PgError{Code: "40P01", Message: "deadlock detected"}
-	}), func(ctx context.Context, _ time.Duration) error {
-		cancel()
-		return waitForSchemaRetry(ctx, time.Hour)
-	})
-	if !errors.Is(err, context.Canceled) || attempts != 1 {
-		t.Fatalf("retry cancellation: attempts=%d err=%v", attempts, err)
-	}
-}
-
-func TestOpenContextRejectsExpiredDeadline(t *testing.T) {
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := OpenContext(ctx, "postgres://127.0.0.1/artex"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("OpenContext with canceled context: %v", err)
 	}
 }

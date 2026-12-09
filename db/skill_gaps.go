@@ -15,10 +15,11 @@ type SkillGap struct {
 	LastSeen   int64  `json:"last_seen"`
 }
 
-// SkillGaps returns the aggregated unresolved miss report, highest miss count first.
-// Installed skill names are excluded before LIMIT, without deleting the historical ledger.
+// SkillGaps returns the aggregated miss report, highest miss count first.
 // Hits are the successful calls for the same key, so callers can compute a
 // miss rate without a second query.
+// installed names are excluded from the gap list: a skill that exists is not a
+// gap, however often a stale miss row was recorded before it was installed.
 func (d *DB) SkillGaps(ctx context.Context, limit int, installed ...string) ([]SkillGap, error) {
 	if limit <= 0 {
 		limit = 50

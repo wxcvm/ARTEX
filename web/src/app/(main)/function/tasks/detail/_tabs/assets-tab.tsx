@@ -1,8 +1,5 @@
 "use client";
 
-import { useUiLocale } from "@/lib/ui-locale.client";
-import { uiText } from "@/lib/ui-locale";
-
 import * as React from "react";
 
 import {
@@ -41,11 +38,17 @@ import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { t } from "@/i18n";
 import { api } from "@/lib/api";
 import { parseCompanyScopeText } from "@/lib/company-scope";
+import { formatBytes } from "@/lib/format";
+import { setVisibleInterval } from "@/lib/polling";
+import { httpStatusTone } from "@/lib/status";
 import { taskAssetSourceLabel } from "@/lib/task-assets";
 import type { Asset, NewAssetType } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+import { assetsTabReducer, initialAssetsTabState } from "../_state/assets-tab.reducer";
 
 const PAGE_SIZES = [25, 50, 100, 200];
 
@@ -60,12 +63,12 @@ const METHOD_COLOR: Record<string, string> = {
 };
 
 const TABS: { key: NewAssetType; label: string; icon: LucideIcon }[] = [
-  { key: "root_domain", label: "根域名", icon: GlobeIcon },
+  { key: "root_domain", label: t("Root domain"), icon: GlobeIcon },
   { key: "ip", label: "IP", icon: NetworkIcon },
-  { key: "subdomain", label: "子域名", icon: GlobeIcon },
-  { key: "app", label: "应用", icon: SmartphoneIcon },
-  { key: "service", label: "服务", icon: LayoutTemplateIcon },
-  { key: "endpoint", label: "接口", icon: LinkIcon },
+  { key: "subdomain", label: t("Subdomain"), icon: GlobeIcon },
+  { key: "app", label: t("App"), icon: SmartphoneIcon },
+  { key: "service", label: t("Service"), icon: LayoutTemplateIcon },
+  { key: "endpoint", label: t("Endpoint"), icon: LinkIcon },
 ];
 
 function firstText(values: Array<string | undefined>, fallback: string): string {
@@ -105,21 +108,6 @@ function MethodBadge({ method }: { method: string }) {
   );
 }
 
-function statusTone(code: number) {
-  if (code >= 500) return "text-red-500";
-  if (code >= 400) return "text-amber-500";
-  if (code >= 300) return "text-blue-500";
-  if (code >= 200) return "text-emerald-500";
-  return "text-muted-foreground";
-}
-
-function fmtBytes(value?: number | null) {
-  if (!value || !Number.isFinite(value) || value <= 0) return "—";
-  const units = ["B", "KB", "MB"];
-  const index = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1);
-  return `${index === 0 ? value : (value / 1024 ** index).toFixed(1)} ${units[index]}`;
-}
-
 function Chips({ items, mono }: { items: string[]; mono?: boolean }) {
   const clean = items.filter(Boolean);
   if (clean.length === 0) return <span className="text-muted-foreground text-xs">—</span>;
@@ -135,10 +123,11 @@ function Chips({ items, mono }: { items: string[]; mono?: boolean }) {
 }
 
 function SourceCell({ asset }: { asset: Asset }) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
   const source = firstText([asset.task_source], "legacy");
-  const summary = firstText([asset.task_source_summary], tr("来自历史任务资产关联迁移，无更多详细来源信息", "Migrated historical task-asset association; no further provenance"));
+  const summary = firstText(
+    [asset.task_source_summary],
+    t("Migrated from a historical task's asset association; no more detailed source information"),
+  );
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -151,7 +140,7 @@ function SourceCell({ asset }: { asset: Asset }) {
           <span className="font-medium">{taskAssetSourceLabel(source)}</span>
           <span className="[overflow-wrap:anywhere]">{summary}</span>
           {asset.task_source_node_id ? (
-            <span className="font-mono opacity-80">Source node #{asset.task_source_node_id}</span>
+            <span className="font-mono opacity-80">{t("Source node #{id}", { id: asset.task_source_node_id })}</span>
           ) : null}
         </div>
       </TooltipContent>
@@ -178,8 +167,6 @@ function AssetCard({
   size: number;
   total: number;
 }) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
   const rows = React.Children.toArray(children);
   const pageCount = Math.max(1, Math.ceil(total / size));
   const start = total === 0 ? 0 : page * size + 1;
@@ -199,16 +186,16 @@ function AssetCard({
     tableRows = (
       <TableRow>
         <TableCell colSpan={cols.length} className="py-10 text-center text-muted-foreground text-sm">
-          {tr("这个分类暂时没有测试资产", "No test assets in this category")}
+          {t("No test assets in this category yet")}
         </TableCell>
       </TableRow>
     );
   }
   return (
-    <Card className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border-border/70 bg-card/90 py-0 shadow-sm">
-      <CardContent className="scrollbar-thin scrollbar-track-transparent max-h-[60dvh] min-h-52 min-w-0 flex-1 overflow-auto p-0">
+    <Card className="flex min-h-0 flex-1 flex-col py-0">
+      <CardContent className="scrollbar-thin scrollbar-track-transparent min-h-0 flex-1 overflow-auto p-0">
         <Table>
-          <TableHeader className="sticky top-0 z-10 bg-card/95">
+          <TableHeader className="sticky top-0 z-10 bg-card">
             <TableRow>
               {cols.map((column) => (
                 <TableHead key={column}>{column}</TableHead>
@@ -219,7 +206,7 @@ function AssetCard({
         </Table>
       </CardContent>
       {total > 0 ? (
-        <CardFooter className="flex flex-wrap items-center gap-2 border-t border-border/70 px-3 py-3 text-xs text-muted-foreground sm:px-4">
+        <CardFooter className="gap-2 px-3 py-1.5 text-muted-foreground text-xs">
           <Select
             value={String(size)}
             onValueChange={(value) => {
@@ -234,7 +221,7 @@ function AssetCard({
               <SelectGroup>
                 {PAGE_SIZES.map((value) => (
                   <SelectItem key={value} value={String(value)}>
-                    {tr(`每页 ${value} 条`, `${value} per page`)}
+                    {t("{count} / page", { count: value })}
                   </SelectItem>
                 ))}
               </SelectGroup>
@@ -250,7 +237,7 @@ function AssetCard({
                 size="icon-sm"
                 disabled={page <= 0}
                 onClick={() => onPage(Math.max(0, page - 1))}
-                aria-label={tr("上一页", "Previous page")}
+                aria-label={t("Previous page")}
               >
                 <ChevronLeftIcon />
               </Button>
@@ -262,7 +249,7 @@ function AssetCard({
                 size="icon-sm"
                 disabled={page + 1 >= pageCount}
                 onClick={() => onPage(Math.min(pageCount - 1, page + 1))}
-                aria-label={tr("下一页", "Next page")}
+                aria-label={t("Next page")}
               >
                 <ChevronRightIcon />
               </Button>
@@ -285,8 +272,6 @@ function AddTaskAssetsSheet({
   open: boolean;
   taskId: string;
 }) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
   const [scopeText, setScopeText] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const parsedScope = React.useMemo(() => parseCompanyScopeText(scopeText), [scopeText]);
@@ -302,11 +287,16 @@ function AddTaskAssetsSheet({
     try {
       const result = await api.registerTaskAssetScopes(taskId, parsedScope.rules);
       const assetSummary = result.assets_linked + result.assets_existing;
-      toast.success(`已登记 ${result.requested} 条范围，关联 ${assetSummary} 个域名/IP 资产`);
+      toast.success(
+        t("Registered {scopes} scopes, linked {assets} domain/IP assets", {
+          scopes: result.requested,
+          assets: assetSummary,
+        }),
+      );
       onAttached();
       onOpenChange(false);
     } catch (reason) {
-      toast.error(`添加失败：${String((reason as Error)?.message ?? reason)}`);
+      toast.error(t("Failed to add: {error}", { error: String((reason as Error)?.message ?? reason) }));
     } finally {
       setSaving(false);
     }
@@ -316,9 +306,11 @@ function AddTaskAssetsSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full sm:max-w-xl">
         <SheetHeader>
-          <SheetTitle>{tr("添加测试资产", "Add test assets")}</SheetTitle>
+          <SheetTitle>{t("Add test assets")}</SheetTitle>
           <SheetDescription>
-            {tr("直接输入测试范围。域名和 IP 会创建或复用全局资产；CIDR、ICP备案和关键词作为智能体范围上下文。", "Enter test scope. Domains and IPs create or reuse global assets; CIDRs, ICP filings and keywords provide agent scope context.")}
+            {t(
+              "Enter the test scope directly. Domains and IPs create or reuse global assets; CIDRs, ICP records, and keywords act as agent scope context.",
+            )}
           </SheetDescription>
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4">
@@ -327,20 +319,24 @@ function AddTaskAssetsSheet({
             value={scopeText}
             onValueChange={setScopeText}
             parsed={parsedScope}
-            label={tr("测试资产及范围", "Test assets and scope")}
-            description={tr("每行一项，自动识别域名、IP、CIDR、ICP备案及关键词。", "One item per line; detects domains, IPs, CIDRs, ICP filings and keywords.")}
+            label={t("Test assets and scope")}
+            description={t(
+              "One entry per line; domains, IPs, CIDRs, ICP records, and keywords are recognized automatically.",
+            )}
           />
         </div>
         <SheetFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
-            {tr("取消", "Cancel")}
+            {t("Cancel")}
           </Button>
           <Button
             onClick={() => void attach()}
             disabled={saving || parsedScope.rules.length === 0 || parsedScope.errors.length > 0}
           >
             {saving ? <Spinner data-icon="inline-start" /> : <PlusIcon data-icon="inline-start" />}
-            Register {parsedScope.rules.length > 0 ? parsedScope.rules.length : ""} entries
+            {parsedScope.rules.length > 0
+              ? t("Register {count} entries", { count: parsedScope.rules.length })
+              : t("Register entries")}
           </Button>
         </SheetFooter>
       </SheetContent>
@@ -349,42 +345,20 @@ function AddTaskAssetsSheet({
 }
 
 export function AssetsTab({ taskId }: { taskId: string }) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
-  const [rows, setRows] = React.useState<Asset[]>([]);
-  const [total, setTotal] = React.useState(0);
-  const [counts, setCounts] = React.useState<Record<string, number>>({});
-  const [loaded, setLoaded] = React.useState(false);
-  const [tab, setTab] = React.useState<NewAssetType>("root_domain");
-  const [page, setPage] = React.useState(0);
-  const [size, setSize] = React.useState(50);
-  const [query, setQuery] = React.useState("");
-  const [loading, setLoading] = React.useState(false);
-  const [dslError, setDslError] = React.useState("");
-  const [refreshKey, setRefreshKey] = React.useState(0);
-  const [addOpen, setAddOpen] = React.useState(false);
-  const [removeTarget, setRemoveTarget] = React.useState<Asset | null>(null);
-  const [removing, setRemoving] = React.useState(false);
+  const [state, dispatch] = React.useReducer(assetsTabReducer, initialAssetsTabState);
+  const { filters, pagination, list, listMeta, dialogs } = state;
+  const { tab, query } = filters;
+  const { page, size } = pagination;
+  const { items: rows, total, loaded, loading } = list;
+  const { counts, dslError, refreshKey } = listMeta;
+  const { addOpen, removeTarget } = dialogs;
+  const removing = state.requests.remove.pending;
   const assetsRequestRef = React.useRef(0);
   const dslMode = query.trim() !== "";
 
-  React.useEffect(() => {
-    setPage(0);
-    setRows([]);
-    setLoaded(false);
-  }, []);
-
   // Switching type tabs resets the search (DSL fields differ per type; matches
-  // the global asset view).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: tab changes intentionally reset tab-local controls.
-  React.useEffect(() => {
-    setQuery("");
-    setDslError("");
-  }, [tab]);
-
-  // Query / tab / page-size changes restart server pagination.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: these controls intentionally reset server pagination.
-  React.useEffect(() => setPage(0), [tab, size, query]);
+  // the global asset view), and query / tab / page-size changes restart server
+  // pagination. Both resets happen inside the reducer.
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey is an explicit manual-reload trigger.
   React.useEffect(() => {
@@ -392,7 +366,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
     const dsl = query.trim();
     const request = ++assetsRequestRef.current;
     const load = async () => {
-      setLoading(true);
+      dispatch({ type: "list/loadStarted" });
       try {
         // The search always stays within this task's assets: taskAssets and
         // searchTaskAssets both pin task_id server-side.
@@ -403,59 +377,52 @@ export function AssetsTab({ taskId }: { taskId: string }) {
           api.assetCounts(taskId),
         ]);
         if (!active || assetsRequestRef.current !== request) return;
-        setRows(current.assets);
-        setTotal(current.total);
-        setCounts(nextCounts ?? {});
-        setDslError("");
+        dispatch({ type: "assetsLoaded", rows: current.assets, total: current.total, counts: nextCounts ?? {} });
       } catch (reason) {
         if (!active || assetsRequestRef.current !== request) return;
         const message = String((reason as Error)?.message ?? reason);
         if (dsl) {
-          setDslError(message);
-          setRows([]);
-          setTotal(0);
+          dispatch({ type: "searchFailed", error: message });
         } else {
-          toast.error(`加载任务资产失败：${message}`);
+          toast.error(t("Failed to load task assets: {error}", { error: message }));
         }
       } finally {
         if (active && assetsRequestRef.current === request) {
-          setLoading(false);
-          setLoaded(true);
+          dispatch({ type: "list/loadFinished" });
         }
       }
     };
     // Debounce DSL keystrokes; plain (re)loads and polling run immediately.
     const debounce = setTimeout(() => void load(), dsl ? 400 : 0);
-    const timer = setInterval(() => void load(), 10_000);
+    const stopPolling = setVisibleInterval(() => void load(), 10_000);
     return () => {
       active = false;
       clearTimeout(debounce);
-      clearInterval(timer);
+      stopPolling();
     };
   }, [page, query, refreshKey, size, tab, taskId]);
 
   React.useEffect(() => {
     const maxPage = Math.max(0, Math.ceil(total / size) - 1);
-    if (page > maxPage) setPage(maxPage);
+    if (page > maxPage) dispatch({ type: "pagination/pageChanged", page: maxPage });
   }, [page, size, total]);
 
   const refresh = React.useCallback(() => {
-    setLoaded(false);
-    setRefreshKey((current) => current + 1);
+    dispatch({ type: "refreshRequested" });
   }, []);
 
   const remove = async () => {
     if (!removeTarget) return;
-    setRemoving(true);
+    dispatch({ type: "request/started", key: "remove" });
     try {
       await api.detachTaskAsset(taskId, removeTarget.id);
-      toast.success(`已从当前任务移除 ${assetLabel(removeTarget)}`);
-      setRemoveTarget(null);
+      toast.success(t("Removed {label} from the current task", { label: assetLabel(removeTarget) }));
+      dispatch({ type: "dialogsChanged", patch: { removeTarget: null } });
       refresh();
     } catch (reason) {
-      toast.error(`移除失败：${String((reason as Error)?.message ?? reason)}`);
+      toast.error(t("Failed to remove: {error}", { error: String((reason as Error)?.message ?? reason) }));
     } finally {
-      setRemoving(false);
+      dispatch({ type: "request/finished", key: "remove" });
     }
   };
 
@@ -463,21 +430,28 @@ export function AssetsTab({ taskId }: { taskId: string }) {
     <Button
       variant="ghost"
       size="icon-sm"
-      onClick={() => setRemoveTarget(asset)}
-      aria-label={tr(`从任务移除资产 ${assetLabel(asset)}`, `Remove asset ${assetLabel(asset)} from task`)}
-      title={tr("从任务移除", "Remove from task")}
+      onClick={() => dispatch({ type: "dialogsChanged", patch: { removeTarget: asset } })}
+      aria-label={t("Remove asset {label} from the task", { label: assetLabel(asset) })}
+      title={t("Remove from task")}
     >
       <Trash2Icon />
     </Button>
   );
 
-  const commonCardProps = { loaded, onPage: setPage, onSize: setSize, page, size, total };
+  const commonCardProps = {
+    loaded,
+    onPage: (next: number) => dispatch({ type: "pagination/pageChanged", page: next }),
+    onSize: (next: number) => dispatch({ type: "pagination/sizeChanged", size: next }),
+    page,
+    size,
+    total,
+  };
   const totalAll = TABS.reduce((sum, item) => sum + (counts[item.key] ?? 0), 0);
 
   const searchBox = (
     <AssetDslSearch
       query={query}
-      onChange={setQuery}
+      onChange={(next) => dispatch({ type: "queryChanged", query: next })}
       loading={loading}
       error={dslError}
       count={dslMode ? total : undefined}
@@ -485,27 +459,29 @@ export function AssetsTab({ taskId }: { taskId: string }) {
   );
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-card/90 px-4 py-4 shadow-sm sm:px-5">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold">{tr("测试资产", "Test assets")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{tr(`当前任务关联了 ${totalAll} 项资产`, `${totalAll} assets linked to this task`)}</p>
+          <h2 className="font-medium text-sm">{t("Test assets")}</h2>
+          <p className="text-muted-foreground text-xs">
+            {t("This task is linked to {count} assets in total", { count: totalAll })}
+          </p>
         </div>
-        <Button size="sm" onClick={() => setAddOpen(true)}>
+        <Button size="sm" onClick={() => dispatch({ type: "dialogsChanged", patch: { addOpen: true } })}>
           <PlusIcon data-icon="inline-start" />
-          {tr("添加测试资产", "Add test assets")}
+          {t("Add test assets")}
         </Button>
       </div>
 
       <Tabs
         value={tab}
-        onValueChange={(value) => setTab(value as NewAssetType)}
-        className="flex min-h-0 min-w-0 flex-1 flex-col gap-3"
+        onValueChange={(value) => dispatch({ type: "tabChanged", tab: value as NewAssetType })}
+        className="flex min-h-0 flex-1 flex-col gap-2"
       >
-        <div className="min-w-0 overflow-x-auto overflow-y-hidden pb-1">
-          <TabsList className="h-auto min-w-max gap-1 rounded-lg bg-muted/60 p-1">
+        <div className="overflow-x-auto overflow-y-hidden">
+          <TabsList className="w-max">
             {TABS.map((item) => (
-              <TabsTrigger key={item.key} value={item.key} className="gap-2 rounded-md px-3 py-2 text-sm">
+              <TabsTrigger key={item.key} value={item.key}>
                 <item.icon data-icon="inline-start" />
                 {item.label}
                 <span className="text-muted-foreground tabular-nums">{counts[item.key] ?? 0}</span>
@@ -517,7 +493,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
         {searchBox}
 
         <TabsContent value="root_domain" className="mt-0 flex min-h-0 flex-1 flex-col">
-          <AssetCard cols={["Domain", "ICP record", "Source", "Actions"]} {...commonCardProps}>
+          <AssetCard cols={[t("Domain"), t("ICP record"), t("Source"), t("Actions")]} {...commonCardProps}>
             {rows.map((asset) => (
               <TableRow key={asset.id}>
                 <TableCell className="font-medium font-mono text-xs">{asset.domain}</TableCell>
@@ -532,7 +508,10 @@ export function AssetsTab({ taskId }: { taskId: string }) {
         </TabsContent>
 
         <TabsContent value="ip" className="mt-0 flex min-h-0 flex-1 flex-col">
-          <AssetCard cols={["IP", tr("C 段", "C segment"), tr("绑定域名", "Linked domains"), tr("开放端口", "Open ports"), tr("来源", "Source"), tr("操作", "Actions")]} {...commonCardProps}>
+          <AssetCard
+            cols={["IP", t("C segment"), t("Bound domains"), t("Open ports"), t("Source"), t("Actions")]}
+            {...commonCardProps}
+          >
             {rows.map((asset) => (
               <TableRow key={asset.id}>
                 <TableCell className="font-medium font-mono text-xs">{asset.ip}</TableCell>
@@ -558,7 +537,10 @@ export function AssetsTab({ taskId }: { taskId: string }) {
         </TabsContent>
 
         <TabsContent value="subdomain" className="mt-0 flex min-h-0 flex-1 flex-col">
-          <AssetCard cols={[tr("域名", "Domain"), tr("根域名", "Root domain"), tr("记录类型", "Record type"), tr("记录值", "Record value"), tr("来源", "Source"), tr("操作", "Actions")]} {...commonCardProps}>
+          <AssetCard
+            cols={[t("Domain"), t("Root domain"), t("Record type"), t("Record value"), t("Source"), t("Actions")]}
+            {...commonCardProps}
+          >
             {rows.map((asset) => (
               <TableRow key={asset.id}>
                 <TableCell className="font-medium font-mono text-xs">{asset.domain}</TableCell>
@@ -577,7 +559,10 @@ export function AssetsTab({ taskId }: { taskId: string }) {
         </TabsContent>
 
         <TabsContent value="app" className="mt-0 flex min-h-0 flex-1 flex-col">
-          <AssetCard cols={["App", "Address", "Category", "Title", "Fingerprints", "Source", "Actions"]} {...commonCardProps}>
+          <AssetCard
+            cols={[t("App"), t("Address"), t("Category"), t("Title"), t("Fingerprints"), t("Source"), t("Actions")]}
+            {...commonCardProps}
+          >
             {rows.map((asset) => (
               <TableRow key={asset.id}>
                 <TableCell className="max-w-48 truncate font-medium text-xs">{asset.app_name || "—"}</TableCell>
@@ -600,7 +585,16 @@ export function AssetsTab({ taskId }: { taskId: string }) {
 
         <TabsContent value="service" className="mt-0 flex min-h-0 flex-1 flex-col">
           <AssetCard
-            cols={[tr("地址 / 服务", "Address / service"), tr("状态码", "Status code"), tr("标题", "Title"), tr("响应大小", "Response size"), tr("指纹", "Fingerprint"), tr("认证", "Authentication"), tr("来源", "Source"), tr("操作", "Actions")]}
+            cols={[
+              t("Address / service"),
+              t("Status code"),
+              t("Title"),
+              t("Response size"),
+              t("Fingerprints"),
+              t("Auth"),
+              t("Source"),
+              t("Actions"),
+            ]}
             {...commonCardProps}
           >
             {rows.map((asset) => {
@@ -616,7 +610,10 @@ export function AssetsTab({ taskId }: { taskId: string }) {
                   <TableCell>
                     {asset.status_code != null ? (
                       <span
-                        className={cn("font-mono font-semibold text-xs tabular-nums", statusTone(asset.status_code))}
+                        className={cn(
+                          "font-mono font-semibold text-xs tabular-nums",
+                          httpStatusTone(asset.status_code),
+                        )}
                       >
                         {asset.status_code}
                       </span>
@@ -625,7 +622,9 @@ export function AssetsTab({ taskId }: { taskId: string }) {
                     )}
                   </TableCell>
                   <TableCell className="max-w-48 truncate text-xs">{asset.page_title || "—"}</TableCell>
-                  <TableCell className="text-xs tabular-nums">{fmtBytes(asset.content_length)}</TableCell>
+                  <TableCell className="text-xs tabular-nums">
+                    {formatBytes(asset.content_length, { empty: "—" })}
+                  </TableCell>
                   <TableCell>
                     <Chips items={asset.technologies ?? []} />
                   </TableCell>
@@ -641,7 +640,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
                             className="inline-flex items-center gap-1 text-[11px]"
                           >
                             <KeyRoundIcon className="size-3 text-muted-foreground" />
-                            <span className="font-mono">{item.type || item.username || "Auth"}</span>
+                            <span className="font-mono">{item.type || item.username || t("Auth")}</span>
                           </span>
                         );
                       })
@@ -658,7 +657,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
         </TabsContent>
 
         <TabsContent value="endpoint" className="mt-0 flex min-h-0 flex-1 flex-col">
-          <AssetCard cols={[tr("方法", "Method"), tr("完整 URL", "Full URL"), tr("参数", "Parameters"), tr("来源", "Source"), tr("操作", "Actions")]} {...commonCardProps}>
+          <AssetCard cols={[t("Method"), t("Full URL"), t("Params"), t("Source"), t("Actions")]} {...commonCardProps}>
             {rows.map((asset) => (
               <TableRow key={asset.id}>
                 <TableCell className="w-16">
@@ -686,19 +685,31 @@ export function AssetsTab({ taskId }: { taskId: string }) {
         </TabsContent>
       </Tabs>
 
-      <AddTaskAssetsSheet onAttached={refresh} onOpenChange={setAddOpen} open={addOpen} taskId={taskId} />
+      <AddTaskAssetsSheet
+        onAttached={refresh}
+        onOpenChange={(open) => dispatch({ type: "dialogsChanged", patch: { addOpen: open } })}
+        open={addOpen}
+        taskId={taskId}
+      />
 
-      <AlertDialog open={Boolean(removeTarget)} onOpenChange={(open) => !open && !removing && setRemoveTarget(null)}>
+      <AlertDialog
+        open={Boolean(removeTarget)}
+        onOpenChange={(open) =>
+          !open && !removing && dispatch({ type: "dialogsChanged", patch: { removeTarget: null } })
+        }
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{tr("从当前任务移除？", "Remove from current task?")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("Remove from this task?")}</AlertDialogTitle>
             <AlertDialogDescription className="[overflow-wrap:anywhere]">
-              {removeTarget ? tr(`从当前任务的测试资产中移除「${assetLabel(removeTarget)}」。`, `Remove "${assetLabel(removeTarget)}" from this task\u0027s test assets.`) : ""}
-              {tr("保留全局资产、关联流量及历史黑板锚点。", "Global assets, linked traffic and historical blackboard anchors are preserved.")}
+              {removeTarget
+                ? `${t('Remove "{label}" from this task\'s test assets.', { label: assetLabel(removeTarget) })} `
+                : ""}
+              {t("Global assets, linked traffic, and historical blackboard anchors are kept.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={removing}>{tr("取消", "Cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={removing}>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={removing}
@@ -708,7 +719,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
               }}
             >
               {removing ? <Spinner data-icon="inline-start" /> : <Trash2Icon data-icon="inline-start" />}
-              {removing ? "Removing" : "Remove"}
+              {removing ? t("Removing") : t("Remove")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

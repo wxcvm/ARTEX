@@ -2,8 +2,11 @@ package agent
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Autumn-27/artex/db"
@@ -19,9 +22,11 @@ import (
 
 // ChatAgent is the generic, task-independent conversational runner behind the chat
 // page. It generalizes MainAgent.Chat: any agent (built-in OR a custom one, by
-// key) can be chatted with, multi-turn history resumed from the transcript. It is
-// a PURE ASSISTANT — base tools are the SDK DefaultTools (Bash/Read/Write/Edit/
-// LS/Glob/Grep) plus whatever skills/MCP the key is made visible; NO pentest
+// key) can be chatted with, multi-turn history resumed from the transcript.
+// Execution chat agents (solo pentest, custom assistants) start with the SDK
+// DefaultTools (Bash/Read/Write/Edit/LS/Glob/Grep) plus WebFetch and visible
+// skills/MCP. Orchestration chat agents (auto) get no DefaultTools and no
+// WebFetch — only their bound orchestration/platform/domain tools. NO pentest
 // graph/task context is injected (that stays exclusive to MainAgent).
 type ChatAgent struct {
 	prov           llm.Provider
@@ -34,8 +39,8 @@ type ChatAgent struct {
 	webSearch      WebSearchOpts
 	guard          *guard.Guard // optional; nil disables intercept hooks for chat
 	nonStreamingFn func() bool  // resolver: use non-streaming (Complete) path? (nil = streaming)
-	maxTokensFn    func() int   // resolver: per-reply output cap (nil/0 = send no cap)
 	noaEnabledFn   func() bool  // resolver: use experimental noa compaction? (nil = off)
+	maxTokensFn    func() int   // resolver: per-reply output cap (nil/0 = send no cap)
 }
 
 func NewChatAgent(prov llm.Provider, model, workDir string, tx *transcript.Store, window int) *ChatAgent {
@@ -47,6 +52,11 @@ func NewChatAgent(prov llm.Provider, model, workDir string, tx *transcript.Store
 func (c *ChatAgent) SetNonStreaming(fn func() bool) { c.nonStreamingFn = fn }
 
 func (c *ChatAgent) nonStreaming() bool { return c.nonStreamingFn != nil && c.nonStreamingFn() }
+
+// SetNoaEnabled wires a resolver deciding whether chat runs use the experimental
+// noa context-compression mechanism. nil/unset = off (built-in compaction). Read
+// per run so the settings toggle takes effect without rebuilding the agent.
+func (c *ChatAgent) SetNoaEnabled(fn func() bool) { c.noaEnabledFn = fn }
 
 // SetMaxTokens wires a resolver for the per-reply output cap. nil/unset or 0 =
 // send no cap and let the endpoint decide. Read per run, like nonStreaming.
@@ -70,11 +80,6 @@ func (c *ChatAgent) SetWebSearch(o WebSearchOpts) { c.webSearch = o }
 // agent. Must be called before Chat; safe to call multiple times.
 func (c *ChatAgent) SetGuard(g *guard.Guard) { c.guard = g }
 
-// SetNoaEnabled wires a resolver deciding whether chat runs use the experimental
-// noa context compaction (norma v0.4). nil/unset = off (built-in compaction).
-// Read per run, like nonStreaming: toggling affects only later runs.
-func (c *ChatAgent) SetNoaEnabled(fn func() bool) { c.noaEnabledFn = fn }
-
 // chatWorkDirSpec returns a working-directory notice appended to every chat
 // agent's system prompt. Mirrors artifactSpec but without pentest-specific
 // wording ("payload", "capture response bodies") that would be odd in a general assistant.
@@ -82,25 +87,56 @@ func chatWorkDirSpec(workDir string) string {
 	return "\n\n**File output rules**: whenever you need to write a file, write it to the working directory " + workDir + " (this is the default CWD — relative paths land here, and you may also use this absolute path) — do not write to /tmp or other absolute paths."
 }
 
-// pentestSessionRules 是独立渗透 agent 的代码固定会话/隧道指引。该 agent 现在
-// 绑定了 register_session/session_*/tunnel_* 工具，但它的提示词是早先版本、从没
-// 提过会话；不加这段模型会继续用 Bash 手搓协议（任务 588 的教训）。
-const pentestSessionRules = "\n\n**【会话与隧道】**：拿到 shell 先 register_session 登记（形态/URL/口令或密钥）；" +
-	"跨回合或别的 agent 留下的会话，先 list_sessions 拿 session_id，再 session_exec/session_read/session_write/session_recon；" +
-	"要出内网先 tunnel_probe 实测，再 tunnel_deploy（chisel/suo5），不要用 Bash 起裸隧道；" +
-	"safe_mode 目标 shell 被禁时改用 session_eval 跑 PHP 代码。"
+// isOrchestrationChatAgent reports whether a chat agent key is a pure
+// orchestrator that dispatches work through platform/task tools instead of
+// running shell, file, or HTTP tools itself.
+func isOrchestrationChatAgent(agentKey string) bool {
+	return agentKey == "auto"
+}
 
 // chatSystem renders the DB-managed prompt body for agentKey. Custom agents have
 // no per-key in-code default, so DefaultAssistantPrompt is the render fallback.
+// Every chat agent, built-in or custom, can read target-derived content (via
+// WebFetch/Bash or task traces/findings), so all of them get the code-owned
+// untrusted-content tail after the editable body. Execution chat agents also get
+// the session working-directory notice and active noise profile guidance.
 func chatSystem(agentKey, dataDir, workDir string) string {
-	// armorBlock(破甲模式)：自定义执行类 agent（渗透测试 / 破甲助手 等）由操作员在
-	// 【系统 → Agent】逐个打开开关后注入；规划/主控类角色由 server 侧 resolver 拒绝，
-	// 这里只按 key 取值，空串即不注入。
 	body := renderSystem(agentKey, DefaultAssistantPrompt, chatVars{DataDir: dataDir, Now: nowStr()})
 	if agentKey == "pentest" {
 		body += pentestSessionRules
 	}
-	return body + chatWorkDirSpec(workDir) + armorBlock(agentKey)
+	body += untrustedContentTail(body)
+	if isOrchestrationChatAgent(agentKey) {
+		return body + armorBlock(agentKey)
+	}
+	return body + chatWorkDirSpec(workDir) + noiseProfileBlock() + armorBlock(agentKey)
+}
+
+// pentestSessionRules is the code-owned session/tunnel discipline of the
+// standalone pentest agent. That agent now has register_session/session_*/
+// tunnel_* bound, but its prompt predates sessions: without this tail the model
+// keeps hand-rolling protocols in Bash (the lesson of task 588).
+const pentestSessionRules = "\n\n**Sessions and tunnels**: after getting a shell, register it with register_session (form/URL/password or key); for a session left by an earlier turn or another agent, call list_sessions for its session_id, then session_exec/session_read/session_write/session_recon; to reach an intranet, probe first with tunnel_probe, then deploy with tunnel_deploy (chisel/suo5) — do not start a bare tunnel in Bash; when a safe_mode target forbids shell, run PHP with session_eval."
+
+// chatBaseTools returns the built-in base tool set for a chat agent before
+// AugmentTools runs. Orchestration agents (auto) get no SDK DefaultTools so they
+// dispatch via platform/task tools instead of executing commands themselves.
+func chatBaseTools(agentKey, workDir string) []actool.CoreTool {
+	if isOrchestrationChatAgent(agentKey) {
+		return nil
+	}
+	return defaultTools(workDir) // file tools confined to sessionWorkDir (filetools.go)
+}
+
+// assembleChatTools builds the final tool list for a chat agent run.
+func assembleChatTools(ctx context.Context, agentKey, workDir, proxyAddr, proxyCACert string, tb *TaskBinding) ([]actool.CoreTool, DeferredInfo, func()) {
+	// A task-bound conversation gets the per-task domain tools first (see chatTaskTools).
+	base := append(chatTaskTools(agentKey, tb), chatBaseTools(agentKey, workDir)...)
+	tools, def, cleanup := AugmentTools(ctx, agentKey, base)
+	if !isOrchestrationChatAgent(agentKey) {
+		tools = withWebFetch(ctx, tools, proxyAddr, proxyCACert) // WebFetch: routed through the recording proxy for tracing; loads the proxy CA to verify MITM-resigned HTTPS certificates; every redirect hop is gated
+	}
+	return tools, def, cleanup
 }
 
 // chatVars carries the runtime variables a custom agent's prompt may reference.
@@ -108,6 +144,33 @@ func chatSystem(agentKey, dataDir, workDir string) string {
 // universal ones; any other {{.X}} fails to render and falls back to
 // DefaultAssistantPrompt.
 type chatVars struct{ DataDir, Now string }
+
+const maxChatSessionID = 64
+
+// validChatSessionID is the session-directory name contract. Production uses
+// "conv-" plus a decimal id; tests use hyphenated suffixes. Path separators
+// and ".." are rejected so Join cannot leave <workDir>/sessions.
+func validChatSessionID(id string) bool {
+	if id == "" || len(id) > maxChatSessionID {
+		return false
+	}
+	for i := 0; i < len(id); i++ {
+		c := id[i]
+		switch {
+		case c >= 'A' && c <= 'Z', c >= 'a' && c <= 'z', c >= '0' && c <= '9', c == '_', c == '-':
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+func sessionDirInside(workDir, sessionWorkDir string) bool {
+	base := filepath.Clean(filepath.Join(workDir, "sessions"))
+	clean := filepath.Clean(sessionWorkDir)
+	sep := string(os.PathSeparator)
+	return clean == base || strings.HasPrefix(clean, base+sep)
+}
 
 // Chat runs ONE turn of a conversation with the agent identified by agentKey,
 // resuming prior history keyed by sessionID. maxTurns is the per-turn agent step
@@ -122,13 +185,16 @@ func (c *ChatAgent) Chat(ctx context.Context, agentKey, sessionID, message strin
 	return c.chat(ctx, agentKey, sessionID, message, maxTurns, maxDuration, webSearch, emit, nil)
 }
 
-// ChatInTask 与 Chat 相同，但把这次会话挂到某个任务上（TaskBinding）。
+// ChatInTask is Chat bound to one task (TaskBinding).
 //
-// 为什么需要：触发式专家（on_finding / on_tool_call / 目标 / 超时 / 任务创建触发）是
-// 为**某个任务**被唤醒的——它必须能把结论写回那个任务的探索图（record_fact /
-// insert_assets / report_finding / add_task_scope …）。而这些落库工具都绑在 per-task
-// ToolSet 上，走普通 Chat 时工具表只会注入「服务器级注册表」的空副本，所有落库工具一律
-// 回「需要任务上下文」——专家的产出就此丢失（实测：漏洞利用专家只能把结论写在对话里）。
+// Why it exists: trigger-based specialists (on_finding / on_tool_call / target /
+// timeout / task-created) are woken for a task and must write conclusions back
+// into that task's exploration graph (record_fact / insert_assets /
+// report_finding / add_task_scope …). Those write tools live on the per-task
+// ToolSet; a plain Chat only injects the server-level registry's empty copy, so
+// every graph write answers "requires a task context" and the specialist's
+// output is lost (observed: the exploit specialist could only put findings in
+// the reply text).
 func (c *ChatAgent) ChatInTask(ctx context.Context, agentKey, sessionID, message string, maxTurns int, maxDuration time.Duration, webSearch bool, emit func(db.Activity), tb *TaskBinding) (string, error) {
 	return c.chat(ctx, agentKey, sessionID, message, maxTurns, maxDuration, webSearch, emit, tb)
 }
@@ -140,28 +206,54 @@ func (c *ChatAgent) chat(ctx context.Context, agentKey, sessionID, message strin
 		ws.Enabled = false
 	}
 
+	if !validChatSessionID(sessionID) {
+		return "", fmt.Errorf("invalid session id %q", sessionID)
+	}
 	// Per-session working directory: <workDir>/sessions/<sessionID>/
 	// Isolates file writes across conversations, mirroring how workers use i<intentID>/.
 	sessionWorkDir := filepath.Join(c.workDir, "sessions", sessionID)
-	_ = os.MkdirAll(sessionWorkDir, 0o755)
+	if !sessionDirInside(c.workDir, sessionWorkDir) {
+		return "", fmt.Errorf("invalid session id %q", sessionID)
+	}
+	// Sandboxed retests share the runner's task workspace with file tools. Bind
+	// this exception to the retester, conversation, and exact task directory;
+	// ordinary conversations keep the sessions/ boundary above.
+	if info, ok := SandboxRunInfoFromContext(ctx); ok && strings.HasPrefix(info.TaskID, "retest-") {
+		raw, isConversation := strings.CutPrefix(sessionID, "conv-")
+		id, err := strconv.ParseInt(raw, 10, 64)
+		taskID := "retest-" + raw
+		taskDir := filepath.Join(c.workDir, "tasks", taskID)
+		if agentKey != db.FindingRetestAgentKey || !isConversation ||
+			err != nil || id <= 0 || strconv.FormatInt(id, 10) != raw ||
+			info.TaskID != taskID || info.TaskDir != taskDir {
+			return "", fmt.Errorf("invalid retest workspace for session %q", sessionID)
+		}
+		sessionWorkDir = taskDir
+	}
+	// A run directory like the task ones, created the same way (makeRunDir).
+	makeRunDir(c.workDir, sessionWorkDir)
 	ctx = intercept.WithReviewWorkingDirectory(ctx, sessionWorkDir)
 
-	// Pure assistant: DefaultTools as the base; AugmentTools layers in the key's
-	// visible skills/MCP and lets the DB tools table filter/override. DefaultTools
-	// have no tools-table rows, so they always pass through.
-	// 任务绑定的会话把 per-task 领域工具放在最前（见 chatTaskTools 的注释）。
-	base := append(chatTaskTools(agentKey, tb), actool.DefaultTools()...)
+	// Execution chat agents start with DefaultTools + WebFetch; orchestration
+	// agents (auto) receive only the orchestration/domain tools wired by
+	// AugmentTools / ToolResolve.
 	ctx = WithRunInfo(ctx, runInfoFor(sessionID, tb))
-	tools, def, cleanup := AugmentTools(ctx, agentKey, base)
+	tools, def, cleanup := assembleChatTools(ctx, agentKey, c.workDir, c.proxyAddr, c.proxyCACert, tb)
 	defer cleanup()
 
-	// 任务触发的专家运行：系统提示里明说结论要落库。只把工具放出来还不够——模型有
-	// 自己的"这是聊天"惯性，实测（工具不可用之前）它会把结论全写进回复正文里。
-	sysBody := chatSystem(agentKey, c.workDir, sessionWorkDir)
-	if tb != nil && tb.Store != nil {
-		sysBody += taskBindingNote(tb.TaskID)
+	var bashEnv []string
+	if !isOrchestrationChatAgent(agentKey) {
+		bashEnv = proxyEnv(c.proxyAddr, c.proxyCACert) // Bash subcommands go through the proxy + trust the CA by default
 	}
-	system, boundary := deferredSystem(sysBody, def)
+
+	systemPrompt := chatSystem(agentKey, c.workDir, sessionWorkDir)
+	if tb != nil && tb.Store != nil {
+		systemPrompt += taskBindingNote(tb.TaskID)
+	}
+	if info, ok := SandboxRunInfoFromContext(ctx); ok && strings.HasPrefix(info.TaskID, "retest-") {
+		systemPrompt += "\n**Sandbox paths**: Bash runs in /workspace, which is the same directory as the file-tool working directory above. Prefer relative paths when sharing files between Bash and file tools; their absolute path prefixes differ."
+	}
+	system, boundary := deferredSystem(systemPrompt, def)
 	opts := agentcore.Options{
 		Provider:        c.prov,
 		SystemPrompt:    system,
@@ -170,42 +262,48 @@ func (c *ChatAgent) chat(ctx context.Context, agentKey, sessionID, message strin
 		DeferredTools:   def.Deferred,
 		UnlockSet:       def.Unlock,
 		PermissionMode:  permission.ModeBypass,
-		EnableWebFetch:  true, // routed through the recording proxy for tracing; loads the proxy CA to verify MITM-resigned HTTPS certificates
-		WebFetchProxy:   c.proxyAddr,
-		WebFetchCACert:  c.proxyCACert,
 		// Web search (optional). ddgs needs no key; brave-free needs BraveKey; tavily needs TavilyKey.
 		// WebSearchProxy is a dedicated egress proxy (http/https/socks5), unrelated to the traffic-recording MITM proxy; empty = direct.
 		EnableWebSearch:       ws.Enabled,
 		WebSearchBackend:      ws.Backend,
 		BraveSearchAPIKey:     ws.BraveKey,
 		TavilySearchAPIKey:    ws.TavilyKey,
+		KeenableSearchAPIKey:  ws.KeenableKey,
+		KeenableSearchTitle:   KeenableSearchTitle,
 		DeepSeekSearchBaseURL: ws.DeepSeekBaseURL,
 		DeepSeekSearchAPIKey:  ws.DeepSeekAPIKey,
 		DeepSeekSearchModel:   ws.DeepSeekModel,
 		WebSearchProxy:        ws.Proxy,
-		BashEnv:               proxyEnv(c.proxyAddr, c.proxyCACert), // Bash subcommands go through the proxy + trust the CA by default
+		BashEnv:               bashEnv,
 		WorkingDir:            sessionWorkDir,
 		MaxTurns:              maxTurns,
 		MaxDuration:           maxDuration,
 		Compaction:            compactionConfig(c.window),
 		Todos:                 actool.NewTodoStore(),
-		// large tool output spills to cmd-output/ under the session dir.
+		// large tool output spills to cmd-output/ under the session dir, or to the
+		// session's spill directory (spill.go).
 		// the truncation cap uses the SDK default (30000 chars of tool.Capture).
-		ToolOutputDir: filepath.Join(sessionWorkDir, "cmd-output"),
+		ToolOutputDir: SessionToolOutputDir(c.workDir, sessionID, sessionWorkDir),
 		// hitting the budget (steps) → the SDK runs wrap-up: output a one-line summary. The prompt and
 		// wrap-up rounds are editable in the backend per agent key
 		// (each custom agent gets its own copy; empty/0 uses the generic default: 10 rounds).
-		Settlement:              wrapupSettlement(agentKey, nil),
-		NonStreaming:            c.nonStreaming(),           // when this profile selects non-streaming, use Provider.Complete
-		MaxTokens:               c.maxTokens(),              // 0 = send no cap, the server's default decides
-		UntrustedOutputBoundary: untrustedBoundaryEnabled(), // enabled by default; set ARTEX_UNTRUSTED_BOUNDARY=0 to opt out
+		Settlement:   wrapupSettlement(agentKey, nil),
+		NonStreaming: c.nonStreaming(), // when this profile selects non-streaming, use Provider.Complete
+		MaxTokens:    c.maxTokens(),    // 0 = send no cap, the server's default decides
+
+		// On by default; ARTEX_UNTRUSTED_BOUNDARY=0 opts out: nonce-frame tool output as untrusted data.
+		UntrustedOutputBoundary: untrustedBoundaryEnabled(),
 	}
 	if c.guard != nil {
 		opts.Hooks = c.guard.Hooks()
 	}
+	opts.Hooks = SpillHooks(opts.Hooks, opts.ToolOutputDir)
+	// The session id is the provider-side identity (session header, usage metering)
+	// with or without persistence; Norma only puts it on ctx when it writes a transcript.
+	opts.SessionID = sessionID
+	ctx = transcript.WithSessionID(ctx, opts.SessionID)
 	if c.tx != nil { // persist raw human↔AI conversation; one accumulating file per thread
 		opts.Transcript = c.tx
-		opts.SessionID = sessionID
 	}
 	// experimental feature: when enabled, noa takes over context compression (archive centralized under <workDir>/noa/<SessionID>, persistent).
 	enableNoa(&opts, c.noaEnabledFn, c.workDir, "chat-"+sessionID, noaWarn("chat-"+sessionID))
@@ -213,12 +311,13 @@ func (c *ChatAgent) chat(ctx context.Context, agentKey, sessionID, message strin
 	runnerDone := toolrunner.Configure(&opts)
 	defer runnerDone()
 	ctx = attachSideCapture(ctx, &opts)
-	s := agentcore.NewSession(opts)
+	s := newSession(opts)
 	defer s.Close()
 	// reload prior conversation so the agent has context across turns (each Chat is
 	// a fresh session). First turn: no file yet → Resume loads nothing and proceeds.
+	// A corrupt or unreadable transcript stops the turn before any model or tool call.
 	if c.tx != nil {
-		if err := resumeRecordedSession(s, sessionID); err != nil {
+		if err := resumeSession(s, opts.SessionID); err != nil {
 			return "", err
 		}
 	}

@@ -33,10 +33,14 @@ type LessonEvaluation struct {
 // "none" means no recorded lesson exposure, not a randomized control.
 // A task that was both shadowed and injected has its own "mixed" group.
 func (d *DB) TaskLessonEvaluation(ctx context.Context, taskID int64) (LessonEvaluation, error) {
-	categoryID, companyID, err := taskLessonScope(ctx, d, taskID)
+	categoryID, companyIDs, err := taskLessonScope(ctx, d, taskID)
 	if err != nil {
 		return LessonEvaluation{}, err
 	}
+	// Upstream scopes lessons to a set of companies; this evaluation compares
+	// one company at a time. A task linked to several companies is evaluated as
+	// the generic (company 0) bucket rather than silently picking one.
+	companyID := lessonExtractCompanyID(companyIDs)
 	result := LessonEvaluation{
 		TaskID: taskID, CategoryID: categoryID, CompanyID: companyID,
 		Groups: []LessonEvaluationGroup{},

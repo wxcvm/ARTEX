@@ -47,8 +47,8 @@ const (
 	SessionAlive = "alive"
 	SessionDead  = "dead"
 
-	// secretPrefix 标记密文格式版本：gcm1:<base64(nonce|ciphertext)>。
-	secretPrefix = "gcm1:"
+	// sessionSecretPrefix 标记密文格式版本：gcm1:<base64(nonce|ciphertext)>。
+	sessionSecretPrefix = "gcm1:"
 )
 
 // SessionSecretKey 由 master key(jwt.key 内容）派生会话加密密钥：
@@ -86,7 +86,7 @@ func (s *SessionStore) encrypt(plain []byte) (string, error) {
 	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
 		return "", err
 	}
-	return secretPrefix + base64.StdEncoding.EncodeToString(gcm.Seal(nonce, nonce, plain, nil)), nil
+	return sessionSecretPrefix + base64.StdEncoding.EncodeToString(gcm.Seal(nonce, nonce, plain, nil)), nil
 }
 
 func (s *SessionStore) decrypt(stored string) ([]byte, error) {
@@ -96,10 +96,10 @@ func (s *SessionStore) decrypt(stored string) ([]byte, error) {
 	if len(s.key) != 32 {
 		return nil, fmt.Errorf("会话加密密钥未初始化，无法解密")
 	}
-	if !hasPrefix(stored, secretPrefix) {
+	if !hasPrefix(stored, sessionSecretPrefix) {
 		return nil, fmt.Errorf("未知 secret 格式（缺 gcm1: 前缀）,拒绝按明文读取")
 	}
-	raw, err := base64.StdEncoding.DecodeString(stored[len(secretPrefix):])
+	raw, err := base64.StdEncoding.DecodeString(stored[len(sessionSecretPrefix):])
 	if err != nil {
 		return nil, fmt.Errorf("secret base64 解码失败: %w", err)
 	}

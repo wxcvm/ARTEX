@@ -1,13 +1,14 @@
 "use client";
 
-import { useUiLocale } from "@/lib/ui-locale.client";
-import { uiText } from "@/lib/ui-locale";
-
-
 import * as React from "react";
 
 import { toast } from "sonner";
 
+import {
+  initialLinkTrafficState,
+  linkTrafficReducer,
+  PAGE_SIZE,
+} from "@/components/_state/link-traffic-dialog.reducer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,8 +21,8 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { t } from "@/i18n";
 import { api } from "@/lib/api";
-import type { Finding, FindingsPage } from "@/lib/types";
 
 export function LinkTrafficDialog({
   trafficIds,
@@ -32,30 +33,24 @@ export function LinkTrafficDialog({
   onClose: () => void;
   onBound: () => void;
 }) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
-  const [query, setQuery] = React.useState("");
-  const [page, setPage] = React.useState(1);
-  const [data, setData] = React.useState<FindingsPage | null>(null);
-  const [selected, setSelected] = React.useState<Finding | null>(null);
-  const [error, setError] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [loading, setLoading] = React.useState(true);
+  const [state, dispatch] = React.useReducer(linkTrafficReducer, initialLinkTrafficState);
+  const { query, selected, saving: busy, error } = state;
+  const { page } = state.pagination;
+  const { items, total, loading } = state.list;
   React.useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError("");
+    dispatch({ type: "list/loadStarted" });
     const timer = setTimeout(() => {
       api
-        .findingsPage({ page, pageSize: 20, query })
+        .findingsPage({ page, pageSize: PAGE_SIZE, query })
         .then((d) => {
-          if (active) setData(d);
+          if (active) dispatch({ type: "list/loaded", items: d.items, total: d.total });
         })
         .catch((e: Error) => {
-          if (active) setError(e.message);
+          if (active) dispatch({ type: "loadFailed", error: e.message });
         })
         .finally(() => {
-          if (active) setLoading(false);
+          if (active) dispatch({ type: "list/loadFinished" });
         });
     }, 250);
     return () => {
@@ -65,20 +60,24 @@ export function LinkTrafficDialog({
   }, [query, page]);
   async function save() {
     if (!selected?.finding_id) return;
-    setBusy(true);
-    setError("");
+    dispatch({ type: "saveStarted" });
     try {
       await api.bindFindingTraffic(
         selected.finding_id,
         trafficIds.map((traffic_id) => ({ traffic_id })),
       );
-      toast.success(tr(`已将 ${trafficIds.length} 条流量关联到漏洞 #${selected.finding_id}`, `Linked ${trafficIds.length} traffic records to vulnerability #${selected.finding_id}`));
+      toast.success(
+        t("Linked {count} traffic records to vulnerability #{id}", {
+          count: trafficIds.length,
+          id: selected.finding_id,
+        }),
+      );
       onBound();
       onClose();
     } catch (e) {
-      setError((e as Error).message);
+      dispatch({ type: "saveFailed", error: (e as Error).message });
     } finally {
-      setBusy(false);
+      dispatch({ type: "saveFinished" });
     }
   }
   return (
@@ -90,20 +89,21 @@ export function LinkTrafficDialog({
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{tr("关联漏洞", "Link to vulnerability")}</DialogTitle>
-          <DialogDescription>{tr(`将选中的 ${trafficIds.length} 条流量记录保存为已有漏洞的证据。`, `Save the ${trafficIds.length} selected traffic records as evidence of an existing vulnerability.`)}</DialogDescription>
+          <DialogTitle>{t("Link to vulnerability")}</DialogTitle>
+          <DialogDescription>
+            {t("Save the {count} selected traffic records as evidence of an existing vulnerability.", {
+              count: trafficIds.length,
+            })}
+          </DialogDescription>
         </DialogHeader>
         <FieldGroup>
           <Field>
-            <FieldLabel htmlFor="link-finding-query">{tr("查找漏洞", "Find vulnerability")}</FieldLabel>
+            <FieldLabel htmlFor="link-finding-query">{t("Find vulnerability")}</FieldLabel>
             <Input
               id="link-finding-query"
-              placeholder={tr("名称 / 摘要 / 漏洞类型", "Name / summary / vulnerability class")}
+              placeholder={t("Name / summary / vulnerability class")}
               value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setPage(1);
-              }}
+              onChange={(e) => dispatch({ type: "queryChanged", query: e.target.value })}
             />
           </Field>
         </FieldGroup>
@@ -113,14 +113,14 @@ export function LinkTrafficDialog({
           </Alert>
         ) : null}
         <div className="flex max-h-[40vh] flex-col gap-2 overflow-auto" aria-busy={loading}>
-          {(data?.items ?? []).map((f) => (
+          {items.map((f) => (
             <Button
               key={f.finding_id ?? f.id}
               variant={selected?.finding_id === f.finding_id ? "secondary" : "outline"}
               className="h-auto justify-start p-3 text-left whitespace-normal"
               aria-pressed={selected?.finding_id === f.finding_id}
               disabled={busy || !f.finding_id || f.inherited}
-              onClick={() => setSelected(f)}
+              onClick={() => dispatch({ type: "findingSelected", finding: f })}
             >
               <span className="flex min-w-0 flex-col gap-1">
                 <span>
@@ -130,37 +130,42 @@ export function LinkTrafficDialog({
               </span>
             </Button>
           ))}
-          {!data?.items.length ? (
+          {!items.length ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
-              {loading ? tr("正在加载…", "Loading…") : tr("没有匹配的漏洞，请先登记漏洞", "No matching vulnerabilities; register one first")}
+              {loading ? t("Loading…") : t("No matching vulnerabilities; register one first")}
             </p>
           ) : null}
         </div>
         <div className="flex items-center justify-between gap-2">
-          <Button variant="outline" size="sm" disabled={loading || page <= 1} onClick={() => setPage((p) => p - 1)}>
-            {tr("上一页", "Previous")}
-          </Button>
-          <span className="text-xs">
-            {tr(`第 ${page} 页 · 共 ${data?.total ?? 0} 条`, `Page ${page} · ${data?.total ?? 0} total`)}
-          </span>
           <Button
             variant="outline"
             size="sm"
-            disabled={loading || page * 20 >= (data?.total ?? 0)}
-            onClick={() => setPage((p) => p + 1)}
+            disabled={loading || page <= 1}
+            onClick={() => dispatch({ type: "pagination/pageChanged", page: page - 1 })}
           >
-            {tr("下一页", "Next")}
+            {t("Previous")}
+          </Button>
+          <span className="text-xs">{t("Page {page} · {total} total", { page, total })}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={loading || page * PAGE_SIZE >= total}
+            onClick={() => dispatch({ type: "pagination/pageChanged", page: page + 1 })}
+          >
+            {t("Next")}
           </Button>
         </div>
         <p className="text-sm">
-          {selected ? tr(`已选：#${selected.finding_id} ${selected.name || selected.vulnclass}`, `Selected: #${selected.finding_id} ${selected.name || selected.vulnclass}`) : tr("请选择漏洞", "Select a vulnerability")}
+          {selected
+            ? t("Selected: #{id} {name}", { id: selected.finding_id ?? "", name: selected.name || selected.vulnclass })
+            : t("Select a vulnerability")}
         </p>
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={onClose}>
-            {tr("取消", "Cancel")}
+            {t("Cancel")}
           </Button>
           <Button disabled={busy || !selected} onClick={() => void save()}>
-            {busy ? tr("正在保存…", "Saving…") : tr("关联", "Link")}
+            {busy ? t("Saving…") : t("Link")}
           </Button>
         </DialogFooter>
       </DialogContent>

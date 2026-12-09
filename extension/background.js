@@ -8,7 +8,10 @@
 // the acceptable failure mode for a manual capture session.
 
 const FLUSH_AT = 10; // entries per batch
-const MAX_BODY = 256 * 1024; // matches the server-side ingest cap
+// JavaScript string length, in UTF-16 code units, not bytes. The server
+// ingest cap is 256 KiB of bytes and remains the backstop.
+const MAX_BODY = 256 * 1024;
+const MAX_TRACKED = 500; // unfinished requests kept in memory
 const SKIP_MIME = ["image/", "font/", "audio/", "video/", "application/octet-stream"];
 
 let activeFlush = null;
@@ -122,10 +125,18 @@ function truncate(s) {
 }
 
 async function queueExchange(info, response, skipResponseBody = false) {
-  // Chrome CDP Network.Headers is a JSON object, not a HAR header array.
-  const respHeaders = Object.fromEntries(
-    Object.entries(response.headers || {}).map(([name, value]) => [name.toLowerCase(), String(value)])
-  );
+  // CDP hands back response.headers as a plain object (dict), not an array of
+  // {name,value} records; iterating it with for...of throws "object is not
+  // iterable" and no exchange is ever queued. Accept both shapes.
+  const respHeaders = {};
+  const rawHeaders = response.headers || {};
+  if (Array.isArray(rawHeaders)) {
+    for (const h of rawHeaders) {
+      if (h && h.name != null) respHeaders[String(h.name).toLowerCase()] = String(h.value);
+    }
+  } else {
+    for (const [k, v] of Object.entries(rawHeaders)) respHeaders[String(k).toLowerCase()] = String(v);
+  }
   const mime = respHeaders["content-type"] || "";
 
   let reqBody = truncate(info.postData || "");
@@ -221,13 +232,18 @@ function retainUnfinishedRequests() {
 chrome.debugger.onEvent.addListener((source, method, params) => {
   if (!session.capturing || !source.tabId || source.tabId !== session.tabId) return;
   if (method === "Network.requestWillBeSent") {
+    const postData = truncate(params.request.postData || "");
+    if (!session.requests.has(params.requestId) && session.requests.size >= MAX_TRACKED) {
+      const oldest = session.requests.keys().next().value;
+      session.requests.delete(oldest);
+    }
     session.requests.set(params.requestId, {
       requestId: params.requestId,
       captureId: session.captureId,
       method: params.request.method,
       url: params.request.url,
       headers: params.request.headers,
-      postData: params.request.postData || "",
+      postData,
     });
   } else if (method === "Network.responseReceived") {
     const info = session.requests.get(params.requestId);

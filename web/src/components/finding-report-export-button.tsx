@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { ReportTemplateSelect } from "@/components/report-template-manager";
 import { buildFindingReportMarkdown, collectFindingReport, findingReportFilename } from "@/lib/finding-report-export";
+import { getToken } from "@/lib/api-fetch";
+import { downloadFilename } from "@/lib/download-filename";
 
 export function FindingReportExportButton({ findingId, contextTask }: { findingId: string; contextTask?: string }) {
   const locale = useUiLocale();
@@ -52,7 +54,30 @@ export function FindingReportExportButton({ findingId, contextTask }: { findingI
     busy.current = true;
     setLoading(true);
     try {
-      await api.exportFindings({ format: "docx", scope: "selected", ids: [findingId], locale, layout: "professional", template });
+      // The upstream export method dropped the single-finding Word format, so the
+      // fork component keeps its own download path against the same endpoint.
+      const params = new URLSearchParams({
+        format: "docx",
+        scope: "selected",
+        ids: findingId,
+        lang: locale,
+        layout: "professional",
+      });
+      if (template) params.set("template", template);
+      const token = getToken();
+      const r = await fetch(`/api/exploration/findings/export?${params.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!r.ok) throw new Error(`Export failed: ${r.status}`);
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = downloadFilename(r.headers.get("Content-Disposition") ?? "", `finding-report-${findingId}.docx`);
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast.success(tr("Word 报告已导出", "Word report exported"));
     } catch (error) {
       toast.error(tr("导出失败：", "Export failed: ") + (error instanceof Error ? error.message : tr("请重试", "Please retry")));

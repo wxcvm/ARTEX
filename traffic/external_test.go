@@ -68,81 +68,18 @@ func TestRecordExternalRejectsBadInput(t *testing.T) {
 		{Method: "GET", URL: "not a url"},
 		{Method: "GET", URL: ""},
 		{Method: "", URL: "https://api.example.com/"},
+		{Method: "GET\r\nX-Injected: 1", URL: "https://api.example.com/"},
+		{Method: "GET", URL: "https://api.example.com/", RequestHeaders: map[string]string{"X-Bad\nName": "1"}},
+		{Method: "GET", URL: "https://api.example.com/", RequestHeaders: map[string]string{"x-ok": "one\r\ntwo"}},
+		{Method: "GET", URL: "https://api.example.com/", ResponseHeaders: map[string]string{"x-capture": "ok\r\nX-Forged-Header: injected"}},
+		{Method: "GET", URL: "https://api.example.com/", ResponseHeaders: map[string]string{"x-nul": "a\x00b"}},
 	}
 	for i, c := range cases {
 		if err := tr.RecordExternal(c); err == nil {
 			t.Fatalf("case %d: expected an error for %+v", i, c)
 		}
 	}
-}
-
-func TestRecordExternalPreservesUnobservedStatus(t *testing.T) {
-	tr, _ := openTraffic(t)
-	for _, e := range []ExternalExchange{
-		{Method: "GET", URL: "https://example.invalid/unobserved", ResponseBody: "partial capture"},
-		{Method: "GET", URL: "https://example.invalid/observed", Status: 200, ResponseBody: "ok"},
-	} {
-		if err := tr.RecordExternal(e); err != nil {
-			t.Fatal(err)
-		}
-	}
-	rows, total, err := tr.Page(PageQuery{Status: "0", RespMin: -1, RespMax: -1}, 0, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if total != 1 || len(rows) != 1 || rows[0].Status != 0 {
-		t.Fatalf("unknown-status filter: rows=%+v total=%d", rows, total)
-	}
-	_, resp, err := tr.Get(rows[0].ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(resp, "HTTP status unavailable") || !strings.Contains(resp, "partial capture") || strings.Contains(resp, "HTTP 200") {
-		t.Fatalf("unobserved status was misrepresented: %q", resp)
-	}
-	rows, total, err = tr.Page(PageQuery{Status: "2xx", RespMin: -1, RespMax: -1}, 0, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if total != 1 || len(rows) != 1 || rows[0].Status != 200 {
-		t.Fatalf("2xx must exclude unknown status: rows=%+v total=%d", rows, total)
-	}
-}
-
-func TestRecordExternalIdempotentCaptureRetry(t *testing.T) {
-	tr, _ := openTraffic(t)
-	e := ExternalExchange{
-		CaptureID: "00000000-0000-4000-8000-000000000999", ExchangeID: "421.17",
-		Method: "GET", URL: "https://example.invalid/failed", Status: 0, ResponseBody: "first evidence",
-	}
-	duplicate, err := tr.RecordExternalWithReceipt(e)
-	if err != nil || duplicate {
-		t.Fatalf("initial capture: duplicate=%v err=%v", duplicate, err)
-	}
-	rows, total, err := tr.Page(PageQuery{CaptureID: e.CaptureID, RespMin: -1, RespMax: -1}, 0, 10)
-	if err != nil || total != 1 || len(rows) != 1 {
-		t.Fatalf("initial index: %+v %v", rows, err)
-	}
-	firstID := rows[0].ID
-	e.ResponseBody = "different payload from accidental retry"
-	duplicate, err = tr.RecordExternalWithReceipt(e)
-	if err != nil || !duplicate {
-		t.Fatalf("replay: duplicate=%v err=%v", duplicate, err)
-	}
-	rows, total, err = tr.Page(PageQuery{CaptureID: e.CaptureID, RespMin: -1, RespMax: -1}, 0, 10)
-	if err != nil || total != 1 || len(rows) != 1 || rows[0].ID != firstID || rows[0].Status != 0 {
-		t.Fatalf("replay mutated stored evidence: %+v %v", rows, err)
-	}
-	_, response, err := tr.Get(firstID)
-	if err != nil || !strings.Contains(response, "first evidence") || strings.Contains(response, "different payload") {
-		t.Fatalf("replay overwrote body: %q %v", response, err)
-	}
-	e.ExchangeID = "421.18"
-	duplicate, err = tr.RecordExternalWithReceipt(e)
-	if err != nil || duplicate {
-		t.Fatalf("distinct request: %v %v", duplicate, err)
-	}
-	if n, err := tr.Count(); err != nil || n != 2 {
-		t.Fatalf("count after distinct request: %d %v", n, err)
+	if n, _ := tr.Count(); n != 0 {
+		t.Fatalf("rejected exchanges were stored: count=%d", n)
 	}
 }

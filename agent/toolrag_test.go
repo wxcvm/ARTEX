@@ -82,12 +82,17 @@ func TestToolRAGCoreKeptAndKRespected(t *testing.T) {
 // The projection runs after ToolResolve, so a tool the binding/enabled filter
 // dropped is never selected even when it is the best lexical match.
 func TestToolRAGNeverSelectsUnboundOrDisabled(t *testing.T) {
-	oldResolve, oldAugment, oldPolicy := ToolResolve, ToolAugment, FindingTrafficBindingEnabled
-	t.Cleanup(func() { ToolResolve, ToolAugment, FindingTrafficBindingEnabled = oldResolve, oldAugment, oldPolicy })
-	ToolAugment, FindingTrafficBindingEnabled = nil, nil
+	oldResolve, oldAugment, oldPolicy := ToolResolve(), ToolAugment(), FindingTrafficBindingEnabled()
+	t.Cleanup(func() {
+		SetToolResolve(oldResolve)
+		SetToolAugment(oldAugment)
+		SetFindingTrafficBindingEnabled(oldPolicy)
+	})
+	SetToolAugment(nil)
+	SetFindingTrafficBindingEnabled(nil)
 	t.Setenv(toolRAGEnv, "on")
 	t.Setenv(toolRAGTopKEnv, "2")
-	ToolResolve = func(_ context.Context, _ string, in []actool.CoreTool) []actool.CoreTool {
+	SetToolResolve(func(_ context.Context, _ string, in []actool.CoreTool) []actool.CoreTool {
 		var out []actool.CoreTool
 		for _, tool := range in {
 			if tool.Name() != "sql_injection_exploit" {
@@ -95,7 +100,7 @@ func TestToolRAGNeverSelectsUnboundOrDisabled(t *testing.T) {
 			}
 		}
 		return out
-	}
+	})
 	base := append(ragCatalog(25), ragTool("sql_injection_exploit", "Exploit SQL injection in web login form", "url"))
 	out, _, cleanup := AugmentTools(WithToolQuery(t.Context(), ragQuery), "worker", base)
 	defer cleanup()
@@ -126,10 +131,10 @@ func TestToolRAGFallbacks(t *testing.T) {
 
 func TestToolRAGDeterministic(t *testing.T) {
 	keep := toolRAGKeep(nil)
-	// "zzz" matches nothing: projection preserves the full list; ranking remains deterministic.
+	// "zzz" matches nothing: every candidate ties at 0 and the name tie-break decides.
 	for _, q := range []string{ragQuery, "zzz"} {
 		first, _, _ := projectTools(q, ragCatalog(30), keep, 4, bm25Score)
-		for i := 0; i < 20; i++ {
+		for i := range 20 {
 			again, _, _ := projectTools(q, ragCatalog(30), keep, 4, bm25Score)
 			if !slices.Equal(ragNames(first), ragNames(again)) {
 				t.Fatalf("%q: run %d = %v, want %v", q, i, ragNames(again), ragNames(first))
@@ -159,17 +164,5 @@ func TestToolRAGKeepsHarnessSkillAndDeferred(t *testing.T) {
 	}
 	if slices.Contains(n, "http_request") {
 		t.Fatalf("k=1 exceeded: %v", n)
-	}
-}
-
-func TestToolRAGPreservesKnowledgeAndNoMatch(t *testing.T) {
-	in := append(ragCatalog(25), ragTool("kb_search", "Search knowledge"), ragTool("kb_get", "Get knowledge"))
-	out, projected, err := projectTools(ragQuery, in, toolRAGKeep(nil), 1, bm25Score)
-	if err != nil || !projected || !slices.Contains(ragNames(out), "kb_search") || !slices.Contains(ragNames(out), "kb_get") {
-		t.Fatalf("knowledge tools hidden: %v, projected=%v, err=%v", ragNames(out), projected, err)
-	}
-	out, projected, err = projectTools("完全不匹配的中文查询", in, toolRAGKeep(nil), 1, bm25Score)
-	if err != nil || projected || !slices.Equal(ragNames(out), ragNames(in)) {
-		t.Fatalf("no-match query lost tools: %v, projected=%v, err=%v", ragNames(out), projected, err)
 	}
 }

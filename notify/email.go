@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/mail"
 	"net/smtp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -59,32 +60,13 @@ func (emailChannel) Validate(cfg map[string]any) error {
 	if len(cfgStrings(cfg, "to")) == 0 {
 		return errors.New("at least one recipient address is required")
 	}
-	_, _, err := emailMailboxes(cfgString(cfg, "from"), cfgStrings(cfg, "to"))
-	return err
-}
-
-// emailMailboxes validates single mailbox addresses and rejects header line breaks.
-// Use the same normalized mailbox for the SMTP envelope and message headers.
-func emailMailboxes(from string, to []string) (string, []string, error) {
-	parse := func(raw string) (string, error) {
-		if strings.ContainsAny(raw, "\r\n") {
-			return "", errors.New("invalid email address")
-		}
-		a, err := mail.ParseAddress(raw)
-		if err != nil || strings.ContainsAny(a.Address, "\r\n") {
-			return "", errors.New("invalid email address")
-		}
-		return a.Address, nil
+	if slices.ContainsFunc(cfgStrings(cfg, "to"), hasLineBreak) {
+		return errors.New("recipient address must not contain line breaks")
 	}
-	sender, err := parse(from)
-	if err != nil { return "", nil, errors.New("invalid sender address") }
-	recipients := make([]string, 0, len(to))
-	for _, raw := range to {
-		address, err := parse(raw)
-		if err != nil { return "", nil, errors.New("invalid recipient address") }
-		recipients = append(recipients, address)
+	if _, err := senderAddress(cfgString(cfg, "from")); err != nil {
+		return err
 	}
-	return sender, recipients, nil
+	return nil
 }
 
 func (c emailChannel) Send(ctx context.Context, cfg map[string]any, m Message) (int, error) {
@@ -93,14 +75,16 @@ func (c emailChannel) Send(ctx context.Context, cfg map[string]any, m Message) (
 	}
 	host := cfgString(cfg, "host")
 	port := cfgInt(cfg, "port")
-	from, to, err := emailMailboxes(cfgString(cfg, "from"), cfgStrings(cfg, "to"))
-	if err != nil {
-		return 0, Permanent(err)
-	}
+	from := cfgString(cfg, "from")
+	to := cfgStrings(cfg, "to")
 	username := cfgString(cfg, "username")
 	password := cfgString(cfg, "password")
 	implicitTLS := cfgBool(cfg, "tls")
 
+	sender, err := senderAddress(from)
+	if err != nil {
+		return 0, Permanent(err)
+	}
 	msg, err := buildEmailMessage(from, to, m)
 	if err != nil {
 		return 0, Permanent(err)
@@ -135,8 +119,9 @@ func (c emailChannel) Send(ctx context.Context, cfg map[string]any, m Message) (
 			return 0, Permanent(fmt.Errorf("SMTP authentication failed: %w", err))
 		}
 	}
-	if err := client.Mail(from); err != nil {
-		return 0, smtpStageError(fmt.Sprintf("sender %s rejected", from), err)
+	// The envelope sender is the bare address; the display name stays in the header.
+	if err := client.Mail(sender.Address); err != nil {
+		return 0, smtpStageError(fmt.Sprintf("sender %s rejected", sender.Address), err)
 	}
 	for _, rcpt := range to {
 		if err := client.Rcpt(rcpt); err != nil {
@@ -246,15 +231,20 @@ func smtpReplyCode(text string) int {
 // over-long lines; second, base64 never produces a line starting with ".",
 // avoiding SMTP dot-stuffing entirely.
 func buildEmailMessage(from string, to []string, m Message) (string, error) {
-	from, to, err := emailMailboxes(from, to)
-	if err != nil { return "", err }
-	var id [16]byte
-	if _, err := rand.Read(id[:]); err != nil { return "", err }
+	// From and To go into header lines: a CR or LF would start a new header.
+	if hasLineBreak(from) {
+		return "", errors.New("sender address must not contain line breaks")
+	}
+	if slices.ContainsFunc(to, hasLineBreak) {
+		return "", errors.New("recipient address must not contain line breaks")
+	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Date: %s\r\n", time.Now().Format(time.RFC1123Z))
-	fmt.Fprintf(&b, "Message-ID: <%x@artex.invalid>\r\n", id)
 	fmt.Fprintf(&b, "From: %s\r\n", from)
 	fmt.Fprintf(&b, "To: %s\r\n", strings.Join(to, ", "))
+	// RFC 5322 requires Date and recommends Message-ID. Not every submission
+	// server adds them, and spam filters penalize mail without them.
+	fmt.Fprintf(&b, "Date: %s\r\n", time.Now().Format(time.RFC1123Z))
+	fmt.Fprintf(&b, "Message-ID: <%s@%s>\r\n", rand.Text(), messageIDDomain(from))
 	// A non-ASCII subject must be RFC 2047 encoded, otherwise clients display it
 	// as mojibake.
 	fmt.Fprintf(&b, "Subject: %s\r\n", mime.QEncoding.Encode("utf-8", htmlTitle(m)))
@@ -271,4 +261,36 @@ func buildEmailMessage(from string, to []string, m Message) (string, error) {
 	}
 	b.WriteString(encoded + "\r\n")
 	return b.String(), nil
+}
+
+// senderAddress parses the configured sender with net/mail, so a display name and
+// comments are accepted and the bare address is what gets used. A line break is
+// refused before parsing: the value lands in header lines.
+func senderAddress(from string) (*mail.Address, error) {
+	if hasLineBreak(from) {
+		return nil, errors.New("sender address must not contain line breaks")
+	}
+	addr, err := mail.ParseAddress(from)
+	if err != nil {
+		return nil, fmt.Errorf("invalid sender address: %w", err)
+	}
+	return addr, nil
+}
+
+// hasLineBreak reports whether s contains CR or LF.
+func hasLineBreak(s string) bool {
+	return strings.ContainsAny(s, "\r\n")
+}
+
+// messageIDDomain is the right-hand side of a Message-ID: the domain of the parsed
+// sender address, or "localhost" when there is none (or the sender does not parse).
+func messageIDDomain(from string) string {
+	addr, err := senderAddress(from)
+	if err != nil {
+		return "localhost"
+	}
+	if i := strings.LastIndex(addr.Address, "@"); i >= 0 && i+1 < len(addr.Address) {
+		return addr.Address[i+1:]
+	}
+	return "localhost"
 }

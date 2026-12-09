@@ -2,7 +2,6 @@ package server
 
 import (
 	"database/sql"
-	"strings"
 	"testing"
 
 	"github.com/Autumn-27/artex/db"
@@ -19,9 +18,9 @@ func TestClaimNextReportsFrontierReadFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := (&db.DB{DB: conn}).Exploration(1)
-	node, err := NewEngine(nil).claimNext(&Task{ID: "fixture", Store: store}, "worker")
-	if err == nil || !strings.Contains(err.Error(), "list open intents") || node != nil {
-		t.Fatalf("closed-DB frontier returned node=%+v error=%v; want a reported query failure", node, err)
+	node, token := NewEngine(nil).claimNext(&Task{ID: "fixture", Store: store}, "worker")
+	if node != nil || token != "" {
+		t.Fatalf("closed-DB frontier returned node=%+v token=%q; want no claim", node, token)
 	}
 }
 

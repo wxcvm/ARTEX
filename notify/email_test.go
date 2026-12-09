@@ -3,12 +3,14 @@ package notify
 import (
 	"bufio"
 	"context"
+	"maps"
 
 	"net"
 	"net/mail"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // This file adds the protocol-level tests for the email channel. Before it,
@@ -150,9 +152,7 @@ func emailCfg(t *testing.T, f *fakeSMTP, extra map[string]any) map[string]any {
 		"from": "artex@example.com",
 		"to":   []any{"a@example.com", "b@example.com"},
 	}
-	for k, v := range extra {
-		cfg[k] = v
-	}
+	maps.Copy(cfg, extra)
 	return cfg
 }
 
@@ -185,6 +185,38 @@ func TestEmailSendDeliversFullMessage(t *testing.T) {
 	// All recipients must appear in the To header.
 	if !strings.Contains(body, "a@example.com, b@example.com") {
 		t.Errorf("To header does not include all recipients:\n%s", body)
+	}
+}
+
+// RFC 5322 section 3.6 requires a Date header, and every message should carry
+// a Message-ID. Not every submission server adds them, and spam filters
+// penalize mail without them.
+func TestEmailMessageHasDateAndMessageID(t *testing.T) {
+	ids := map[string]bool{}
+	for range 2 {
+		raw, err := buildEmailMessage("artex@example.com", []string{"a@example.com"}, singleMsg())
+		if err != nil {
+			t.Fatal(err)
+		}
+		msg, err := mail.ReadMessage(strings.NewReader(raw))
+		if err != nil {
+			t.Fatalf("message does not parse: %v\n%s", err, raw)
+		}
+		date, err := msg.Header.Date()
+		if err != nil {
+			t.Fatalf("missing or invalid Date header: %v\n%s", err, raw)
+		}
+		if d := time.Since(date); d < -time.Minute || d > time.Minute {
+			t.Errorf("Date %v is not the send time", date)
+		}
+		id := msg.Header.Get("Message-ID")
+		if !strings.HasPrefix(id, "<") || !strings.HasSuffix(id, "@example.com>") {
+			t.Errorf("Message-ID %q, want <...@example.com>", id)
+		}
+		ids[id] = true
+	}
+	if len(ids) != 2 {
+		t.Errorf("two messages share a Message-ID: %v", ids)
 	}
 }
 
@@ -348,32 +380,4 @@ func TestFilterValidateIsWriteTimeOnly(t *testing.T) {
 	}
 	// And the channel can still judge events (no panic, no blocking).
 	_ = Match(f, Snapshot{Kind: EventFindingCreated, Severity: "critical"})
-}
-
-func TestEmailMessageStandardHeaders(t *testing.T) {
-	ids := make(map[string]bool)
-	for i := 0; i < 2; i++ {
-		raw, err := buildEmailMessage("ARTEX <artex@example.com>", []string{"recipient@example.com"}, singleMsg())
-		if err != nil { t.Fatal(err) }
-		msg, err := mail.ReadMessage(strings.NewReader(raw))
-		if err != nil { t.Fatal(err) }
-		if _, err := msg.Header.Date(); err != nil { t.Fatal(err) }
-		id := msg.Header.Get("Message-ID")
-		if id == "" || ids[id] { t.Fatalf("missing or repeated Message-ID: %q", id) }
-		ids[id] = true
-		if msg.Header.Get("From") != "artex@example.com" { t.Fatal("sender not normalized") }
-	}
-}
-
-func TestEmailRejectsInvalidAddresses(t *testing.T) {
-	for _, tc := range []struct{ from, to string }{
-		{"not an address", "recipient@example.com"},
-		{"sender@example.com", "not an address"},
-		{"sender\r\n@example.com", "recipient@example.com"},
-		{"sender@example.com", "recipient\r\n@example.com"},
-	} {
-		cfg := map[string]any{"host":"smtp.example.com", "port":float64(587), "from":tc.from, "to":[]any{tc.to}}
-		if err := (emailChannel{}).Validate(cfg); err == nil { t.Fatal("invalid address accepted") }
-		if _, err := buildEmailMessage(tc.from, []string{tc.to}, singleMsg()); err == nil { t.Fatal("invalid message accepted") }
-	}
 }

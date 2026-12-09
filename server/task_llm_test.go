@@ -13,7 +13,6 @@ import (
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/llmrec"
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
 )
@@ -185,34 +184,44 @@ func TestApplyTaskArchiveBlocker(t *testing.T) {
 	if !strings.Contains(string(raw), `"archive_blocked_by_task_id":"11"`) {
 		t.Fatalf("archive blocker missing from payload: %s", raw)
 	}
+
+	byID := taskDTO(&Task{ID: "7"}, "paused")
+	applyTaskArchiveBlockerID(&byID, 12)
+	if byID.ArchiveBlockedBy != "12" {
+		t.Fatalf("archive blocker by id=%q, want 12", byID.ArchiveBlockedBy)
+	}
+	none := taskDTO(&Task{ID: "7"}, "paused")
+	applyTaskArchiveBlockerID(&none, 0)
+	if none.ArchiveBlockedBy != "" {
+		t.Fatalf("no blocker set %q", none.ArchiveBlockedBy)
+	}
+	applyTaskArchiveBlockerID(nil, 12) // must not panic
 }
 
 func TestTaskLLMStateSnapshotIsConcurrentAndDetached(t *testing.T) {
 	t.Parallel()
 	task := &Task{ID: "7"}
 	var wg sync.WaitGroup
-	for writer := 0; writer < 2; writer++ {
+	for writer := range 2 {
 		wg.Add(1)
 		go func(offset int) {
 			defer wg.Done()
-			for i := 0; i < 500; i++ {
+			for i := range 500 {
 				id := int64(offset*1000 + i + 1)
 				task.setLLMState(&id, &id, []int64{id, id + 1}, int64(i), "ready", "")
 			}
 		}(writer)
 	}
-	for reader := 0; reader < 4; reader++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for i := 0; i < 500; i++ {
+	for range 4 {
+		wg.Go(func() {
+			for range 500 {
 				state := task.llmStateSnapshot()
 				if len(state.ProfileIDs) > 0 {
 					state.ProfileIDs[0] = -1
 				}
 				_ = taskDTO(task, "running")
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	state := task.llmStateSnapshot()
@@ -643,9 +652,9 @@ func TestTaskLLMStreamStopsWhenChainExhausted(t *testing.T) {
 func TestProfileDeleteRestoresQuotaBlockedIntentWhenFallbackAvailable(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) - skipping", err)
+		db.SkipPGUnavailable(t, err)
 	}
-	defer m.Close()
+	t.Cleanup(func() { _ = m.Close() })
 
 	profileID, err := m.pg.SaveProfile(&db.LLMProfile{
 		Name:   fmt.Sprintf("delete-quota-fallback-%d", time.Now().UnixNano()),
@@ -713,19 +722,5 @@ func TestProfileDeleteRestoresQuotaBlockedIntentWhenFallbackAvailable(t *testing
 	state := task.llmStateSnapshot()
 	if len(state.ProfileIDs) != 0 || state.FailoverState != "default" {
 		t.Fatalf("task did not return to fallback state: %+v", state)
-	}
-}
-
-func TestTaskLLMRuntimeErrorRecognizesJournalAdmissionFailures(t *testing.T) {
-	for _, err := range []error{
-		fmt.Errorf("%w: database unavailable", llmrec.ErrAttemptJournal),
-		errors.New("ARTEX durable provider-attempt journal rejected the request: reservation failed"),
-	} {
-		if !isTaskLLMRuntimeError(err) {
-			t.Fatalf("journal failure was classified as a retryable model error: %v", err)
-		}
-	}
-	if isTaskLLMRuntimeError(errors.New("ordinary provider timeout")) {
-		t.Fatal("ordinary provider errors were misclassified as task-runtime failures")
 	}
 }

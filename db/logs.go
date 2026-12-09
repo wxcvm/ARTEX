@@ -3,8 +3,6 @@ package db
 import (
 	"context"
 	"time"
-
-	"github.com/Autumn-27/artex/config"
 )
 
 // DBLog is one persisted backend log row from the server_logs table.
@@ -43,8 +41,6 @@ func (d *DB) RecentLogs(limit int) ([]*DBLog, error) {
 		if err := rows.Scan(&l.ID, &l.CreatedAt, &l.Level, &l.Tag, &l.Text); err != nil {
 			return nil, err
 		}
-		l.Text = config.RedactLogText(l.Text)
-		l.Tag = config.RedactLogText(l.Tag)
 		out = append(out, l)
 	}
 	if err := rows.Err(); err != nil {
@@ -75,8 +71,6 @@ func (d *DB) ListLogsBefore(beforeID int64, limit int) ([]*DBLog, error) {
 		if err := rows.Scan(&l.ID, &l.CreatedAt, &l.Level, &l.Tag, &l.Text); err != nil {
 			return nil, err
 		}
-		l.Text = config.RedactLogText(l.Text)
-		l.Tag = config.RedactLogText(l.Tag)
 		out = append(out, l)
 	}
 	if err := rows.Err(); err != nil {

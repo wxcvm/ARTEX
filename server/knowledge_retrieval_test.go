@@ -28,9 +28,9 @@ func TestScopedKnowledgeToolResolution(t *testing.T) {
 	}
 	otherID, _ := strconv.ParseInt(other.ID, 10, 64)
 	defer pg.DeleteTask(otherID)
-	oldResolve := agent.ToolResolve
+	oldResolve := agent.ToolResolve()
 	oldKB := agent.Knowledge()
-	defer func() { agent.ToolResolve = oldResolve; agent.SetKnowledge(oldKB) }()
+	defer func() { agent.SetToolResolve(oldResolve); agent.SetKnowledge(oldKB) }()
 	// Exercise a deployment without the optional bundled SQLite file.
 	agent.SetKnowledge(nil)
 	wireTools(pg, nil)
@@ -49,7 +49,11 @@ func TestScopedKnowledgeToolResolution(t *testing.T) {
 	local := save(tid, "Task "+key, strings.Repeat("中文", 6500)+" "+key)
 	foreign := save(otherID, "Foreign "+key, "foreign "+key)
 	bind := func(task int64) map[string]actool.CoreTool {
-		return names(agent.ToolResolve(agent.WithRunInfo(ctx, agent.RunInfo{TaskID: task}), "mainagent", nil))
+		resolve := agent.ToolResolve()
+		if resolve == nil {
+			t.Fatal("tool resolver is not wired")
+		}
+		return names(resolve(agent.WithRunInfo(ctx, agent.RunInfo{TaskID: task}), "mainagent", nil))
 	}
 	call := func(tool actool.CoreTool, args map[string]any) (actool.Result, error) {
 		t.Helper()

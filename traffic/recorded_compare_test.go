@@ -13,7 +13,7 @@ func TestCompareRecordedStoredBytesAndJSON(t *testing.T) {
 {"startedDateTime":"2026-11-16T10:00:00Z","request":{"method":"GET","url":"https://example.invalid/record","headers":[{"name":"Accept","value":"a"},{"name":"Accept","value":"b"}],"bodySize":0},"response":{"status":200,"headers":[{"name":"X-Mode","value":"private-one"},{"name":"X-Old","value":"a"}],"content":{"text":"{\"same\":{\"a\":1,\"b\":2},\"changed\":1,\"removed\":true}"}}},
 {"startedDateTime":"2026-11-16T10:00:01Z","request":{"method":"GET","url":"https://example.invalid/record","headers":[{"name":"accept","value":"b"},{"name":"ACCEPT","value":"a"}],"bodySize":0},"response":{"status":201,"headers":[{"name":"x-mode","value":"private-two"},{"name":"X-New","value":"b"}],"content":{"text":"{\"same\":{\"b\":2,\"a\":1},\"changed\":2,\"added\":true}"}}}
 ]}}`
-	result, err := tr.ImportHAR(context.Background(), []byte(fixture))
+	result, err := tr.ImportHAR([]byte(fixture), HARImportOptions{MaxEntries: 10})
 	if err != nil || result.Imported != 2 {
 		t.Fatalf("import: %+v %v", result, err)
 	}

@@ -1,15 +1,16 @@
+import type { LLMCachePolicy, LLMPolicyInput } from "@/lib/types";
 // Real backend client. /api/* is proxied to the Go backend (next.config rewrites).
 // Returns the domain types in lib/types.ts. Shapes match the backend handlers;
 // a few fields the backend serializes differently (e.g. created_at as a unix int)
 // are passed through and formatted at the call site.
 
+import { t } from "@/i18n";
+import { ApiError, apiFetch, errorMessage, getToken } from "@/lib/api-fetch";
+import { clearSession } from "@/lib/auth";
 import type { ChatMention } from "@/lib/chat-mentions";
-import { auth } from "@/lib/auth";
-import { shouldClearSession } from "@/lib/auth-flow";
-import { downloadFilename } from "@/lib/download-filename";
 import { MOCK } from "@/lib/mock/enabled";
 import { mockHandle } from "@/lib/mock/handler";
-import { taskOutcomeScenarioReport } from "@/lib/mock/task-outcome-scenarios";
+import { SSEStream } from "@/lib/sse";
 import type {
   ActiveFindingRetest,
   Activity,
@@ -20,12 +21,12 @@ import type {
   Asset,
   AssetInterceptRule,
   AssetInterceptRuleInput,
-  TaskCredential,
-  TaskCredentialInput,
   Audit,
   BatchCategoryItem,
   BatchControlItem,
   ChatAttachment,
+  ChatBridge,
+  ChatBridgeIdentity,
   CommandRecord,
   Company,
   CompanyScopeMutation,
@@ -46,19 +47,12 @@ import type {
   FindingDeepenResponse,
   FindingGroupsPage,
   FindingQuery,
+  FindingReportState,
   FindingRetest,
   FindingStats,
   FindingStatus,
   FindingsPage,
   FindingTraffic,
-  FindingScreenshot,
-  KnowledgeDocument,
-  KnowledgeDocumentPage,
-  KnowledgeRetrieval,
-  KnowledgeEmbeddingConfig,
-  KnowledgeIndexStatus,
-  KnowledgeIndexCandidatePage,
-  FindingReproductionStep,
   FindingTrafficDetail,
   IntentAsset,
   InterceptApprovalFilter,
@@ -69,15 +63,12 @@ import type {
   JudgeConfig,
   JudgeUsage,
   LLMPoolStatus,
-  LessonEvaluation,
   LLMProfile,
   LLMRecordDetail,
   LLMRecordItem,
   LLMRetryOverride,
   LLMRetryPolicy,
   LLMTask,
-  ExternalToolInventory,
-  ExternalToolRelease,
   MCPServer,
   MCPTool,
   MissingSkill,
@@ -91,19 +82,29 @@ import type {
   SessionTokenUsage,
   Settings,
   Severity,
+  SharedBrowserAction,
+  SharedBrowserInput,
+  SharedBrowserStatus,
   SkillCall,
   SkillItem,
   SSProject,
   SSTask,
   Stats,
+  TamperDryRunRequest,
+  TamperDryRunResult,
+  TamperHook,
+  TamperHookInput,
+  TamperHooksListResp,
+  TamperHookVersion,
   Task,
-  TaskOutcome,
   TaskArchive,
   TaskArchivePage,
   TaskAssetMutation,
   TaskAssetScopeMutation,
   TaskCategory,
   TaskConstraint,
+  TaskCredential,
+  TaskCredentialInput,
   TaskGoal,
   TaskLLMResolutions,
   TaskNode,
@@ -116,95 +117,63 @@ import type {
   TrafficDetail,
   TrafficEvidenceRef,
   TrafficEvidenceRole,
+  TrafficHARExportMeta,
+  TrafficHARImportResult,
   TrafficHost,
-  TrafficGroupsResp,
+  TrafficReplayRequest,
+  TrafficReplayResult,
   TrafficResp,
+  TrafficStreamDirection,
+  TrafficStreamPage,
   UsageStats,
   WorkspaceFile,
   WorkspaceListing,
-  EgressReport,
-  TaskExpertRun,
-  ArmorStatus,
-  ArmorRefusalSample,
-  ArmorAIRewriteResult,
-  ArmorProposeResult,
-  ArmorRulesPayload,
-  ArmorPreset,
-  VPSHost,
-  VPSPatch,
-  SkillCategoryOption,
-  SkillSearchHit,
-  KbStatus,
-  KbImportResult,
-  KbSearchParams,
-  KbSearchResult,
-  KbEntry,
-  UpdateCheck,
-  IntranetTopology,
-  ShellSession,
-  SessionExecResult,
-  SessionFsEntry,
-  SessionReadResult,
-  WebShellRow,
-  WebShellCreateResult,
-  WebShellChatResult,
-  WebshellCommand,
-  C2Listener,
-  C2PayloadResult,
-  C2Session,
-  C2ChatResult,
-  C2File,
-  C2Task,
-  C2Event,
-  TunnelInfo,
-  AutoAllowState,
-  PendingScopeRow,
-  Credential,
 } from "@/lib/types";
 
-function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("artex_token");
-}
+// Combined file data per attachment upload; matches maxChatUpload in server/chatupload.go.
+const MAX_CHAT_UPLOAD_BYTES = 512 * 1024 * 1024;
 
-export class ApiResponseError extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message);
-    this.name = "ApiResponseError";
+export { ApiError, ForbiddenError } from "@/lib/api-fetch";
+
+export const TARGET_GATE_POSTURE_REFRESH_EVENT = "artex:target-gate-posture-refresh";
+
+function changesTargetGatePosture(method: string | undefined, path: string): boolean {
+  if (method === "POST" && path === "/tasks") return true;
+  if (method === "PATCH" && /^\/tasks\/[^/]+$/.test(path)) return true;
+  if (method === "DELETE" && /^\/tasks\/[^/]+$/.test(path)) return true;
+  if (method === "PATCH" && /^\/tasks\/[^/]+\/goals\/[^/]+$/.test(path)) return true;
+  if (method === "POST") {
+    return (
+      /^\/tasks\/[^/]+\/(?:control|goals)$/.test(path) ||
+      /^\/tasks\/[^/]+\/intents\/(?:[^/]+\/rerun|rerun-blocked)$/.test(path) ||
+      /^\/exploration\/findings\/[^/]+\/deepen$/.test(path)
+    );
   }
+  return false;
 }
 
 export async function http<T>(path: string, init?: RequestInit): Promise<T> {
-  if (MOCK) return mockHandle<T>(init?.method ?? "GET", path, init?.body ?? null);
-  const token = getToken();
-  const r = await fetch(`/api${path}`, {
+  if (MOCK) {
+    const result = await mockHandle<T>(init?.method ?? "GET", path, init?.body ?? null);
+    if (typeof window !== "undefined" && changesTargetGatePosture(init?.method, path)) {
+      window.dispatchEvent(new Event(TARGET_GATE_POSTURE_REFRESH_EVENT));
+    }
+    return result;
+  }
+  const r = await apiFetch(path, {
     ...init,
     headers: {
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.headers as Record<string, string> | undefined),
     },
   });
   if (!r.ok) {
-    const fallback = r.status === 401 ? "Unauthorized" : `${init?.method ?? "GET"} ${path}: ${r.status}`;
-    let message = fallback;
-    try {
-      const payload = (await r.json()) as { error?: unknown };
-      if (typeof payload.error === "string" && payload.error.trim()) {
-        message = payload.error.trim();
-      }
-    } catch {
-      // Keep the status-based fallback for empty or non-JSON error responses.
-    }
-    if (typeof window !== "undefined" && shouldClearSession(path, r.status, message, token, getToken())) {
-      auth.clearToken();
-      // A cached session can expire while the sign-in page is checking it.
-      // Stay on the same page so it can continue with the fresh login form.
-      if (window.location.pathname !== "/login" && window.location.pathname !== "/login/") {
-        window.location.href = "/login";
-      }
-    }
-    throw new ApiResponseError(r.status, message);
+    throw new ApiError(await errorMessage(r, `${init?.method ?? "GET"} ${path}: ${r.status}`), r.status);
+  }
+  // The global posture banner reads the committed state immediately after task
+  // changes, including the target-gate switch supplied by the task UI.
+  if (typeof window !== "undefined" && changesTargetGatePosture(init?.method, path)) {
+    window.dispatchEvent(new Event(TARGET_GATE_POSTURE_REFRESH_EVENT));
   }
   if (r.status === 204) return undefined as T;
   return r.json();
@@ -225,7 +194,8 @@ export async function http<T>(path: string, init?: RequestInit): Promise<T> {
 // to the Go backend on :8787, whose CORS is open.
 //
 // Override either default with NEXT_PUBLIC_SSE_BASE (set it to "" to force same-origin).
-// Token is appended as ?token= because SSE can't carry cookies cross-origin.
+// openSSE sends Authorization on both same-origin and direct development streams;
+// a reusable session token never becomes part of the URL.
 // mockReport returns a canned Markdown report for the demo.
 function mockReport(_task?: string): string {
   return `# ARTEX Penetration Test Report — Acme Corp
@@ -255,9 +225,14 @@ export function sseUrl(path: string): string {
     (process.env.NODE_ENV !== "production" && typeof window !== "undefined"
       ? `${window.location.protocol}//${window.location.hostname}:8787`
       : "");
-  const token = getToken();
-  const sep = path.includes("?") ? "&" : "?";
-  return token ? `${base}${path}${sep}token=${encodeURIComponent(token)}` : `${base}${path}`;
+  if (!base) {
+    return path;
+  }
+  return `${base}${path}`;
+}
+
+export function openSSE(path: string): SSEStream {
+  return new SSEStream(sseUrl(path), getToken, clearSession);
 }
 
 const get = <T>(p: string) => http<T>(p);
@@ -273,9 +248,6 @@ const del = <T>(p: string, body?: unknown) =>
 // Go serializes nil slices as JSON null — coerce to [].
 const arr = <T>(x: T[] | null | undefined): T[] => x ?? [];
 const tq = (task?: string, sep: "?" | "&" = "?") => (task ? `${sep}task=${encodeURIComponent(task)}` : "");
-// taskQuery is the migrated endpoints' task filter: they read `task_id`, while the
-// 0.6.0 endpoints use `tq`/`task`. Keep the two names separate so neither contract
-// drifts, and never reuse one for the other.
 const taskQuery = (taskId?: string) => (taskId ? `?task_id=${encodeURIComponent(taskId)}` : "");
 
 // findingFilterParams serializes the findings page filters into a query string. List /
@@ -284,11 +256,14 @@ function findingFilterParams(q: Omit<FindingQuery, "page" | "pageSize">): URLSea
   const p = new URLSearchParams();
   if (q.severity && q.severity !== "all") p.set("severity", q.severity);
   if (q.status && q.status !== "all") p.set("status", q.status);
+  if (q.reportState && q.reportState !== "all") p.set("report_state", q.reportState);
+  if (q.verificationStatus && q.verificationStatus !== "all") p.set("verification_status", q.verificationStatus);
   if (q.vulnclass && q.vulnclass !== "all") p.set("vulnclass", q.vulnclass);
   if (q.task && q.task !== "all") p.set("task_id", q.task);
   if (q.query?.trim()) p.set("q", q.query.trim());
   if (q.sort) p.set("sort", q.sort);
   if (q.assetScope) p.set("asset_scope", q.assetScope);
+  if (q.company) p.set("company", q.company);
   return p;
 }
 
@@ -296,76 +271,106 @@ function interceptPageQuery(page: number, size: number, filter: InterceptApprova
   const query = new URLSearchParams({ page: String(page), size: String(size) });
   if (filter.status) query.set("status", filter.status);
   if (filter.decision_source) query.set("decision_source", filter.decision_source);
+  if (filter.decided_by) query.set("decided_by", filter.decided_by);
   return query.toString();
 }
 
-export const api = {
-  knowledgeSearch: (query: string) => get<{ hits: { id: number; title: string; snippet?: string; category?: string; verified: boolean }[] | null; degraded: boolean }>(`/knowledge?q=${encodeURIComponent(query)}`),
-  knowledgeDocuments: (task: string | undefined, includeGlobal: boolean, q = "", category = "", offset = 0): Promise<KnowledgeDocumentPage> =>
-    MOCK ? Promise.resolve({items: [], has_more: false}) : get<KnowledgeDocumentPage>(`/knowledge/documents?${new URLSearchParams({ ...(task ? { task } : {}), include_global: String(includeGlobal), q, category, offset: String(offset) })}`),
-  knowledgeEmbedding: (): Promise<KnowledgeEmbeddingConfig> =>
-    MOCK ? Promise.resolve({enabled:false,base_url:"",model:""}) : get<KnowledgeEmbeddingConfig>("/knowledge/embedding"),
-  saveKnowledgeEmbedding: (config: KnowledgeEmbeddingConfig) =>
-    put<KnowledgeEmbeddingConfig>("/knowledge/embedding", config),
-  testKnowledgeEmbedding: (config: KnowledgeEmbeddingConfig) =>
-    post<{ok:boolean;dimension?:number;error?:string}>("/knowledge/embedding/test", config),
-  knowledgeIndex: (id: string, task?: string) =>
-    get<KnowledgeIndexStatus>(`/knowledge/documents/${encodeURIComponent(id)}/index?${new URLSearchParams(task ? {task} : {})}`),
-  buildKnowledgeIndex: (id: string, task?: string, incremental = false) =>
-    post<KnowledgeIndexStatus>(`/knowledge/documents/${encodeURIComponent(id)}/index?${new URLSearchParams({...(task ? {task} : {}),incremental:String(incremental)})}`, {}),
-  pendingKnowledgeIndexes: (task?: string, after = "") =>
-    get<KnowledgeIndexCandidatePage>(`/knowledge/documents/index-pending?${new URLSearchParams({...(task ? {task} : {}),after})}`),
-  knowledgeRetrievals: (task?: string): Promise<KnowledgeRetrieval[]> =>
-    MOCK ? Promise.resolve([]) : get<KnowledgeRetrieval[]>(`/knowledge/retrievals?${new URLSearchParams(task ? {task} : {})}`),
-  knowledgeDocument: (id: string, task?: string, includeGlobal = false) =>
-    get<KnowledgeDocument>(`/knowledge/documents/${encodeURIComponent(id)}?${new URLSearchParams({ ...(task ? { task } : {}), include_global: String(includeGlobal) })}`),
-  saveKnowledgeDocument: (doc: Pick<KnowledgeDocument, "title" | "category" | "content">, task?: string, id?: string) =>
-    id ? put<KnowledgeDocument>(`/knowledge/documents/${encodeURIComponent(id)}?${new URLSearchParams(task ? {task} : {})}`, doc)
-      : post<KnowledgeDocument>(`/knowledge/documents?${new URLSearchParams(task ? {task} : {})}`, doc),
-  deleteKnowledgeDocument: (id: string, task?: string) =>
-    del<{ok: boolean}>(`/knowledge/documents/${encodeURIComponent(id)}?${new URLSearchParams(task ? {task} : {})}`),
-  uploadKnowledgeDocument: async (file: File, category: string, task?: string,ocr?:{forceOCR:boolean;ocrLanguage:string}) => {
-    const data = new FormData();
-    data.append("file", file);
-    data.append("category", category);
-    if(ocr){data.append("force_ocr",String(ocr.forceOCR));data.append("ocr_language",ocr.ocrLanguage);}
-    const token = getToken();
-    const r = await fetch(`/api/knowledge/documents/upload?${new URLSearchParams(task ? {task} : {})}`, {
-      method: "POST", body: data, headers: token ? {Authorization: `Bearer ${token}`} : {},
-    });
-    if (!r.ok) {
-      const error = await r.json().catch(() => ({}));
-      throw new Error(error.error || `Upload failed: ${r.status}`);
+// readBodyCapped reads a response body into chunks, or cancels it and returns
+// null once it passes maxBytes: a body sent without Content-Length, or a file
+// that grew after it was listed, is never loaded whole.
+async function readBodyCapped(r: Response, maxBytes: number): Promise<Uint8Array<ArrayBuffer>[] | null> {
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  if (!r.body) return chunks;
+  const reader = r.body.getReader();
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return chunks;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      return null;
     }
-    const document = await r.json() as KnowledgeDocument;
-    return { ...document, reused: r.headers.get("X-ARTEX-Knowledge-Upload") === "reused" };
-  },
-  knowledgeEntry: (id: number) => get<{ id: number; title: string; category?: string; kind?: string; usage?: string; content: string; verified: boolean }>(`/knowledge?id=${id}`),
+    chunks.push(value);
+  }
+}
+
+// Task egress view: the allowlist the per-task proxy enforces and the recent decisions read from its
+// audit file. Degraded reads stay 200 (empty entries, scope_error), so every field is optional at runtime.
+export type TaskEgressEntry = {
+  task_id: string;
+  ts: string;
+  host: string;
+  port: number;
+  resolved_ip: string;
+  protocol: string;
+  decision: string;
+  bytes: number;
+};
+
+export type TaskEgressView = {
+  sandbox_mode: string;
+  domains: string[] | null;
+  cidrs: string[] | null;
+  allow_rule_count: number;
+  scope_error: string;
+  audit_written: boolean;
+  audit_size: number;
+  audit_mtime: string;
+  entries: TaskEgressEntry[] | null;
+  entries_truncated: boolean;
+};
+
+export const api = {
+  previewLLMPolicy: (input: LLMPolicyInput) => post<LLMCachePolicy>("/llm/policy", input),
   // Backend application version (injected via ldflags at release, default "dev").
-  health: () => get<{ ok: boolean; service: string; version: string }>("/health"),
-  checkReleaseUpdate: () => get<import("./types").ReleaseUpdate>("/update/check"),
-  privacyExposure: () => get<{ listen_address: string; scope: "loopback" | "all_interfaces" | "specific_interface" | "unknown"; public_reachability: "not_tested"; detail: string }>("/privacy/exposure"),
+  // build.commit fills in the source revision for local builds, so the top bar
+  // can show `dev (abc1234)` instead of a version that identifies nothing.
+  // isolation: result of the startup agent isolation self-test; "degraded" shows a banner on every page.
+  health: () =>
+    get<{
+      ok: boolean;
+      service: string;
+      version: string;
+      build?: {
+        version: string;
+        commit?: string;
+        go_version?: string;
+        build_time?: string;
+        modified?: boolean;
+      };
+      latest_version?: string;
+      isolation?: { mode: "isolated" | "degraded"; reason?: string };
+    }>("/health"),
+  targetGatePosture: (signal?: AbortSignal) =>
+    http<{
+      ungated_unfinished_tasks: number;
+      explicit_opt_out_tasks: number;
+      observed_at: string;
+    }>("/target-gate/posture", { signal }),
 
   // ---- auth ----
   authStatus: () => get<{ initialized: boolean }>("/auth/status"),
   login: (username: string, password: string) => post<{ token: string }>("/auth/login", { username, password }),
-  initPassword: (password: string, setupToken: string) => post<{ token: string }>("/auth/init", { password, setup_token: setupToken }),
+  initPassword: (password: string, setupToken: string) =>
+    post<{ token: string }>("/auth/init", { password, setup_token: setupToken }),
   changePassword: (oldPassword: string, newPassword: string) =>
     post<{ ok: boolean }>("/auth/change-password", { old_password: oldPassword, new_password: newPassword }),
 
   // ---- tasks ----
-  tasks: () =>
-    get<{ tasks: Task[]; active: string }>("/tasks").then((r) => ({ tasks: arr(r.tasks), active: r.active ?? "" })),
+  tasks: (companyId: number | null = null) =>
+    get<{ tasks: Task[]; active: string }>(`/tasks${companyId ? `?company=${companyId}` : ""}`).then((r) => ({
+      tasks: arr(r.tasks),
+      active: r.active ?? "",
+    })),
   task: (id: string) => get<Task>(`/tasks/${encodeURIComponent(id)}`),
-  taskOutcome: (id: string) => get<TaskOutcome>(`/tasks/${encodeURIComponent(id)}/outcome`),
-  taskLessonEvaluation: (id: string) =>
-    get<LessonEvaluation>(`/tasks/${encodeURIComponent(id)}/lessons/evaluation`),
   createTask: (input: {
     name?: string;
     categoryId?: number;
     description: string;
     goal: string;
     llmProfileIds?: number[];
+    llmRotate?: boolean;
     sourceTaskIds?: string[];
     companyIds?: number[];
     timeoutSeconds?: number;
@@ -374,6 +379,7 @@ export const api = {
     coverageEnabled?: boolean;
     interceptRules?: AssetInterceptRuleInput[];
     credentials?: TaskCredentialInput[];
+    targetGate?: boolean; // omitted = backend default (on for scoped tasks); false = explicit opt-out
   }) =>
     post<Task>("/tasks", {
       name: input.name ?? "",
@@ -381,6 +387,7 @@ export const api = {
       description: input.description,
       goal: input.goal,
       llm_profile_ids: input.llmProfileIds ?? [],
+      llm_rotate: input.llmRotate ?? false,
       source_task_ids: input.sourceTaskIds ?? [],
       company_ids: input.companyIds ?? [],
       timeout_seconds: input.timeoutSeconds ?? 0,
@@ -389,9 +396,11 @@ export const api = {
       coverage_enabled: input.coverageEnabled ?? true, // on by default; false disables the asset coverage feature
       intercept_rules: input.interceptRules ?? [], // task-level asset interception rules
       credentials: input.credentials ?? [], // test accounts declared at creation; an empty password = the agent generates and records it (#3)
+      target_gate: input.targetGate, // undefined is dropped by JSON.stringify: the backend then defaults it on for scoped tasks
     }),
   taskCategories: () => get<{ categories: TaskCategory[] }>("/task-categories").then((r) => arr(r.categories)),
   updateTask: (id: string, input: { name?: string; pinned?: boolean }) => patch<Task>(`/tasks/${id}`, input),
+  setTaskTargetGate: (id: string, targetGate: boolean) => patch<Task>(`/tasks/${id}`, { target_gate: targetGate }),
   renameTask: (id: string, name: string) => patch<Task>(`/tasks/${id}`, { name }),
   pinTask: (id: string, pinned: boolean) => patch<Task>(`/tasks/${id}`, { pinned }),
   createTaskCategory: (name: string) => post<TaskCategory>("/task-categories", { name }),
@@ -418,10 +427,11 @@ export const api = {
     input: Partial<Pick<TaskTemplate, "name" | "description" | "goal" | "category_id" | "intercept_rules">>,
   ) => patch<TaskTemplate>(`/task-templates/${id}`, input),
   deleteTaskTemplate: (id: number) => del<{ deleted: number }>(`/task-templates/${id}`),
-  updateTaskLLMProfiles: (id: string, llmProfileIds: number[], activeLLMProfileId?: number) =>
+  updateTaskLLMProfiles: (id: string, llmProfileIds: number[], activeLLMProfileId?: number, llmRotate?: boolean) =>
     put<{
       id: string;
       llm_profile_ids: number[];
+      llm_rotate: boolean;
       active_llm_profile_id?: number;
       llm_failover_state: string;
       reopened_intents: number;
@@ -429,10 +439,25 @@ export const api = {
     }>(`/tasks/${id}/llm`, {
       llm_profile_ids: llmProfileIds,
       active_llm_profile_id: activeLLMProfileId ?? null,
+      llm_rotate: llmRotate,
     }),
   deleteTask: (id: string, options: DeleteTaskOptions) => del<DeleteTaskResult>(`/tasks/${id}`, options),
-  controlTask: (id: string, action: "pause" | "resume") =>
+  controlTask: (id: string, action: "pause" | "resume" | "resume_planning") =>
     post<{ id: string; paused: boolean; queued: boolean; status: string }>(`/tasks/${id}/control`, { action }),
+  extendTask: (id: string, seconds: number) =>
+    post<{
+      id: string;
+      added_seconds: number;
+      timeout_seconds: number;
+      deadline_at: number;
+      remaining_seconds: number;
+    }>(`/tasks/${id}/extend`, { seconds }),
+  // ---- shared browser (Function → Browser) ----
+  browserStatus: () => get<SharedBrowserStatus>("/browser/status").then((s) => ({ ...s, tabs: arr(s.tabs) })),
+  browserStart: () => post<SharedBrowserStatus>("/browser/start"),
+  browserControl: (action: SharedBrowserAction, target?: string) =>
+    post<SharedBrowserStatus>("/browser/control", { action, target: target ?? "" }),
+  browserInput: (events: SharedBrowserInput[]) => post<void>("/browser/input", { events }),
   controlTasksBatch: (taskIds: string[], action: "pause" | "resume") =>
     post<{ items: BatchControlItem[] }>("/tasks/control/batch", { task_ids: taskIds, action }),
   taskArchives: (input?: { page?: number; size?: number; q?: string; state?: string }) => {
@@ -494,7 +519,9 @@ export const api = {
       tested: number;
       pct: number | null;
       by_type: { type: string; total: number; tested: number }[];
-      ledger?: { entries: unknown[]; gaps: { kind: string; surface?: string; risk_area: string }[]; unexamined: string[]; completeness: { complete: boolean; state: string; caveat: string } };
+      // coverage ledger (absent when the feature is off): gaps = open items; an unexamined class is never clean
+      gaps?: { kind: string; surface?: string; risk_area: string }[];
+      completeness?: { complete: boolean; state: string; caveat: string };
     }>(`/tasks/${id}/coverage`),
   // Asset coverage graph: every in-scope asset + root-domain/company nodes used for connection, with tested/in_scope.
   taskCoverageGraph: (id: string) => get<CoverageGraphData>(`/tasks/${id}/coverage-graph`),
@@ -543,6 +570,8 @@ export const api = {
 
   // Test scope list of this task (including scopes inherited from source tasks).
   taskScope: (id: string) => get<{ scope: TaskScopeRow[] }>(`/tasks/${id}/scope`),
+  // Enforced sandbox egress allowlist + recent proxy decisions of this task (degraded reads stay 200).
+  taskEgress: (id: string) => get<TaskEgressView>(`/tasks/${id}/egress`),
   // Manually add one test scope row (kind=company/root_domain/subdomain/ip/cidr).
   addTaskScope: (id: string, kind: string, value: string, reason?: string) =>
     post<TaskScopeRow>(`/tasks/${id}/scope`, { kind, value, reason }),
@@ -562,48 +591,69 @@ export const api = {
     if (MOCK) return { uploaded: files.length };
     const fd = new FormData();
     for (const f of files) fd.append("file", f);
-    const token = getToken();
-    const r = await fetch(`/api/workspace/upload?path=${encodeURIComponent(dir)}`, {
+    const r = await apiFetch(`/workspace/upload?path=${encodeURIComponent(dir)}`, {
       method: "POST",
-      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: fd,
     });
-    if (!r.ok) throw new Error(`Upload failed: ${r.status}`);
+    if (!r.ok) throw new Error(t("Upload failed: {error}", { error: r.status }));
     return r.json() as Promise<{ uploaded: number }>;
   },
   workspaceDownload: async (path: string) => {
     let blob: Blob;
-    let contentDisposition = "";
     if (MOCK) {
       blob = new Blob([`(demo) Sample download content of ${path}.`], { type: "text/plain" });
     } else {
-      const token = getToken();
-      const r = await fetch(`/api/workspace/download?path=${encodeURIComponent(path)}`, {
-        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      });
-      if (!r.ok) throw new Error(`Download failed: ${r.status}`);
-      contentDisposition = r.headers.get("Content-Disposition") ?? "";
+      const r = await apiFetch(`/workspace/download?path=${encodeURIComponent(path)}`);
+      if (!r.ok) throw new Error(t("Download failed: {error}", { error: r.status }));
       blob = await r.blob();
     }
     const objUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = objUrl;
-    a.download = downloadFilename(contentDisposition, path.split("/").pop() || "download");
+    a.download = path.split("/").pop() || "download";
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(objUrl);
   },
+  // Loads a workspace image for the preview sheet, or null when it is larger
+  // than maxBytes. The Blob takes `type` from the caller's image allow-list,
+  // not the server's guess, so a file that really holds HTML never becomes a
+  // same-origin page if its object URL is opened in a tab.
+  workspaceImage: async (path: string, type: string, maxBytes: number, signal?: AbortSignal) => {
+    if (MOCK) throw new Error(t("Binary file; online preview/editing is not supported."));
+    const r = await apiFetch(`/workspace/download?path=${encodeURIComponent(path)}`, { signal });
+    if (!r.ok) throw new Error(await errorMessage(r, t("Download failed: {error}", { error: r.status })));
+    if (Number(r.headers.get("Content-Length")) > maxBytes) {
+      await r.body?.cancel();
+      return null;
+    }
+    const chunks = await readBodyCapped(r, maxBytes);
+    return chunks && new Blob(chunks, { type });
+  },
+  // Loads up to the last maxBytes of a workspace file with a suffix Range
+  // request on the download route, or null when the server sent more than
+  // that (it ignored the range).
+  workspaceTail: async (path: string, maxBytes: number, signal?: AbortSignal) => {
+    if (MOCK) throw new Error(t("File too large for online preview/editing."));
+    const r = await apiFetch(`/workspace/download?path=${encodeURIComponent(path)}`, {
+      signal,
+      headers: { Range: `bytes=-${maxBytes}` },
+    });
+    if (!r.ok) throw new Error(await errorMessage(r, t("Download failed: {error}", { error: r.status })));
+    const chunks = await readBodyCapped(r, maxBytes);
+    return chunks && new Uint8Array(await new Blob(chunks).arrayBuffer());
+  },
 
   // ---- assets ----
   // Server-side paginated: pass limit/offset, get back the page + full match total.
-  assets: (type = "", limit = 50, offset = 0) =>
-    get<{ count: number; total: number; assets: Asset[] }>(`/assets?type=${type}&limit=${limit}&offset=${offset}`).then(
-      (r) => ({ assets: r?.assets ?? [], total: r?.total ?? r?.count ?? 0 }),
-    ),
-  searchAssets: (dsl: string, type = "", limit = 50, offset = 0) =>
+  assets: (type = "", limit = 50, offset = 0, companyId: number | null = null) =>
     get<{ count: number; total: number; assets: Asset[] }>(
-      `/assets?dsl=${encodeURIComponent(dsl)}${type ? `&type=${encodeURIComponent(type)}` : ""}&limit=${limit}&offset=${offset}`,
+      `/assets?type=${type}&limit=${limit}&offset=${offset}${companyId ? `&company_id=${companyId}` : ""}`,
+    ).then((r) => ({ assets: r?.assets ?? [], total: r?.total ?? r?.count ?? 0 })),
+  searchAssets: (dsl: string, type = "", limit = 50, offset = 0, companyId: number | null = null) =>
+    get<{ count: number; total: number; assets: Asset[] }>(
+      `/assets?dsl=${encodeURIComponent(dsl)}${type ? `&type=${encodeURIComponent(type)}` : ""}&limit=${limit}&offset=${offset}${companyId ? `&company_id=${companyId}` : ""}`,
     ).then((r) => ({ assets: r?.assets ?? [], total: r?.total ?? r?.count ?? 0 })),
   assetCounts: (taskId = "") =>
     get<Record<string, number>>(`/assets/counts${taskId ? `?task_id=${encodeURIComponent(taskId)}` : ""}`),
@@ -660,21 +710,13 @@ export const api = {
 
   // ---- exploration (per task) ----
   frontier: (task?: string) => get<TaskNode[]>(`/exploration/frontier${tq(task)}`).then(arr),
-  findings: (task?: string) => get<Finding[]>(`/exploration/findings${tq(task)}`).then(arr),
-  remediationList: (filters: { stage?: string; severity?: string; q?: string; page?: number; limit?: number }) => {
-    const q = new URLSearchParams();
-    if (filters.stage) q.set("stage", filters.stage);
-    if (filters.severity) q.set("severity", filters.severity);
-    if (filters.q) q.set("q", filters.q);
-    q.set("page", String(filters.page ?? 1));
-    q.set("limit", String(filters.limit ?? 25));
-    return get<import("./types").RemediationList>(`/remediation?${q}`);
+  findings: (task?: string, company?: string) => {
+    const p = new URLSearchParams();
+    if (task) p.set("task", task);
+    if (company) p.set("company", company);
+    const qs = p.toString();
+    return get<Finding[]>(`/exploration/findings${qs ? `?${qs}` : ""}`).then(arr);
   },
-  remediationDetail: (id: string, before?: number) => get<import("./types").RemediationDetail>(
-    `/exploration/findings/${encodeURIComponent(id)}/remediation${before === undefined ? "" : `?before=${before}`}`,
-  ),
-  addRemediationEvent: (id: string, input: import("./types").RemediationMutation) =>
-    post<import("./types").RemediationDetail>(`/exploration/findings/${encodeURIComponent(id)}/remediation/events`, input),
   findingsPage: (q: FindingQuery) => {
     const p = findingFilterParams(q);
     p.set("page", String(q.page));
@@ -691,51 +733,29 @@ export const api = {
   // findings and their ancestors, nodes carrying subtree aggregate counts. Not paginated — the tree is a navigation structure, fetched in one go.
   findingAssetTree: (q: Omit<FindingQuery, "page" | "pageSize">) =>
     get<FindingAssetTree>(`/exploration/findings/asset-tree?${findingFilterParams(q).toString()}`),
-  findingStats: (q: Omit<FindingQuery, "page" | "pageSize"> = {}) =>
-    get<FindingStats>(`/exploration/findings/stats?${findingFilterParams(q).toString()}`),
-  taskReportLibrary: (q="",format="",offset=0) => get<import("./types").TaskReportLibraryItem[]>(`/report/library?${new URLSearchParams({q,format,offset:String(offset)})}`),
-  taskReportSnapshots: (task:string,offset=0) => get<import("./types").TaskReportSnapshot[]>(`/report/snapshots?${new URLSearchParams({task,offset:String(offset)})}`),
-  saveTaskReportSnapshot: (task:string,format:"md"|"docx",scope:"all"|"confirmed",locale:string,layout:"simple"|"professional",template:string,name:string) => post<import("./types").TaskReportSnapshot>(`/report/snapshots?${new URLSearchParams({task,format,scope,lang:locale,layout,template,name})}`,{}),
-  deleteTaskReportSnapshot: (task:string,id:string) => del<{ok:boolean}>(`/report/snapshots/${encodeURIComponent(id)}?${new URLSearchParams({task})}`),
-  downloadTaskReportSnapshot: async(task:string,id:string,format:"md"|"docx") => {
-    const token=getToken();
-    const r=await fetch(`/api/report/snapshots/${encodeURIComponent(id)}?${new URLSearchParams({task})}`,{headers:token?{Authorization:`Bearer ${token}`}:{}});
-    if(!r.ok)throw new Error(`Saved report: ${r.status}`);
-    const blob=await r.blob();const url=URL.createObjectURL(blob);
-    const a=document.createElement("a");a.href=url;a.download=downloadFilename(r.headers.get("Content-Disposition")??"",`task-report.${format}`);document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
-  },
-  setReportTemplateLogo: (id:string,file?:File) => http<import("./types").ReportTemplate>(`/report/templates/${encodeURIComponent(id)}/logo`,file?{method:"PUT",body:file,headers:{"Content-Type":"application/octet-stream"}}:{method:"DELETE"}),
-  reportTemplates: () => get<import("./types").ReportTemplate[]>("/report/templates"),
-  saveReportTemplate: (data: import("./types").ReportTemplateInput, id?: string) => id ? put<import("./types").ReportTemplate>(`/report/templates/${encodeURIComponent(id)}`, data) : post<import("./types").ReportTemplate>("/report/templates", data),
-  deleteReportTemplate: (id: string) => del<{ok:boolean}>(`/report/templates/${encodeURIComponent(id)}`),
+  findingStats: (company?: string) =>
+    get<FindingStats>(`/exploration/findings/stats${company ? `?company=${encodeURIComponent(company)}` : ""}`),
   // exportFindings triggers the findings page export and downloads the file. scope=selected
   // sends ids (a finding_id list); scope=filtered sends the current filters (the FindingQuery filter fields); scope=all ignores filters.
   exportFindings: async (opts: {
-    format: "md-single" | "md-zip" | "csv" | "json" | "sarif" | "docx";
-    layout?: "simple" | "professional";
-    template?: string;
-    locale?: "zh-CN" | "zh-TW" | "en";
+    format: "md-single" | "md-zip" | "csv" | "json";
     scope: "filtered" | "all" | "selected";
     filters?: Omit<FindingQuery, "page" | "pageSize">;
     ids?: string[];
   }) => {
-    const p = new URLSearchParams({ format: opts.format, scope: opts.scope, lang: opts.locale ?? "zh-CN" });
-    if (opts.format === "docx" && opts.layout) p.set("layout", opts.layout);
-    if (opts.format === "docx" && opts.template) p.set("template",opts.template);
+    const p = new URLSearchParams({ format: opts.format, scope: opts.scope });
     if (opts.scope === "selected") {
       p.set("ids", (opts.ids ?? []).join(","));
     } else if (opts.scope === "filtered" && opts.filters) {
       for (const [k, v] of findingFilterParams(opts.filters)) p.set(k, v);
     }
-    const token = getToken();
-    const r = await fetch(`/api/exploration/findings/export?${p.toString()}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!r.ok) throw new Error(`export: ${r.status}`);
+    const r = await apiFetch(`/exploration/findings/export?${p.toString()}`);
+    if (!r.ok) throw new Error(t("Export failed: {error}", { error: r.status }));
     const blob = await r.blob();
     // Prefer the backend's Content-Disposition for the filename; fall back to a default name.
     const disp = r.headers.get("Content-Disposition") ?? "";
-    const filename = downloadFilename(disp, `findings-export`);
+    const m = disp.match(/filename="?([^"]+)"?/);
+    const filename = m?.[1] ?? `findings-export`;
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -749,46 +769,6 @@ export const api = {
     get<Finding>(
       `/exploration/findings/${id}${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`,
     ),
-  findingReproduction: (id: string, contextTask?: string): Promise<FindingReproductionStep[]> =>
-    MOCK ? Promise.resolve([]) : get<FindingReproductionStep[]>(
-      `/exploration/findings/${encodeURIComponent(id)}/reproduction${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
-    ),
-  saveFindingReproduction: (id: string, steps: FindingReproductionStep[], contextTask?: string) =>
-    put<FindingReproductionStep[]>(`/exploration/findings/${encodeURIComponent(id)}/reproduction${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`, { steps }),
-  orderFindingScreenshots: (id: string, ids: string[], contextTask?: string) =>
-    put<FindingScreenshot[]>(`/exploration/findings/${encodeURIComponent(id)}/screenshots/order${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`, { ids }),
-  findingScreenshots: (id: string, contextTask?: string): Promise<FindingScreenshot[]> =>
-    MOCK ? Promise.resolve([]) : get<FindingScreenshot[]>(
-      `/exploration/findings/${encodeURIComponent(id)}/screenshots${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
-    ),
-  uploadFindingScreenshot: async (id: string, file: File, caption: string, bindingId: string, contextTask?: string) => {
-    const form = new FormData();
-    form.append("image", file);
-    form.append("caption", caption);
-    if (bindingId) form.append("binding_id", bindingId);
-    const token = getToken();
-    const r = await fetch(`/api/exploration/findings/${encodeURIComponent(id)}/screenshots${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`, {
-      method: "POST", body: form, headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!r.ok) {
-      const error = await r.json().catch(() => ({}));
-      throw new Error(error.error || `Upload failed: ${r.status}`);
-    }
-    return r.json() as Promise<FindingScreenshot>;
-  },
-  readFindingScreenshot: async (id: string, screenshotId: string, contextTask?: string) => {
-    const token = getToken();
-    const r = await fetch(`/api/exploration/findings/${encodeURIComponent(id)}/screenshots/${encodeURIComponent(screenshotId)}${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!r.ok) throw new Error(`Image request failed: ${r.status}`);
-    if (!["image/png", "image/jpeg"].includes(r.headers.get("Content-Type") ?? "")) throw new Error("Unexpected screenshot format");
-    return r.blob();
-  },
-  editFindingScreenshot: (id: string, screenshotId: string, caption: string, contextTask?: string) =>
-    patch<{ ok: boolean }>(`/exploration/findings/${encodeURIComponent(id)}/screenshots/${encodeURIComponent(screenshotId)}${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`, { caption }),
-  deleteFindingScreenshot: (id: string, screenshotId: string, contextTask?: string) =>
-    del<{ ok: boolean }>(`/exploration/findings/${encodeURIComponent(id)}/screenshots/${encodeURIComponent(screenshotId)}${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`),
   findingTraffic: (id: string, contextTask?: string) =>
     get<FindingTraffic>(
       `/exploration/findings/${id}/traffic${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
@@ -839,14 +819,12 @@ export const api = {
     side: "request" | "response",
     contextTask?: string,
   ) => {
-    const token = getToken();
-    const response = await fetch(
-      `/api/exploration/findings/${id}/traffic/${bindingId}/body?side=${side}&download=1${contextTask ? `&context_task=${encodeURIComponent(contextTask)}` : ""}`,
-      { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+    const response = await apiFetch(
+      `/exploration/findings/${id}/traffic/${bindingId}/body?side=${side}&download=1${contextTask ? `&context_task=${encodeURIComponent(contextTask)}` : ""}`,
     );
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: "Download failed" }));
-      throw new Error(error.error ?? "Download failed");
+      const error = await response.json().catch(() => ({ error: t("Download failed") }));
+      throw new Error(error.error ?? t("Download failed"));
     }
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
@@ -859,11 +837,31 @@ export const api = {
   // Vulnerability lineage: the subgraph (nodes + edges) from the vulnerability node back to the task's initial node.
   findingLineage: (id: string) => get<{ nodes: TaskNode[]; edges: Edge[] }>(`/exploration/findings/${id}/lineage`),
   setFindingStatus: (id: string, status: FindingStatus) => patch<Finding>(`/exploration/findings/${id}`, { status }),
+  setFindingReportState: (id: string, report_state: FindingReportState) =>
+    patch<Finding>(`/exploration/findings/${id}`, { report_state }),
+  // Bulk triage: one transaction server-side, with a per-id result. Unknown ids
+  // come back as found=false instead of failing the whole batch.
+  bulkSetFindingStatus: (ids: string[], status: FindingStatus) =>
+    post<{ updated: number; missing: number; results: { id: number; found: boolean; changed: boolean }[] }>(
+      "/exploration/findings/bulk-status",
+      { ids: ids.map(Number), status },
+    ),
+  bulkSetFindingReportState: (ids: string[], report_state: FindingReportState) =>
+    post<{ updated: number; missing: number; results: { id: number; found: boolean; changed: boolean }[] }>(
+      "/exploration/findings/bulk-report-state",
+      { ids: ids.map(Number), report_state },
+    ),
   setFindingSeverity: (id: string, severity: Severity) => patch<Finding>(`/exploration/findings/${id}`, { severity }),
   // Save a vulnerability's name/class/severity in one call (inline edit in the findings list); only present fields are sent.
   updateFinding: (
     id: string,
-    fields: { name?: string; vulnclass?: string; severity?: Severity; status?: FindingStatus },
+    fields: {
+      name?: string;
+      vulnclass?: string;
+      severity?: Severity;
+      status?: FindingStatus;
+      report_state?: FindingReportState;
+    },
   ) => patch<Finding>(`/exploration/findings/${id}`, fields),
   // Delete a vulnerability: removes the findings record + the source exploration node (gone from the findings list, the task findings tab, and the exploration graph together).
   deleteFinding: (id: string) => del<{ deleted: boolean; id: number }>(`/exploration/findings/${id}`),
@@ -977,14 +975,14 @@ export const api = {
     q = "",
     opts: {
       body?: string;
-      captureId?: string;
-      task?: string;
       path?: string;
       status?: string;
+      rewritten?: string;
       respMin?: string;
       respMax?: string;
       sort?: string;
       order?: string;
+      company?: number | null;
     } = {},
   ) =>
     get<TrafficResp>(
@@ -993,43 +991,139 @@ export const api = {
         (method && method !== "all" ? `&method=${encodeURIComponent(method)}` : "") +
         (q ? `&q=${encodeURIComponent(q)}` : "") +
         (opts.body ? `&body=${encodeURIComponent(opts.body)}` : "") +
-        (opts.captureId ? `&capture_id=${encodeURIComponent(opts.captureId)}` : "") +
-        (opts.task ? `&task=${encodeURIComponent(opts.task)}` : "") +
         (opts.path ? `&path=${encodeURIComponent(opts.path)}` : "") +
         (opts.status && opts.status !== "all" ? `&status=${encodeURIComponent(opts.status)}` : "") +
+        (opts.rewritten && opts.rewritten !== "all" ? `&rewritten=${encodeURIComponent(opts.rewritten)}` : "") +
         (opts.respMin ? `&resp_min=${encodeURIComponent(opts.respMin)}` : "") +
         (opts.respMax ? `&resp_max=${encodeURIComponent(opts.respMax)}` : "") +
         (opts.sort ? `&sort=${encodeURIComponent(opts.sort)}` : "") +
-        (opts.order ? `&order=${encodeURIComponent(opts.order)}` : ""),
+        (opts.order ? `&order=${encodeURIComponent(opts.order)}` : "") +
+        (opts.company ? `&company=${opts.company}` : ""),
     ),
   trafficExchange: (id: string) => get<TrafficDetail>(`/traffic/exchange?id=${encodeURIComponent(id)}`),
+  // One page of a WebSocket/SSE exchange's messages, in order.
+  trafficStream: (id: string, offset = 0, limit = 50, direction: TrafficStreamDirection = "") =>
+    get<TrafficStreamPage>(
+      `/traffic/stream?exchange=${encodeURIComponent(id)}&offset=${offset}&limit=${limit}${direction ? `&direction=${direction}` : ""}`,
+    ),
+  // Raw bytes of one stored blob (a full message payload or an oversized body).
+  // The JSON-only `get` cannot carry binary, hence the direct fetch.
+  trafficBlob: async (hash: string) => {
+    if (MOCK) throw new Error(t("Blob download is not available in mock mode"));
+    const r = await apiFetch(`/traffic/blob?hash=${encodeURIComponent(hash)}`);
+    if (!r.ok) throw new Error(t("Blob download failed: {error}", { error: r.status }));
+    return new Uint8Array(await r.arrayBuffer());
+  },
+  // Re-sends an edited request through the proxy (bypasses capture rewrite rules
+  // unless req.apply_rules is true). Errors carry the HTTP status (ApiError):
+  // 413 body too large, 502 proxy/upstream, 503 capture off, 504 timeout.
+  trafficReplay: async (req: TrafficReplayRequest) => {
+    if (MOCK) throw new Error(t("Replay is not available in mock mode"));
+    return post<TrafficReplayResult>(`/traffic/replay`, {
+      ...req,
+      apply_rules: Boolean(req.apply_rules),
+    });
+  },
+  // Imports a raw HAR 1.2 JSON document into the traffic store.
+  trafficImportHAR: async (rawJSON: string): Promise<TrafficHARImportResult> => {
+    if (MOCK) throw new Error(t("HAR import is not available in mock mode"));
+    return http<TrafficHARImportResult>(`/traffic/import/har`, {
+      method: "POST",
+      body: rawJSON,
+    });
+  },
+  // Exports filtered traffic as a HAR 1.2 file download and returns truncation metadata.
+  trafficExportHAR: async (
+    opts: {
+      host?: string;
+      method?: string;
+      q?: string;
+      body?: string;
+      path?: string;
+      status?: string;
+      rewritten?: string;
+      respMin?: string;
+      respMax?: string;
+    } = {},
+  ): Promise<TrafficHARExportMeta> => {
+    if (MOCK) throw new Error(t("HAR export is not available in mock mode"));
+    const qs = new URLSearchParams();
+    if (opts.host) qs.set("host", opts.host);
+    if (opts.method && opts.method !== "all") qs.set("method", opts.method);
+    if (opts.q) qs.set("q", opts.q);
+    if (opts.body) qs.set("body", opts.body);
+    if (opts.path) qs.set("path", opts.path);
+    if (opts.status && opts.status !== "all") qs.set("status", opts.status);
+    if (opts.rewritten && opts.rewritten !== "all") qs.set("rewritten", opts.rewritten);
+    if (opts.respMin) qs.set("resp_min", opts.respMin);
+    if (opts.respMax) qs.set("resp_max", opts.respMax);
+    const suffix = qs.toString();
+    const r = await apiFetch(`/traffic/export/har${suffix ? `?${suffix}` : ""}`);
+    if (!r.ok) {
+      let msg = String(r.status);
+      try {
+        const payload = (await r.json()) as { error?: unknown };
+        if (typeof payload.error === "string" && payload.error.trim()) msg = payload.error.trim();
+      } catch {
+        // Keep status fallback.
+      }
+      throw new ApiError(t("HAR export failed: {error}", { error: msg }), r.status);
+    }
+    const blob = await r.blob();
+    const exported = Number(r.headers.get("X-ARTEX-HAR-Exported") ?? "0") || 0;
+    const matched = Number(r.headers.get("X-ARTEX-HAR-Matched") ?? "0") || 0;
+    const truncated = r.headers.get("X-ARTEX-HAR-Truncated") === "true";
+    const truncatedReason = r.headers.get("X-ARTEX-HAR-Truncated-Reason") ?? undefined;
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objectUrl;
+    a.download = "artex-traffic.har";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(objectUrl);
+    return { exported, matched, truncated, truncatedReason };
+  },
   trafficHosts: () => get<{ hosts: TrafficHost[] }>(`/traffic/hosts`),
-  trafficGroups: (page = 0, size = 20) => get<TrafficGroupsResp>(`/traffic/groups?page=${page}&size=${size}`),
   trafficDeleteHost: (host: string) => del<{ deleted: number }>(`/traffic?host=${encodeURIComponent(host)}`),
   trafficDeleteHosts: (hosts: string[]) => del<{ deleted: number }>(`/traffic/hosts`, { hosts }),
   // Purges every exchange and compacts the index; `reclaimed` is the bytes of
   // index handed back to the filesystem. Evidence bound to findings is kept.
   trafficDeleteAll: () => del<{ deleted: number; reclaimed: number }>(`/traffic/all`),
 
+  // ---- capture-proxy constrained Go tampering hooks (P4.2, admin-only) ----
+  trafficHooks: () => get<TamperHooksListResp>(`/traffic/hooks`),
+  createTrafficHook: (body: TamperHookInput) => post<TamperHook>(`/traffic/hooks`, { ...body, enabled: false }),
+  updateTrafficHook: (id: number, body: TamperHookInput) => put<TamperHook>(`/traffic/hooks/${id}`, body),
+  deleteTrafficHook: (id: number) => del<{ deleted: boolean }>(`/traffic/hooks/${id}`),
+  toggleTrafficHook: (id: number, enabled: boolean) => post<TamperHook>(`/traffic/hooks/${id}/toggle`, { enabled }),
+  trafficHookVersions: (id: number) => get<{ versions: TamperHookVersion[] }>(`/traffic/hooks/${id}/versions`),
+  rollbackTrafficHook: (id: number, version: number) => post<TamperHook>(`/traffic/hooks/${id}/rollback`, { version }),
+  dryRunTrafficHook: (body: TamperDryRunRequest) => post<TamperDryRunResult>(`/traffic/hooks/dry-run`, body),
+
   // ---- app settings (runtime toggles) ----
   settings: () => get<Settings>(`/settings`),
   setSettings: (patch: Partial<Settings>) => put<Settings>(`/settings`, patch),
+  noiseStatus: () => get<import("@/lib/types").NoiseStatus>(`/settings/noise`),
   // Run a real "test" search with the given (or saved) config to verify it works.
-  testGlobalProxy: (patch: { global_proxy: string }) =>
-    post<{ ok: boolean; error?: string; egress_ip?: string; latency_ms?: number }>(`/settings/global-proxy/test`, patch),
   testWebSearch: (patch: {
     web_search_backend?: string;
     web_search_proxy?: string;
     brave_search_api_key?: string;
     tavily_search_api_key?: string;
+    keenable_search_api_key?: string;
   }) => post<{ ok: boolean; error?: string; count?: number; backend?: string }>(`/settings/web-search/test`, patch),
+  // Fetch a public endpoint through the given (or, when masked, the saved) global proxy. Saves nothing.
+  testGlobalProxy: (global_proxy: string) =>
+    post<{ ok: boolean; error?: string; latency_ms?: number; ip?: string }>(`/settings/global-proxy/test`, {
+      global_proxy,
+    }),
 
   // ---- Vulnerability IM push ----
   // Channels are multi-instance resources (several bots of the same kind, each with its own
   // filter rules), so they form their own group instead of the flat settings key/value store.
   notifyMeta: () => get<NotificationMeta>(`/notify/meta`),
-  notifyChannels: () =>
-    get<{ channels: NotificationChannel[] }>(`/notify/channels`).then((r) => arr(r.channels)),
+  notifyChannels: () => get<{ channels: NotificationChannel[] }>(`/notify/channels`).then((r) => arr(r.channels)),
   notifyCreateChannel: (payload: {
     name: string;
     kind: string;
@@ -1066,35 +1160,31 @@ export const api = {
     ).then((r) => ({ ...r, deliveries: arr(r.deliveries) }));
   },
   notifyRetryDelivery: (id: number) => post<{ ok: boolean }>(`/notify/deliveries/${id}/retry`),
-  report: async (task?: string, locale: "zh-CN" | "zh-TW" | "en" = "zh-CN", scope: "all" | "confirmed" = "all") => {
-    if (MOCK) return taskOutcomeScenarioReport(task ?? "") ?? mockReport(task);
-    const token = getToken();
-    const params = new URLSearchParams({ lang: locale, scope });
-    if (task) params.set("task", task);
-    const r = await fetch(`/api/report?${params}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!r.ok) throw new Error(`report: ${r.status}`);
+
+  // ---- Inbound chat bridge ----
+  // One bridge per chat app kind. PUT semantics: omitted fields keep their stored value, and a masked
+  // config value sent back as-is keeps the stored secret.
+  chatBridges: () => get<ChatBridge[]>(`/chat-bridges`).then(arr),
+  chatBridgeSave: (
+    kind: string,
+    payload: {
+      enabled?: boolean;
+      config?: Record<string, unknown>;
+      allowed_chats?: string[];
+      allowed_users?: string[];
+      share_text?: boolean;
+    },
+  ) => put<ChatBridge>(`/chat-bridges/${encodeURIComponent(kind)}`, payload),
+  // Asks the chat app which bot the stored token belongs to; sends no message.
+  chatBridgeTest: (kind: string) =>
+    post<{ ok: boolean; bot: ChatBridgeIdentity; latency_ms: number }>(
+      `/chat-bridges/${encodeURIComponent(kind)}/test`,
+    ),
+  report: async (task?: string) => {
+    if (MOCK) return mockReport(task);
+    const r = await apiFetch(`/report${tq(task)}`);
+    if (!r.ok) throw new Error(t("Report failed: {error}", { error: r.status }));
     return r.text();
-  },
-  reportDOCX: async (task: string, locale: "zh-CN" | "zh-TW" | "en" = "zh-CN", scope: "all" | "confirmed" = "all", layout: "simple" | "professional" = "professional", template?: string) => {
-    const token = getToken();
-    const params = new URLSearchParams({ task, lang: locale, format: "docx", scope, layout });
-    if(template) params.set("template",template);
-    const r = await fetch(`/api/report?${params}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!r.ok) throw new Error(`report: ${r.status}`);
-    if (!r.headers.get("Content-Type")?.includes("wordprocessingml.document")) throw new Error("Unexpected report format");
-    const blob = await r.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = downloadFilename(r.headers.get("Content-Disposition") ?? "", "task-report.docx");
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
   chatMentions: (kind: string, query: string, signal?: AbortSignal, cursor = "") =>
     http<{ items: ChatMention[]; next_cursor?: string }>(
@@ -1106,6 +1196,10 @@ export const api = {
   chatStatus: (taskId: string) => get<{ running: boolean }>(`/tasks/${taskId}/chat/status`),
   // Option 1, file upload: lands in the session/task working directory uploads/, returning a relative path the agent can Read.
   chatUpload: async (scope: "task" | "session" | "staging", id: string, files: File[]) => {
+    const totalSize = files.reduce((total, file) => total + file.size, 0);
+    if (totalSize > MAX_CHAT_UPLOAD_BYTES) {
+      throw new Error(t("Files exceed the 512 MiB upload limit (combined size)."));
+    }
     if (MOCK)
       return {
         attachments: files.map((f) => ({
@@ -1117,13 +1211,11 @@ export const api = {
       };
     const fd = new FormData();
     for (const f of files) fd.append("file", f);
-    const token = getToken();
-    const r = await fetch(`/api/chat/upload?scope=${scope}&id=${encodeURIComponent(id)}`, {
+    const r = await apiFetch(`/chat/upload?scope=${scope}&id=${encodeURIComponent(id)}`, {
       method: "POST",
-      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: fd,
     });
-    if (!r.ok) throw new Error(`Upload failed: ${r.status} ${await r.text()}`);
+    if (!r.ok) throw new Error(t("Upload failed: {error}", { error: `${r.status} ${await r.text()}` }));
     return r.json() as Promise<{ attachments: ChatAttachment[] }>;
   },
   stopChat: (taskId: string) => post<{ status: string }>(`/tasks/${taskId}/chat/stop`, {}),
@@ -1164,11 +1256,21 @@ export const api = {
     reasoning_effort = "",
     profile_id?: number,
     streaming = true, // test with the profile's real streaming mode so "streaming works, non-streaming does not" never leaks into conversations
-    session_header_key = "", // non-empty = the test request also carries this custom session header (value is a one-off session id)
+    session_header_key?: string, // omitted keeps the saved setting; explicit empty disables a legacy custom header
     user_agent = "", // non-empty = the test overrides the User-Agent header with this value
+    custom_headers = "",
+    max_tokens_field?: string, // ""=max_tokens | "max_completion_tokens"; omitted = the stored profile's choice
+    affinity?: Pick<LLMProfile, "session_header_mode" | "session_recovery_mode" | "prompt_cache_key_mode">,
   ) =>
     // reply = the model's actual reply (truncated); the backend marks a profile that replies with nothing as failed
-    post<{ ok: boolean; error?: string; latency_ms?: number; model?: string; reply?: string }>("/llm/test", {
+    post<{
+      ok: boolean;
+      error?: string;
+      latency_ms?: number;
+      model?: string;
+      reply?: string;
+      policy?: { platform: string; session_header: string; prompt_cache_key: boolean; recover_session: boolean };
+    }>("/llm/test", {
       provider,
       model,
       base_url,
@@ -1180,6 +1282,9 @@ export const api = {
       streaming,
       session_header_key,
       user_agent,
+      custom_headers,
+      max_tokens_field,
+      ...affinity,
     }),
   llmProfiles: () => get<{ profiles: LLMProfile[] }>("/llm/profiles").then((r) => arr(r.profiles)),
   saveLLMProfile: (p: {
@@ -1193,6 +1298,11 @@ export const api = {
     rate_per_second?: number;
     rate_per_minute?: number;
     context_window_k?: number;
+    // Cost ledger, EUR per 1M tokens; 0 = unset. Sent on every save, which rewrites all four.
+    price_input_per_m?: number;
+    price_output_per_m?: number;
+    price_cache_read_per_m?: number;
+    price_cache_write_per_m?: number;
     thinking_type?: string; // ""(not sent)|"disabled"|"enabled"
     reasoning_effort?: string; // ""(not sent)|"low"|"medium"|"high"|"xhigh"|"max"
     priority?: number; // pool order position; higher is used first
@@ -1200,8 +1310,13 @@ export const api = {
     streaming?: boolean; // true (default) = streaming | false = non-streaming
     max_tokens?: number; // output cap per reply; 0 = not sent, the server default decides
     max_tokens_field?: string; // ""=max_tokens (default) | "max_completion_tokens" (openai format only)
-    session_header_key?: string; // non-empty = send this HTTP header on every request, value = the current session id; "" = not sent
+    session_header_mode?: LLMProfile["session_header_mode"];
+    session_recovery_mode?: LLMProfile["session_recovery_mode"];
+    prompt_cache_key_mode?: LLMProfile["prompt_cache_key_mode"];
+    session_header_key?: string; // custom name; mode selects automatic/custom/off, legacy explicit empty disables
     user_agent?: string; // non-empty = override the User-Agent header on every request; "" = keep the default UA
+    custom_headers?: string; // static Bedrock gateway headers; values are write-only
+    clear_custom_headers?: boolean;
     retry?: LLMRetryOverride; // this profile's retry override; all zeros = follow the global retry policy
   }) => post<{ id: number }>("/llm/profiles", p),
   deleteLLMProfile: (id: string) => del<{ deleted: number }>(`/llm/profiles/${id}`),
@@ -1312,34 +1427,6 @@ export const api = {
 
   // ---- tools (built-in tool catalog) ----
   tools: () => get<{ tools: Tool[] }>("/tools").then((r) => arr(r.tools)),
-  externalTools: () => get<ExternalToolInventory>("/tools/packages"),
-  exportOfflineTools: async (): Promise<Blob> => {
-    if (MOCK) throw new Error("演示模式无法导出实际工具");
-    const token = getToken();
-    const response = await fetch("/api/tools/packages/offline/export", {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!response.ok) {
-      const payload = await response.json().catch(() => ({})) as { error?: string };
-      throw new Error(payload.error || `离线包导出失败：HTTP ${response.status}`);
-    }
-    return response.blob();
-  },
-  importOfflineTools: (file: File) =>
-    http<{ ok: boolean; installed: string[] }>("/tools/packages/offline/import", {
-      method: "POST",
-      headers: { "Content-Type": "application/zip" },
-      body: file,
-    }),
-  externalToolRelease: (id: string) => get<ExternalToolRelease>(`/tools/packages/${encodeURIComponent(id)}/release`),
-  installExternalTool: (id: string, version: string, sha256: string) =>
-    post<{ ok: boolean; version: string; sha256: string; path: string }>(
-      `/tools/packages/${encodeURIComponent(id)}/install`, { version, sha256 },
-    ),
-  rollbackExternalTool: (id: string) =>
-    post<{ ok: boolean; version: string }>(`/tools/packages/${encodeURIComponent(id)}/rollback`, {}),
-  uninstallExternalTool: (id: string) =>
-    del<{ ok: boolean }>(`/tools/packages/${encodeURIComponent(id)}/managed`),
   saveTool: (key: string, patch: Pick<Tool, "description" | "schema" | "agents" | "enabled">) =>
     put<{ ok: boolean }>(`/tools/${key}`, patch),
   resetTool: (key: string) => post<{ ok: boolean }>(`/tools/${key}/reset`, {}),
@@ -1352,8 +1439,12 @@ export const api = {
     t: Pick<Tool, "description" | "schema" | "agents" | "enabled" | "kind" | "exec" | "deferred">,
   ) => put<{ ok: boolean }>(`/tools/custom/${key}`, t),
   deleteCustomTool: (key: string) => del<{ deleted: string }>(`/tools/custom/${key}`),
-  testCustomTool: (body: { kind: string; exec: Record<string, unknown>; params: Record<string, unknown> }) =>
-    post<{ output: string; is_error: boolean }>("/tools/custom/test", body),
+  testCustomTool: (body: {
+    key?: string;
+    kind: string;
+    exec: Record<string, unknown>;
+    params: Record<string, unknown>;
+  }) => post<{ output: string; is_error: boolean }>("/tools/custom/test", body),
   detectPython: () => post<{ python_interpreter: string }>("/settings/python/detect", {}),
 
   // ---- mcp ----
@@ -1408,14 +1499,12 @@ export const api = {
     if (MOCK) return { name: file.name.replace(/\.zip$/i, ""), files: 1 };
     const fd = new FormData();
     fd.append("file", file);
-    const token = getToken();
-    const r = await fetch(`/api/skills/upload${overwrite ? "?overwrite=true" : ""}`, {
+    const r = await apiFetch(`/skills/upload${overwrite ? "?overwrite=true" : ""}`, {
       method: "POST",
       body: fd,
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     const body = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(body?.error || `Upload failed (${r.status})`);
+    if (!r.ok) throw new Error(body?.error || t("Upload failed ({status})", { status: r.status }));
     return body;
   },
   deleteSkill: (name: string) => del<{ deleted: string }>(`/skills/${name}`),
@@ -1432,12 +1521,8 @@ export const api = {
   deleteSkillPath: (skill: string, path: string) => del<{ deleted: string }>(`/skills/${skill}/files/${path}`),
   skillUsage: (name: string, limit = 50) =>
     get<{ calls: SkillCall[] }>(`/skills/${name}/usage?limit=${limit}`).then((r) => arr(r.calls)),
-  missingSkills: (page = 1, limit = 20) =>
-    get<{ missing: MissingSkill[]; total: number; total_calls: number }>(
-      `/skills/missing?page=${page}&limit=${limit}`,
-    ).then((r) => ({
-      missing: arr(r.missing), total: r.total ?? 0, totalCalls: r.total_calls ?? 0,
-    })),
+  missingSkills: (limit = 20) =>
+    get<{ missing: MissingSkill[] }>(`/skills/missing?limit=${limit}`).then((r) => arr(r.missing)),
 
   // ---- visibility (MCP resource side) ---- (agent ids are strings per spec)
   resourceVisibility: (kind: string, id: number) =>
@@ -1475,6 +1560,12 @@ export const api = {
   interceptGetOne: (id: number) => get<InterceptPending>(`/intercept/pending/${id}`),
   interceptDecide: (id: number, decision: "allowed" | "denied") =>
     post<{ ok: boolean }>(`/intercept/pending/${id}/decide`, { decision }),
+  // 200 even on partial failure: each id carries its own ok/error.
+  interceptBatchDecide: (ids: number[], decision: "allowed" | "denied") =>
+    post<import("@/lib/types").InterceptBatchDecideResult>("/intercept/pending/batch-decide", { ids, decision }),
+  // No body: the server derives the rule from the stored request, which stays pending.
+  interceptAlwaysAllow: (id: number) =>
+    post<{ rule: InterceptRule; created: boolean }>(`/intercept/pending/${id}/always-allow`),
   interceptExecution: (id: number, conversationId?: number) =>
     get<import("@/lib/types").InterceptExecution>(
       `/intercept/history/${id}/execution${conversationId ? `?conversation=${conversationId}` : ""}`,
@@ -1488,6 +1579,13 @@ export const api = {
       items: arr(r.items),
       total: r.total ?? r.items?.length ?? 0,
     })),
+  interceptTaskPendingSummary: (taskId: string, signal?: AbortSignal) =>
+    MOCK
+      ? Promise.resolve<import("@/lib/types").InterceptPendingSummary>({ total: 0, agents: [] })
+      : http<import("@/lib/types").InterceptPendingSummary>(
+          `/intercept/task/${encodeURIComponent(taskId)}/pending-summary`,
+          { signal },
+        ),
   interceptTask: (taskId: string) =>
     get<{ items: InterceptApprovalRow[] }>(`/intercept/task/${taskId}`).then((r) => arr(r.items)),
   interceptTaskPage: (taskId: string, page = 1, size = 20, filter: InterceptApprovalFilter = {}) =>
@@ -1501,22 +1599,15 @@ export const api = {
   // ---- intercept tool-config (global tool interception scope) ----
   interceptGetToolConfig: async (): Promise<{ enabled_tools: string[] }> => {
     if (MOCK) return { enabled_tools: ["bash"] };
-    const token = getToken();
-    const r = await fetch("/api/intercept/tool-config", {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
+    const r = await apiFetch("/intercept/tool-config");
     if (!r.ok) throw new Error(await r.text());
     return r.json();
   },
   interceptSetToolConfig: async (enabledTools: string[]): Promise<void> => {
     if (MOCK) return;
-    const token = getToken();
-    const r = await fetch("/api/intercept/tool-config", {
+    const r = await apiFetch("/intercept/tool-config", {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ enabled_tools: enabledTools }),
     });
     if (!r.ok) throw new Error(await r.text());
@@ -1561,130 +1652,289 @@ export const api = {
   // ledger, exact per call, covering per-agent bindings / pooling / interrupted spend).
   tokensByModel: (task: string) =>
     get<{ models: ModelTokenStat[] }>(`/llm/records/by-model?task=${encodeURIComponent(task)}`),
-  // ---- 0.7.0 内网能力整合：二开带来的接口 ----
-  systemResources: () => get<SystemResources>("/system/resources"),
-  // 侧栏徽章：任务数/C2 会话/代理池健康，一次请求拿全
-  sidebarStatus: () => get<SidebarStatus>("/sidebar-status"),
-  // MCP 预设：后端算好绝对路径，前端一键填表
-  mcpPresets: () => get<McpPresetsResp>("/mcp/presets"),
-  // 清空日志：同时删 server_logs 和内存环，否则切页面又会从另一处捞出来。
-  clearLogs: () => del<{ deleted: number }>("/logs"),
 
-  // 后端应用版本号（release 时由 ldflags 注入，默认 "dev"）。
+  // ---- 0.7.0 fork-only endpoints (merged from main) ----
+    knowledgeSearch: (query: string) => get<{ hits: { id: number; title: string; snippet?: string; category?: string; verified: boolean }[] | null; degraded: boolean }>(`/knowledge?q=${encodeURIComponent(query)}`),
+    knowledgeDocuments: (task: string | undefined, includeGlobal: boolean, q = "", category = "", offset = 0): Promise<KnowledgeDocumentPage> =>
+    MOCK ? Promise.resolve({items: [], has_more: false}) : get<KnowledgeDocumentPage>(`/knowledge/documents?${new URLSearchParams({ ...(task ? { task } : {}), include_global: String(includeGlobal), q, category, offset: String(offset) })}`),
+    knowledgeEmbedding: (): Promise<KnowledgeEmbeddingConfig> =>
+    MOCK ? Promise.resolve({enabled:false,base_url:"",model:""}) : get<KnowledgeEmbeddingConfig>("/knowledge/embedding"),
+    saveKnowledgeEmbedding: (config: KnowledgeEmbeddingConfig) =>
+    put<KnowledgeEmbeddingConfig>("/knowledge/embedding", config),
+    testKnowledgeEmbedding: (config: KnowledgeEmbeddingConfig) =>
+    post<{ok:boolean;dimension?:number;error?:string}>("/knowledge/embedding/test", config),
+    knowledgeIndex: (id: string, task?: string) =>
+    get<KnowledgeIndexStatus>(`/knowledge/documents/${encodeURIComponent(id)}/index?${new URLSearchParams(task ? {task} : {})}`),
+    buildKnowledgeIndex: (id: string, task?: string, incremental = false) =>
+    post<KnowledgeIndexStatus>(`/knowledge/documents/${encodeURIComponent(id)}/index?${new URLSearchParams({...(task ? {task} : {}),incremental:String(incremental)})}`, {}),
+    pendingKnowledgeIndexes: (task?: string, after = "") =>
+    get<KnowledgeIndexCandidatePage>(`/knowledge/documents/index-pending?${new URLSearchParams({...(task ? {task} : {}),after})}`),
+    knowledgeRetrievals: (task?: string): Promise<KnowledgeRetrieval[]> =>
+    MOCK ? Promise.resolve([]) : get<KnowledgeRetrieval[]>(`/knowledge/retrievals?${new URLSearchParams(task ? {task} : {})}`),
+    knowledgeDocument: (id: string, task?: string, includeGlobal = false) =>
+    get<KnowledgeDocument>(`/knowledge/documents/${encodeURIComponent(id)}?${new URLSearchParams({ ...(task ? { task } : {}), include_global: String(includeGlobal) })}`),
+    saveKnowledgeDocument: (doc: Pick<KnowledgeDocument, "title" | "category" | "content">, task?: string, id?: string) =>
+    id ? put<KnowledgeDocument>(`/knowledge/documents/${encodeURIComponent(id)}?${new URLSearchParams(task ? {task} : {})}`, doc)
+      : post<KnowledgeDocument>(`/knowledge/documents?${new URLSearchParams(task ? {task} : {})}`, doc),
+    deleteKnowledgeDocument: (id: string, task?: string) =>
+    del<{ok: boolean}>(`/knowledge/documents/${encodeURIComponent(id)}?${new URLSearchParams(task ? {task} : {})}`),
+    uploadKnowledgeDocument: async (file: File, category: string, task?: string,ocr?:{forceOCR:boolean;ocrLanguage:string}) => {
+    const data = new FormData();
+    data.append("file", file);
+    data.append("category", category);
+    if(ocr){data.append("force_ocr",String(ocr.forceOCR));data.append("ocr_language",ocr.ocrLanguage);}
+    const token = getToken();
+    const r = await fetch(`/api/knowledge/documents/upload?${new URLSearchParams(task ? {task} : {})}`, {
+      method: "POST", body: data, headers: token ? {Authorization: `Bearer ${token}`} : {},
+    });
+    if (!r.ok) {
+      const error = await r.json().catch(() => ({}));
+      throw new Error(error.error || `Upload failed: ${r.status}`);
+    }
+    const document = await r.json() as KnowledgeDocument;
+    return { ...document, reused: r.headers.get("X-ARTEX-Knowledge-Upload") === "reused" };
+  },
+    knowledgeEntry: (id: number) => get<{ id: number; title: string; category?: string; kind?: string; usage?: string; content: string; verified: boolean }>(`/knowledge?id=${id}`),
+    checkReleaseUpdate: () => get<import("./types").ReleaseUpdate>("/update/check"),
+    privacyExposure: () => get<{ listen_address: string; scope: "loopback" | "all_interfaces" | "specific_interface" | "unknown"; public_reachability: "not_tested"; detail: string }>("/privacy/exposure"),
+    taskOutcome: (id: string) => get<TaskOutcome>(`/tasks/${encodeURIComponent(id)}/outcome`),
+    taskLessonEvaluation: (id: string) =>
+    get<LessonEvaluation>(`/tasks/${encodeURIComponent(id)}/lessons/evaluation`),
+    remediationList: (filters: { stage?: string; severity?: string; q?: string; page?: number; limit?: number }) => {
+    const q = new URLSearchParams();
+    if (filters.stage) q.set("stage", filters.stage);
+    if (filters.severity) q.set("severity", filters.severity);
+    if (filters.q) q.set("q", filters.q);
+    q.set("page", String(filters.page ?? 1));
+    q.set("limit", String(filters.limit ?? 25));
+    return get<import("./types").RemediationList>(`/remediation?${q}`);
+  },
+    remediationDetail: (id: string, before?: number) => get<import("./types").RemediationDetail>(
+    `/exploration/findings/${encodeURIComponent(id)}/remediation${before === undefined ? "" : `?before=${before}`}`,
+  ),
+    addRemediationEvent: (id: string, input: import("./types").RemediationMutation) =>
+    post<import("./types").RemediationDetail>(`/exploration/findings/${encodeURIComponent(id)}/remediation/events`, input),
+    taskReportLibrary: (q="",format="",offset=0) => get<import("./types").TaskReportLibraryItem[]>(`/report/library?${new URLSearchParams({q,format,offset:String(offset)})}`),
+    taskReportSnapshots: (task:string,offset=0) => get<import("./types").TaskReportSnapshot[]>(`/report/snapshots?${new URLSearchParams({task,offset:String(offset)})}`),
+    saveTaskReportSnapshot: (task:string,format:"md"|"docx",scope:"all"|"confirmed",locale:string,layout:"simple"|"professional",template:string,name:string) => post<import("./types").TaskReportSnapshot>(`/report/snapshots?${new URLSearchParams({task,format,scope,lang:locale,layout,template,name})}`,{}),
+    deleteTaskReportSnapshot: (task:string,id:string) => del<{ok:boolean}>(`/report/snapshots/${encodeURIComponent(id)}?${new URLSearchParams({task})}`),
+    downloadTaskReportSnapshot: async(task:string,id:string,format:"md"|"docx") => {
+    const token=getToken();
+    const r=await fetch(`/api/report/snapshots/${encodeURIComponent(id)}?${new URLSearchParams({task})}`,{headers:token?{Authorization:`Bearer ${token}`}:{}});
+    if(!r.ok)throw new Error(`Saved report: ${r.status}`);
+    const blob=await r.blob();const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");a.href=url;a.download=downloadFilename(r.headers.get("Content-Disposition")??"",`task-report.${format}`);document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+  },
+    setReportTemplateLogo: (id:string,file?:File) => http<import("./types").ReportTemplate>(`/report/templates/${encodeURIComponent(id)}/logo`,file?{method:"PUT",body:file,headers:{"Content-Type":"application/octet-stream"}}:{method:"DELETE"}),
+    reportTemplates: () => get<import("./types").ReportTemplate[]>("/report/templates"),
+    saveReportTemplate: (data: import("./types").ReportTemplateInput, id?: string) => id ? put<import("./types").ReportTemplate>(`/report/templates/${encodeURIComponent(id)}`, data) : post<import("./types").ReportTemplate>("/report/templates", data),
+    deleteReportTemplate: (id: string) => del<{ok:boolean}>(`/report/templates/${encodeURIComponent(id)}`),
+    findingReproduction: (id: string, contextTask?: string): Promise<FindingReproductionStep[]> =>
+    MOCK ? Promise.resolve([]) : get<FindingReproductionStep[]>(
+      `/exploration/findings/${encodeURIComponent(id)}/reproduction${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
+    ),
+    saveFindingReproduction: (id: string, steps: FindingReproductionStep[], contextTask?: string) =>
+    put<FindingReproductionStep[]>(`/exploration/findings/${encodeURIComponent(id)}/reproduction${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`, { steps }),
+    orderFindingScreenshots: (id: string, ids: string[], contextTask?: string) =>
+    put<FindingScreenshot[]>(`/exploration/findings/${encodeURIComponent(id)}/screenshots/order${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`, { ids }),
+    findingScreenshots: (id: string, contextTask?: string): Promise<FindingScreenshot[]> =>
+    MOCK ? Promise.resolve([]) : get<FindingScreenshot[]>(
+      `/exploration/findings/${encodeURIComponent(id)}/screenshots${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
+    ),
+    uploadFindingScreenshot: async (id: string, file: File, caption: string, bindingId: string, contextTask?: string) => {
+    const form = new FormData();
+    form.append("image", file);
+    form.append("caption", caption);
+    if (bindingId) form.append("binding_id", bindingId);
+    const token = getToken();
+    const r = await fetch(`/api/exploration/findings/${encodeURIComponent(id)}/screenshots${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`, {
+      method: "POST", body: form, headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!r.ok) {
+      const error = await r.json().catch(() => ({}));
+      throw new Error(error.error || `Upload failed: ${r.status}`);
+    }
+    return r.json() as Promise<FindingScreenshot>;
+  },
+    readFindingScreenshot: async (id: string, screenshotId: string, contextTask?: string) => {
+    const token = getToken();
+    const r = await fetch(`/api/exploration/findings/${encodeURIComponent(id)}/screenshots/${encodeURIComponent(screenshotId)}${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!r.ok) throw new Error(`Image request failed: ${r.status}`);
+    if (!["image/png", "image/jpeg"].includes(r.headers.get("Content-Type") ?? "")) throw new Error("Unexpected screenshot format");
+    return r.blob();
+  },
+    editFindingScreenshot: (id: string, screenshotId: string, caption: string, contextTask?: string) =>
+    patch<{ ok: boolean }>(`/exploration/findings/${encodeURIComponent(id)}/screenshots/${encodeURIComponent(screenshotId)}${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`, { caption }),
+    deleteFindingScreenshot: (id: string, screenshotId: string, contextTask?: string) =>
+    del<{ ok: boolean }>(`/exploration/findings/${encodeURIComponent(id)}/screenshots/${encodeURIComponent(screenshotId)}${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`),
+    trafficGroups: (page = 0, size = 20) => get<TrafficGroupsResp>(`/traffic/groups?page=${page}&size=${size}`),
+    reportDOCX: async (task: string, locale: "zh-CN" | "zh-TW" | "en" = "zh-CN", scope: "all" | "confirmed" = "all", layout: "simple" | "professional" = "professional", template?: string) => {
+    const token = getToken();
+    const params = new URLSearchParams({ task, lang: locale, format: "docx", scope, layout });
+    if(template) params.set("template",template);
+    const r = await fetch(`/api/report?${params}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!r.ok) throw new Error(`report: ${r.status}`);
+    if (!r.headers.get("Content-Type")?.includes("wordprocessingml.document")) throw new Error("Unexpected report format");
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = downloadFilename(r.headers.get("Content-Disposition") ?? "", "task-report.docx");
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
+    externalTools: () => get<ExternalToolInventory>("/tools/packages"),
+    exportOfflineTools: async (): Promise<Blob> => {
+    if (MOCK) throw new Error("演示模式无法导出实际工具");
+    const token = getToken();
+    const response = await fetch("/api/tools/packages/offline/export", {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({})) as { error?: string };
+      throw new Error(payload.error || `离线包导出失败：HTTP ${response.status}`);
+    }
+    return response.blob();
+  },
+    importOfflineTools: (file: File) =>
+    http<{ ok: boolean; installed: string[] }>("/tools/packages/offline/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/zip" },
+      body: file,
+    }),
+    externalToolRelease: (id: string) => get<ExternalToolRelease>(`/tools/packages/${encodeURIComponent(id)}/release`),
+    installExternalTool: (id: string, version: string, sha256: string) =>
+    post<{ ok: boolean; version: string; sha256: string; path: string }>(
+      `/tools/packages/${encodeURIComponent(id)}/install`, { version, sha256 },
+    ),
+    rollbackExternalTool: (id: string) =>
+    post<{ ok: boolean; version: string }>(`/tools/packages/${encodeURIComponent(id)}/rollback`, {}),
+    uninstallExternalTool: (id: string) =>
+    del<{ ok: boolean }>(`/tools/packages/${encodeURIComponent(id)}/managed`),
+    // ---- 0.7.0 内网能力整合：二开带来的接口 ----
+  systemResources: () => get<SystemResources>("/system/resources"),
+    // 侧栏徽章：任务数/C2 会话/代理池健康，一次请求拿全
+  sidebarStatus: () => get<SidebarStatus>("/sidebar-status"),
+    // MCP 预设：后端算好绝对路径，前端一键填表
+  mcpPresets: () => get<McpPresetsResp>("/mcp/presets"),
+    // 清空日志：同时删 server_logs 和内存环，否则切页面又会从另一处捞出来。
+  clearLogs: () => del<{ deleted: number }>("/logs"),
+    // 后端应用版本号（release 时由 ldflags 注入，默认 "dev"）。
   testEgressProxy: (patch: { global_proxy?: string; probe_url?: string }) =>
     post<EgressReport>(`/settings/proxy/test`, patch),
-
-  // ---- IP 代理池 ----
+    // ---- IP 代理池 ----
   // 贴机场订阅（Shadowrocket/Clash base64）→ 解析节点 → 内置 mihomo 转本地
   // SOCKS5 → 写 global_proxy 生效。agent 遇到封禁可自动切下一个节点。
   // probe=true 强制重新探测出口 IP（默认走 30 秒缓存）
   proxyPoolState: (probe = false) =>
     get<ProxyPoolState>("/proxy-pool" + (probe ? "?probe=1" : "")),
-  proxyPoolFetch: (url: string) =>
+    proxyPoolFetch: (url: string) =>
     post<{ ok: boolean; count: number; nodes: ProxyPoolNode[] }>("/proxy-pool/fetch", { url }),
-  proxyPoolEnable: () =>
+    proxyPoolEnable: () =>
     post<{ ok: boolean; global_proxy: string; current_node: string }>("/proxy-pool/enable", {}),
-  proxyPoolDisable: () => post<{ ok: boolean; restored_proxy: string }>("/proxy-pool/disable", {}),
-  proxyPoolSwitch: (name: string) =>
+    proxyPoolDisable: () => post<{ ok: boolean; restored_proxy: string }>("/proxy-pool/disable", {}),
+    proxyPoolSwitch: (name: string) =>
     post<{ ok: boolean; current_node: string }>("/proxy-pool/switch", { name }),
-  proxyPoolTest: () =>
+    proxyPoolTest: () =>
     post<{
       ok: boolean; alive: number; total: number;
       nodes: ProxyPoolNode[]; current_node: string;
       // proxy = 真实代理延迟（已启用）；tcp = 仅连通性（未启用）
       mode: "proxy" | "tcp";
     }>("/proxy-pool/test", {}),
-  // 开关「命中封禁自动换节点」。此前没有这个 API，AutoSwitch 恒为 false。
+    // 开关「命中封禁自动换节点」。此前没有这个 API，AutoSwitch 恒为 false。
   proxyPoolSetAutoSwitch: (enabled: boolean) =>
     post<{ ok: boolean; auto_switch: boolean }>("/proxy-pool/autoswitch", { enabled }),
-
-  proxyPoolRotate: () =>
+    proxyPoolRotate: () =>
     post<{ ok: boolean; switched_to: string }>("/proxy-pool/rotate", {}),
-
-  // ---- 网关型代理池（CLIProxy / IPIDEA 这类）----
+    // ---- 网关型代理池（CLIProxy / IPIDEA 这类）----
   // 保存网关配置并生成 N 个 sid 节点（只生成不启用，对应订阅型的「拉取」）
   proxyPoolSetGateway: (gw: ProxyPoolGateway) =>
     post<{ ok: boolean; count: number; nodes: ProxyPoolNode[]; gateway: ProxyPoolGateway }>(
       "/proxy-pool/gateway", gw),
-  // ---- 静态代理池（长效静态 ISP：固定 IP:端口 + 账密）----
+    // ---- 静态代理池（长效静态 ISP：固定 IP:端口 + 账密）----
   proxyPoolSetStatic: (body: { lines: string; scheme: string; upstream: string }) =>
     post<{ ok: boolean; count: number; nodes: ProxyPoolNode[]; errors: string[] }>(
       "/proxy-pool/static", body),
-  // 换一批 IP：重新生成所有 sid，丢弃旧 IP
+    // 换一批 IP：重新生成所有 sid，丢弃旧 IP
   proxyPoolRefreshGateway: () =>
     post<{ ok: boolean; count: number; nodes: ProxyPoolNode[] }>("/proxy-pool/gateway/refresh", {}),
-  // 只换当前节点的 sid（换它的出口 IP，不换节点）
+    // 只换当前节点的 sid（换它的出口 IP，不换节点）
   proxyPoolRotateSID: () =>
     post<{ ok: boolean; node: string }>("/proxy-pool/gateway/rotate-sid", {}),
-
-  // ---- auth ----
+    // ---- auth ----
   // guest_enabled/guest_username:后端 0.3.64 起返回,登录页据此显示游客入口。
   me: () => get<{ role: string; guest: boolean }>("/me"),
-  // 管理员设置/关闭游客只读入口。密码传空串 = 关闭。
+    // 管理员设置/关闭游客只读入口。密码传空串 = 关闭。
   // 注意路径:不是 /auth/guest。后端 /api/auth/* 整段免鉴权,游客配置接口
   // 必须在 /api/guest/access 下才受保护。
   setGuestPassword: (password: string) => post<{ enabled: boolean }>("/guest/access", { password }),
-  // gate_path:服务端给的门控入口(/g-xxx)。分享链接必须带它,否则对方只看到假 nginx 页。
+    // gate_path:服务端给的门控入口(/g-xxx)。分享链接必须带它,否则对方只看到假 nginx 页。
   guestStatus: () => get<{ enabled: boolean; username: string; gate_path?: string }>("/guest/access"),
-  updateTaskMetadata: (
+    updateTaskMetadata: (
     id: string,
     input: { name?: string; pinned?: boolean; remark?: string; worker_count?: number },
   ) => patch<Task>(`/tasks/${id}`, input),
-  taskExperts: (id: string) =>
+    taskExperts: (id: string) =>
     get<{ experts: TaskExpertRun[] | null }>(`/tasks/${id}/experts`).then((r) => arr(r.experts)),
-  // 重跑一条没跑成功的意图(blocked/exhausted/stopped)：置回 open，worker 会重新认领、从头再跑。
+    // 重跑一条没跑成功的意图(blocked/exhausted/stopped)：置回 open，worker 会重新认领、从头再跑。
   armorStatus: () => get<ArmorStatus>("/armor/status"),
-  // 最近落库的拒答样本（第三层闭环）
+    // 最近落库的拒答样本（第三层闭环）
   armorRefusalSamples: (limit = 50) =>
     get<{ samples: ArmorRefusalSample[]; today: number }>(`/armor/refusal-samples?limit=${limit}`),
-  // AI 改写：用模型把一段文本改写成中性表述（返回 原文/词表/AI 三份对照）
+    // AI 改写：用模型把一段文本改写成中性表述（返回 原文/词表/AI 三份对照）
   armorAIRewrite: (text: string) =>
     post<ArmorAIRewriteResult>("/armor/ai-rewrite", { text }),
-  // AI 从拒答样本里提炼规则；apply=true 直接写库并生效
+    // AI 从拒答样本里提炼规则；apply=true 直接写库并生效
   armorAIProposeRules: (opts: { texts?: string[]; limit?: number; apply?: boolean }) =>
     post<ArmorProposeResult>("/armor/ai-propose-rules", opts),
-  // 兜底模型（本地无反审查）：主模型三层尽败后接管执行
+    // 兜底模型（本地无反审查）：主模型三层尽败后接管执行
   armorFallback: () => get<{ profile_id: number }>("/armor/fallback"),
-  setArmorFallback: (profileId: number) =>
+    setArmorFallback: (profileId: number) =>
     post<{ ok: boolean }>("/armor/fallback", { profile_id: profileId }),
-  // 扩展规则管理
+    // 扩展规则管理
   armorRules: () => get<ArmorRulesPayload>("/armor/rules"),
-  saveArmorRule: (from: string, to: string, note = "") =>
+    saveArmorRule: (from: string, to: string, note = "") =>
     post<{ ok: boolean }>("/armor/rules", { from, to, note }),
-  toggleArmorRule: (id: number, enabled: boolean) =>
+    toggleArmorRule: (id: number, enabled: boolean) =>
     post<{ ok: boolean }>("/armor/rules/toggle", { id, enabled }),
-  deleteArmorRule: (id: number) => del<{ ok: boolean }>(`/armor/rules?id=${id}`),
-  // 规则改写预览：粘贴一段文本看会被改成什么
+    deleteArmorRule: (id: number) => del<{ ok: boolean }>(`/armor/rules?id=${id}`),
+    // 规则改写预览：粘贴一段文本看会被改成什么
   armorNormalize: (text: string) =>
     post<{ input: string; output: string }>("/armor/normalize", { text }),
-  armorPresets: () => get<{ items: ArmorPreset[] }>("/armor/presets").then((r) => arr(r.items)),
-  armorPreset: (id: number) => get<ArmorPreset>(`/armor/presets/${id}`),
-  updateArmorPreset: (id: number, name: string, text: string) =>
+    armorPresets: () => get<{ items: ArmorPreset[] }>("/armor/presets").then((r) => arr(r.items)),
+    armorPreset: (id: number) => get<ArmorPreset>(`/armor/presets/${id}`),
+    updateArmorPreset: (id: number, name: string, text: string) =>
     put<ArmorPreset>(`/armor/presets/${id}`, { name, text }),
-  saveArmorPreset: (name: string, text: string) =>
+    saveArmorPreset: (name: string, text: string) =>
     post<ArmorPreset>("/armor/presets", { name, text }),
-  deleteArmorPreset: (id: number) => del<{ ok: boolean }>(`/armor/presets/${id}`),
-  applyArmorPreset: (id: number) =>
+    deleteArmorPreset: (id: number) => del<{ ok: boolean }>(`/armor/presets/${id}`),
+    applyArmorPreset: (id: number) =>
     post<{ ok: boolean; armor_prompt: string; armor_preset_active: string; name: string }>(
       `/armor/presets/${id}/apply`,
     ),
-  taskChatRewind: (taskId: string, seg?: number) =>
+    taskChatRewind: (taskId: string, seg?: number) =>
     post<{ message: string; attachments?: ChatAttachment[]; deleted: number; seq_from: number; seg: number }>(
       `/tasks/${taskId}/chat/rewind${seg !== undefined ? `?seg=${seg}` : ""}`,
       {},
     ),
-  vpsList: () => get<{ vps: VPSHost[]; callback_host: string }>(`/vps`),
-  vpsCreate: (body: VPSPatch) => post<{ vps: VPSHost }>(`/vps`, body),
-  vpsUpdate: (id: string, body: VPSPatch) => patch<{ vps: VPSHost }>(`/vps/${id}`, body),
-  vpsDelete: (id: string) => del<{ deleted: string }>(`/vps/${id}`),
-  vpsCheck: (id: string) => post<{ ok: boolean; message: string }>(`/vps/${id}/check`, {}),
-
-  rewindConversation: (id: number) =>
+    vpsList: () => get<{ vps: VPSHost[]; callback_host: string }>(`/vps`),
+    vpsCreate: (body: VPSPatch) => post<{ vps: VPSHost }>(`/vps`, body),
+    vpsUpdate: (id: string, body: VPSPatch) => patch<{ vps: VPSHost }>(`/vps/${id}`, body),
+    vpsDelete: (id: string) => del<{ deleted: string }>(`/vps/${id}`),
+    vpsCheck: (id: string) => post<{ ok: boolean; message: string }>(`/vps/${id}/check`, {}),
+    rewindConversation: (id: number) =>
     post<{ message: string; attachments?: ChatAttachment[]; deleted: number; seq_from: number }>(
       `/conversations/${id}/rewind`,
       {},
     ),
-  nucleiTemplates: () =>
+    nucleiTemplates: () =>
     get<{
       ready: "ok" | "unconfigured" | "missing";
       total: number;
@@ -1696,25 +1946,24 @@ export const api = {
       groups: { name: string; count: number }[];
       scanned_at: string;
     }>("/tools/nuclei-templates"),
-  skillList: () =>
+    skillList: () =>
     get<{ skills?: SkillItem[]; categories?: SkillCategoryOption[] }>("/skills").then((r) => ({
       skills: arr(r.skills),
       categories: arr(r.categories),
     })),
-  setSkillCategory: (name: string, category: string) =>
+    setSkillCategory: (name: string, category: string) =>
     put<{ ok: boolean; category: string; source: string }>(`/skills/${name}/category`, { category }),
-  /** 技能正文/脚本全文检索（只读 PG 索引，不触发磁盘扫描）。 */
+    /** 技能正文/脚本全文检索（只读 PG 索引，不触发磁盘扫描）。 */
   searchSkillDocs: (q: string, limit = 40) =>
     get<{ hits?: SkillSearchHit[]; q: string }>(
       `/skills/search?q=${encodeURIComponent(q)}&limit=${limit}`,
     ).then((r) => arr(r.hits)),
-  /** 手动重建全文索引（技能增删改后会自动刷新，这是兜底入口）。 */
+    /** 手动重建全文索引（技能增删改后会自动刷新，这是兜底入口）。 */
   reindexSkillDocs: () =>
     post<{ ok: boolean; docs: number; skills: number; took_ms: number }>("/skills/reindex"),
-
-  // ---- 知识库（只读浏览；浏览不记复用，hit_count 只属于 agent 的 kb_get）----
+    // ---- 知识库（只读浏览；浏览不记复用，hit_count 只属于 agent 的 kb_get）----
   kbStatus: () => get<KbStatus>("/kb/status"),
-  // 知识库外部交换：导出为可移植 JSON / 从别人的 JSON 合并进来。
+    // 知识库外部交换：导出为可移植 JSON / 从别人的 JSON 合并进来。
   // 导出用 fetch 直接拿 blob（要触发浏览器下载），导入走 multipart 之外的裸 body。
   kbExportURL: (opts: { content?: boolean; tags?: string; verifiedOnly?: boolean } = {}) => {
     const q = new URLSearchParams();
@@ -1724,14 +1973,14 @@ export const api = {
     q.set("download", "1");
     return `/api/kb/export?${q.toString()}`;
   },
-  kbImport: (payload: unknown, opts: { dryRun?: boolean; overwrite?: boolean } = {}) => {
+    kbImport: (payload: unknown, opts: { dryRun?: boolean; overwrite?: boolean } = {}) => {
     const q = new URLSearchParams();
     if (opts.dryRun !== false) q.set("dry_run", "1");
     else q.set("dry_run", "0");
     if (opts.overwrite) q.set("overwrite", "1");
     return post<KbImportResult>(`/kb/import?${q.toString()}`, payload);
   },
-  kbSearch: (p: KbSearchParams = {}) => {
+    kbSearch: (p: KbSearchParams = {}) => {
     const qs = new URLSearchParams();
     if (p.q) qs.set("q", p.q);
     if (p.category) qs.set("category", p.category);
@@ -1745,13 +1994,11 @@ export const api = {
     qs.set("limit", String(p.limit ?? 100));
     return get<KbSearchResult>(`/kb/search?${qs.toString()}`);
   },
-  kbEntry: (code: string) => get<KbEntry>(`/kb/entry?code=${encodeURIComponent(code)}`),
-
-  // ---- 任务收尾的入库候选（不自动写库，人工确认）----
+    kbEntry: (code: string) => get<KbEntry>(`/kb/entry?code=${encodeURIComponent(code)}`),
+    // ---- 任务收尾的入库候选（不自动写库，人工确认）----
   kbTaskCandidates: (taskId: string) =>
     get<{ items: Array<{ id: number; title: string; vuln_class: string; severity: string; status: string; summary: string; suggested_category: string; has_report: boolean; report_excerpt?: string }>; total: number }>(`/tasks/${encodeURIComponent(taskId)}/kb-candidates`),
-
-  // ---- 人工新增知识条目（KB 页表单）----
+    // ---- 人工新增知识条目（KB 页表单）----
   kbCreateEntry: (input: {
     title: string; code?: string; kind?: string; category: string; cve?: string;
     component?: string; versions?: string; severity?: string; language?: string;
@@ -1760,13 +2007,13 @@ export const api = {
     engagement_id?: string; engagement_name?: string; asset_target?: string;
     found_by_agent?: string; tags?: string; polarity?: string;
   }) => post<{ id: number; code: string; created: boolean; path: string }>("/kb/entry", input),
-  interceptClearHistory: (before?: string) =>
+    interceptClearHistory: (before?: string) =>
     del<{ deleted: number }>(`/intercept/history${before ? `?before=${encodeURIComponent(before)}` : ""}`),
-  checkUpdate: (force = false) => get<UpdateCheck>(`/update/check${force ? "?force=1" : ""}`),
-  // 202 即返回，实际下载在后台跑，进度走 /api/update/stream。
+    checkUpdate: (force = false) => get<UpdateCheck>(`/update/check${force ? "?force=1" : ""}`),
+    // 202 即返回，实际下载在后台跑，进度走 /api/update/stream。
   applyUpdate: () => post<{ ok: boolean; target: string }>(`/update/apply`),
-  rollbackUpdate: () => post<{ ok: boolean }>(`/update/rollback`),
-  intranetTopology: (taskId?: string) =>
+    rollbackUpdate: () => post<{ ok: boolean }>(`/update/rollback`),
+    intranetTopology: (taskId?: string) =>
     get<IntranetTopology>(`/intranet/topology${taskQuery(taskId)}`).then(
       (r): IntranetTopology => ({
         nodes: arr(r.nodes),
@@ -1774,39 +2021,39 @@ export const api = {
         segments: arr(r.segments),
       }),
     ),
-  shellSessions: (taskId?: string) =>
+    shellSessions: (taskId?: string) =>
     get<{ items: ShellSession[] }>(`/sessions${taskQuery(taskId)}`).then((r) => arr(r.items)),
-  // timeout 单位为秒，省略则由后端用默认值。
+    // timeout 单位为秒，省略则由后端用默认值。
   sessionExec: (id: string, command: string, timeout?: number) =>
     post<SessionExecResult>(`/sessions/${encodeURIComponent(id)}/exec`, {
       command,
       ...(timeout ? { timeout } : {}),
     }),
-  sessionList: (id: string, path: string) =>
+    sessionList: (id: string, path: string) =>
     post<{ entries: SessionFsEntry[] }>(`/sessions/${encodeURIComponent(id)}/list`, { path }).then((r) =>
       arr(r.entries),
     ),
-  sessionRead: (id: string, path: string) =>
+    sessionRead: (id: string, path: string) =>
     post<SessionReadResult>(`/sessions/${encodeURIComponent(id)}/read`, { path }),
-  sessionWrite: (id: string, path: string, contentBase64: string) =>
+    sessionWrite: (id: string, path: string, contentBase64: string) =>
     post<{ ok: boolean; bytes: number }>(`/sessions/${encodeURIComponent(id)}/write`, {
       path,
       content_base64: contentBase64,
     }),
-  // PHP 马直接 eval PHP 代码（不经过 shell；safe_mode 目标的替代通道）。
+    // PHP 马直接 eval PHP 代码（不经过 shell；safe_mode 目标的替代通道）。
   sessionEval: (id: string, code: string, timeout?: number) =>
     post<{ stdout: string; ms: number }>(`/sessions/${encodeURIComponent(id)}/eval`, {
       code,
       ...(timeout ? { timeout } : {}),
     }),
-  // op: delete | rename | mkdir（delete 目录要求为空；rename 需要 to）。
+    // op: delete | rename | mkdir（delete 目录要求为空；rename 需要 to）。
   sessionFileOp: (id: string, op: "delete" | "rename" | "mkdir", path: string, to?: string) =>
     post<{ ok: boolean }>(`/sessions/${encodeURIComponent(id)}/fileop`, {
       op,
       path,
       ...(to ? { to } : {}),
     }),
-  // 原样下载目标侧文件（绕开 /read 的 64KB 展示截断，服务端 32MB 上限）。
+    // 原样下载目标侧文件（绕开 /read 的 64KB 展示截断，服务端 32MB 上限）。
   sessionDownload: async (id: string, path: string): Promise<Blob> => {
     const token = getToken();
     const r = await fetch(
@@ -1825,92 +2072,95 @@ export const api = {
     }
     return r.blob();
   },
-  // 人工探活:成功 alive=true;失败 alive=false 且 error 带原因(后端已诚实标 dead)。
+    // 人工探活:成功 alive=true;失败 alive=false 且 error 带原因(后端已诚实标 dead)。
   probeSession: (id: string) =>
     post<{ alive: boolean; ms?: number; error?: string }>(`/sessions/${encodeURIComponent(id)}/probe`),
-  // 移交内网:以该会话的立足点主机为初始 scope 创建新内网任务,返回新任务 id(字符串)。
+    // 移交内网:以该会话的立足点主机为初始 scope 创建新内网任务,返回新任务 id(字符串)。
   // 400 = 无法确定立足点 IP;404 = 会话不存在。
   handoffSession: (id: string) => post<{ task_id: string }>(`/sessions/${encodeURIComponent(id)}/handoff`),
-  deleteSession: (id: string) => del<{ ok: boolean }>(`/sessions/${encodeURIComponent(id)}`),
-
-  // ---- webshell（WebShell 管理页）----
+    deleteSession: (id: string) => del<{ ok: boolean }>(`/sessions/${encodeURIComponent(id)}`),
+    // ---- webshell（WebShell 管理页）----
   // 执行/文件/探活沿用上面的 sessionExec/sessionList/sessionRead/sessionWrite/probeSession。
   webshells: () => get<{ items: WebShellRow[] }>("/webshell").then((r) => arr(r.items)),
-  createWebshell: (input: {
+    createWebshell: (input: {
     name?: string; url: string; password?: string; lang?: string;
     method?: string; cmd_param?: string; encoding?: string; target_os?: string; remark?: string;
     task_id?: number;
   }) => post<WebShellCreateResult>("/webshell", input),
-  updateWebshell: (id: string, input: Record<string, unknown>) =>
+    updateWebshell: (id: string, input: Record<string, unknown>) =>
     patch<{ id: number; reprobed?: boolean; kind?: string; platform?: string }>(`/webshell/${encodeURIComponent(id)}`, input),
-  deleteWebshell: (id: string) => del<{ ok: boolean; id: number }>(`/webshell/${encodeURIComponent(id)}`),
-  testWebshell: (id: string) =>
+    deleteWebshell: (id: string) => del<{ ok: boolean; id: number }>(`/webshell/${encodeURIComponent(id)}`),
+    testWebshell: (id: string) =>
     post<{ alive: boolean; error?: string }>(`/webshell/${encodeURIComponent(id)}/test`),
-  webshellChat: (id: string, agentKey?: string) =>
+    webshellChat: (id: string, agentKey?: string) =>
     post<WebShellChatResult>(`/webshell/${encodeURIComponent(id)}/chat`, agentKey ? { agent_key: agentKey } : {}),
-  webshellHistory: (id: string, limit = 100) =>
+    webshellHistory: (id: string, limit = 100) =>
     get<{ items: WebshellCommand[] }>(`/webshell/${encodeURIComponent(id)}/history?limit=${limit}`).then((r) =>
       arr(r.items),
     ),
-  clearWebshellHistory: (id: string) =>
+    clearWebshellHistory: (id: string) =>
     del<{ ok: boolean }>(`/webshell/${encodeURIComponent(id)}/history`),
-  registerWebshellAsset: (id: string) =>
+    registerWebshellAsset: (id: string) =>
     post<{ asset_id: number; existing: boolean }>(`/webshell/${encodeURIComponent(id)}/register-asset`),
-  // ---- 内置 C2（/c2 页）----
+    // ---- 内置 C2（/c2 页）----
   c2Listeners: () => get<{ items: C2Listener[] }>("/c2/listeners").then((r) => arr(r.items)),
-  createC2Listener: (input: {
+    createC2Listener: (input: {
     name: string; kind: string; bind_host?: string; bind_port: number;
     path?: string; envelope?: string; remark?: string; start?: boolean;
   }) => post<{ id: number; started?: boolean; error?: string }>("/c2/listeners", input),
-  startC2Listener: (id: string) => post<{ ok: boolean }>(`/c2/listeners/${encodeURIComponent(id)}/start`),
-  stopC2Listener: (id: string) => post<{ ok: boolean }>(`/c2/listeners/${encodeURIComponent(id)}/stop`),
-  deleteC2Listener: (id: string) => del<{ ok: boolean }>(`/c2/listeners/${encodeURIComponent(id)}`),
-  c2Payload: (id: string, os: "windows" | "linux") =>
+    startC2Listener: (id: string) => post<{ ok: boolean }>(`/c2/listeners/${encodeURIComponent(id)}/start`),
+    stopC2Listener: (id: string) => post<{ ok: boolean }>(`/c2/listeners/${encodeURIComponent(id)}/stop`),
+    deleteC2Listener: (id: string) => del<{ ok: boolean }>(`/c2/listeners/${encodeURIComponent(id)}`),
+    c2Payload: (id: string, os: "windows" | "linux") =>
     get<C2PayloadResult>(`/c2/listeners/${encodeURIComponent(id)}/payload?os=${os}`),
-  c2Sessions: (listenerId?: string, status?: string) =>
+    c2Sessions: (listenerId?: string, status?: string) =>
     get<{ items: C2Session[] }>(
       `/c2/sessions?listener_id=${encodeURIComponent(listenerId ?? "")}&status=${encodeURIComponent(status ?? "")}`,
     ).then((r) => arr(r.items)),
-  deleteC2Session: (id: string) => del<{ ok: boolean }>(`/c2/sessions/${encodeURIComponent(id)}`),
-  c2CreateTask: (sessionId: string, input: { type?: string; command?: string; path?: string; data?: string; seconds?: number }) =>
+    deleteC2Session: (id: string) => del<{ ok: boolean }>(`/c2/sessions/${encodeURIComponent(id)}`),
+    c2CreateTask: (sessionId: string, input: { type?: string; command?: string; path?: string; data?: string; seconds?: number }) =>
     post<{ id: number; status: string; error?: string }>(`/c2/sessions/${encodeURIComponent(sessionId)}/tasks`, input),
-  c2Chat: (sessionId: string, agentKey?: string) =>
+    c2Chat: (sessionId: string, agentKey?: string) =>
     post<C2ChatResult>(`/c2/sessions/${encodeURIComponent(sessionId)}/chat`, agentKey ? { agent_key: agentKey } : {}),
-  c2Files: (sessionId: string) =>
+    c2Files: (sessionId: string) =>
     get<{ items: C2File[] }>(`/c2/sessions/${encodeURIComponent(sessionId)}/files`).then((r) => arr(r.items)),
-  c2Tasks: (sessionId?: string, limit = 100) =>
+    c2Tasks: (sessionId?: string, limit = 100) =>
     get<{ items: C2Task[] }>(`/c2/tasks?session_id=${encodeURIComponent(sessionId ?? "")}&limit=${limit}`).then((r) =>
       arr(r.items),
     ),
-  c2CancelTask: (id: string) => post<{ ok: boolean }>(`/c2/tasks/${encodeURIComponent(id)}/cancel`),
-  c2Events: (sessionId?: string, limit = 200) =>
+    c2CancelTask: (id: string) => post<{ ok: boolean }>(`/c2/tasks/${encodeURIComponent(id)}/cancel`),
+    c2Events: (sessionId?: string, limit = 200) =>
     get<{ items: C2Event[] }>(`/c2/events?session_id=${encodeURIComponent(sessionId ?? "")}&limit=${limit}`).then((r) =>
       arr(r.items),
     ),
-  tunnels: (taskId?: string) =>
+    tunnels: (taskId?: string) =>
     get<{ items: TunnelInfo[] }>(`/tunnels${taskQuery(taskId)}`).then((r) => arr(r.items)),
-  teardownTunnel: (id: string) => post<{ ok: boolean }>(`/tunnels/${encodeURIComponent(id)}/teardown`),
-  credentials: (taskId?: string) =>
+    teardownTunnel: (id: string) => post<{ ok: boolean }>(`/tunnels/${encodeURIComponent(id)}/teardown`),
+    credentials: (taskId?: string) =>
     get<{ items: Credential[] }>(`/credentials${taskQuery(taskId)}`).then((r) => arr(r.items)),
-  getAutoAllow: () => get<AutoAllowState>("/guard/auto-allow"),
-  setAutoAllow: (enabled: boolean, hours: number) =>
+    getAutoAllow: () => get<AutoAllowState>("/guard/auto-allow"),
+    setAutoAllow: (enabled: boolean, hours: number) =>
     put<AutoAllowState>("/guard/auto-allow", { enabled, hours }),
-  pendingScope: (taskId: string, all = false) =>
+    pendingScope: (taskId: string, all = false) =>
     get<{ items: PendingScopeRow[] }>(
       `/tasks/${encodeURIComponent(taskId)}/pending-scope${all ? "?all=1" : ""}`,
     ).then((r) => arr(r.items)),
-  // approve 把网段写入任务 scope,guard 后续放行;dismiss 忽略。
+    // approve 把网段写入任务 scope,guard 后续放行;dismiss 忽略。
   // 409 = 已被(并发)决定,调用方刷新列表即可。
   decidePendingScope: (id: number, action: "approve" | "dismiss") =>
     post<PendingScopeRow>(`/pending-scope/${id}/decide`, { action }),
-
-  // ---- maintenance (junk cleanup) ----
+    // ---- maintenance (junk cleanup) ----
   cleanupScan: () => get<CleanupReport>("/maintenance/cleanup"),
-  cleanupRun: (keys: string[]) => post<CleanupResult>("/maintenance/cleanup", { keys }),
-
-  // ---- commands (tool execution history, any tool) ----
+    cleanupRun: (keys: string[]) => post<CleanupResult>("/maintenance/cleanup", { keys })
 };
 
+// ---- 0.7.0 fork-only api exports (merged from main) ----
+export class ApiResponseError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+    this.name = "ApiResponseError";
+  }
+}
 
 // ---- 0.7.0：随二开移植进来的辅助类型 ----
 export function tokenRole(): string {
@@ -2056,3 +2306,60 @@ export interface McpPresetsResp {
   python_found: boolean;
   mcp_dir: string;
 }
+
+import type {
+  FindingScreenshot,
+  KnowledgeDocument,
+  KnowledgeDocumentPage,
+  KnowledgeRetrieval,
+  KnowledgeEmbeddingConfig,
+  KnowledgeIndexStatus,
+  KnowledgeIndexCandidatePage,
+  FindingReproductionStep,
+  LessonEvaluation,
+  ExternalToolInventory,
+  ExternalToolRelease,
+  TaskOutcome,
+  TrafficGroupsResp,
+  EgressReport,
+  TaskExpertRun,
+  ArmorStatus,
+  ArmorRefusalSample,
+  ArmorAIRewriteResult,
+  ArmorProposeResult,
+  ArmorRulesPayload,
+  ArmorPreset,
+  VPSHost,
+  VPSPatch,
+  SkillCategoryOption,
+  SkillSearchHit,
+  KbStatus,
+  KbImportResult,
+  KbSearchParams,
+  KbSearchResult,
+  KbEntry,
+  UpdateCheck,
+  IntranetTopology,
+  ShellSession,
+  SessionExecResult,
+  SessionFsEntry,
+  SessionReadResult,
+  WebShellRow,
+  WebShellCreateResult,
+  WebShellChatResult,
+  WebshellCommand,
+  C2Listener,
+  C2PayloadResult,
+  C2Session,
+  C2ChatResult,
+  C2File,
+  C2Task,
+  C2Event,
+  TunnelInfo,
+  AutoAllowState,
+  PendingScopeRow,
+  Credential,
+} from "@/lib/types";
+
+import { downloadFilename } from "@/lib/download-filename";
+import { taskOutcomeScenarioReport } from "@/lib/mock/task-outcome-scenarios";

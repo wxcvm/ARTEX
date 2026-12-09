@@ -2,7 +2,7 @@ package agent
 
 import (
 	"bytes"
-	"strings"
+	"sync"
 	"text/template"
 	"time"
 )
@@ -11,7 +11,25 @@ import (
 // key and whether one exists. The server wires it to the PG agent_prompts table.
 // When nil or no override exists, agents use their built-in default prompt — so
 // behavior is identical until a user edits a prompt in the UI.
-var PromptOverride func(agentKey string) (string, bool)
+// Guarded by a lock: server wiring can run while agents render prompts.
+var (
+	promptOverrideMu sync.RWMutex
+	promptOverride   func(agentKey string) (string, bool)
+)
+
+// SetPromptOverride installs (or, with nil, removes) the PromptOverride hook.
+func SetPromptOverride(f func(agentKey string) (string, bool)) {
+	promptOverrideMu.Lock()
+	promptOverride = f
+	promptOverrideMu.Unlock()
+}
+
+// PromptOverride returns the current hook, or nil when none is set.
+func PromptOverride() func(agentKey string) (string, bool) {
+	promptOverrideMu.RLock()
+	defer promptOverrideMu.RUnlock()
+	return promptOverride
+}
 
 // Prompt-variable structs — fields mirror each agent's catalog (docs §5a) so a
 // user template referencing a catalog variable renders; referencing anything else
@@ -19,8 +37,9 @@ var PromptOverride func(agentKey string) (string, bool)
 type PlannerVars struct{ Goal, Scope, AssetSummary, DataDir, Now string }
 type WorkerVars struct {
 	ProxyAddr, WorkerName, DataDir, Now string
-	// Intranet 标记任务是否处于内网期(存在立足点会话/活跃隧道),为 true 时
-	// workerSystem 用 worker.intranet 变体正文并追加代码固定内网纪律尾。
+	// Intranet marks whether the task is in the intranet phase (a foothold session
+	// or an active tunnel exists). When true, workerSystem uses the worker.intranet
+	// variant body and appends the code-owned intranet discipline tail.
 	Intranet bool
 }
 type MainVars struct{ Goal, AssetSummary, FindingsSummary, DataDir, Now string }
@@ -31,24 +50,6 @@ type GoalsVars struct{ EngagementDescription, DataDir, Now string }
 // each run — a prompt can subtract it from a fixed start stamp to reason about
 // elapsed time (e.g. a timed benchmark's "last N hours" window).
 func nowStr() string { return time.Now().Format("2006-01-02 15:04:05 MST") }
-
-// localizedDefaultTemplate upgrades only exact, unedited stock templates at render
-// time. Existing user-authored templates and stored prompt versions are not changed.
-func localizedDefaultTemplate(agentKey, tmpl string) string {
-	if tmpl == legacyAssistantPrompt {
-		return DefaultAssistantPrompt
-	}
-	if agentKey == "retester" && tmpl == strings.Replace(RetesterDefaultPrompt, retesterLanguage, legacyRetesterLanguage, 1) {
-		return RetesterDefaultPrompt
-	}
-	if agentKey == "reporter" && tmpl == strings.Replace(ReporterDefaultPrompt, reporterLanguage, legacyReporterLanguage, 1) {
-		return ReporterDefaultPrompt
-	}
-	if stock, ok := BuiltinPromptSeeds()[agentKey]; ok && tmpl+humanOutputLanguage == stock {
-		return stock
-	}
-	return tmpl
-}
 
 // renderSystem returns the rendered system-prompt BODY (section [A]) for agentKey.
 // Precedence: the DB-stored template (if any) over the built-in default template
@@ -62,32 +63,34 @@ func localizedDefaultTemplate(agentKey, tmpl string) string {
 // the DB body.
 func renderSystem(agentKey, def string, vars any) string {
 	tmpl := def
-	if PromptOverride != nil {
-		if t, ok := PromptOverride(agentKey); ok && t != "" {
+	if override := PromptOverride(); override != nil {
+		if t, ok := override(agentKey); ok && t != "" {
 			tmpl = t
 		}
 	}
-	tmpl = localizedDefaultTemplate(agentKey, tmpl)
 	if out, err := renderTmpl(tmpl, vars); err == nil {
 		return out
 	}
 	// DB template broke (e.g. references an out-of-catalog var) → code default.
-	def = localizedDefaultTemplate(agentKey, def)
 	if out, err := renderTmpl(def, vars); err == nil {
 		return out
 	}
 	return def
 }
 
-// renderSystemVariant 同 renderSystem,但支持变体 key(如 worker 的 "intranet"):
-// 先试 agentKey+"."+variant 的 DB 覆盖,没有再退回 agentKey 本身的解析链
-// (DB 覆盖 → code 默认)。PromptOverride 机制本身不动,这里只加一层 key 解析。
-// 变体模板渲染失败(引用了目录外变量)同样退回 key 本身,绝不出半渲染提示词。
+// renderSystemVariant is renderSystem with a variant key (e.g. the worker's
+// "intranet"): it first tries the DB override of agentKey+"."+variant, then falls
+// back to agentKey's own resolution chain (DB override → code default). The
+// PromptOverride mechanism itself is unchanged; only key resolution gains a layer.
+// A variant template that fails to render (out-of-catalog variable) falls back to
+// the key itself as well — never a half-rendered prompt.
 func renderSystemVariant(agentKey, variant, def string, vars any) string {
-	if variant != "" && PromptOverride != nil {
-		if t, ok := PromptOverride(agentKey + "." + variant); ok && t != "" {
-			if out, err := renderTmpl(t, vars); err == nil {
-				return out
+	if variant != "" {
+		if override := PromptOverride(); override != nil {
+			if t, ok := override(agentKey + "." + variant); ok && t != "" {
+				if out, err := renderTmpl(t, vars); err == nil {
+					return out
+				}
 			}
 		}
 	}

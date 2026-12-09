@@ -9,12 +9,14 @@ import (
 	"path/filepath"
 	"strconv"
 	"testing"
+
+	"github.com/Autumn-27/artex/db"
 )
 
 func TestSkillGapsReport(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) — skipping", err)
+		db.SkipPGUnavailable(t, err)
 	}
 	defer m.Close()
 	task, err := m.CreateTask("skill gaps", "goal", nil, 0, 0)
@@ -43,8 +45,9 @@ INSERT INTO skill_usage(skill,agent_key,task_id,found) VALUES
 		t.Fatal(err)
 	}
 
-	skillDir := t.TempDir()
-	s := New(context.Background(), m, skillDir, t.TempDir(), t.TempDir())
+	ctx, cancel := context.WithCancel(context.Background())
+	s := New(ctx, m, t.TempDir(), t.TempDir(), t.TempDir())
+	defer stopTestServer(t, s, cancel)
 	token, err := signJWT(s.jwtKey)
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +121,7 @@ INSERT INTO skill_usage(skill,agent_key,task_id,found) VALUES
 
 	// Installing a real Skill resolves the backlog entry without erasing old
 	// usage rows. The other missing skill remains visible.
-	skillPath := filepath.Join(skillDir, "rsi-test-cloud")
+	skillPath := filepath.Join(s.skillDir, "rsi-test-cloud")
 	if err := os.MkdirAll(skillPath, 0o755); err != nil {
 		t.Fatal(err)
 	}

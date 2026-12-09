@@ -38,7 +38,7 @@ func (s *Server) proxyPoolSetGateway(w http.ResponseWriter, r *http.Request) {
 		Region      string `json:"region"`
 		SessionType string `json:"session_type"`
 	}
-	if err := decode(r, &body); err != nil {
+	if err := decode(w, r, &body); err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}

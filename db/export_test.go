@@ -1,4 +1,4 @@
 package db
 
-// InterceptSource exposes the decision classifier to external package tests.
+// InterceptSource exposes interceptSource to external (db_test) tests.
 var InterceptSource = interceptSource

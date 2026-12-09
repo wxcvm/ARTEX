@@ -75,6 +75,12 @@ func TestValidateUserAgentAcceptsPrintableToken(t *testing.T) {
 	}
 }
 
+func TestValidateUserAgentRejectsTooLong(t *testing.T) {
+	if _, err := ValidateUserAgent(strings.Repeat("a", MaxUserAgentLen+1)); err == nil {
+		t.Fatalf("expected a user agent longer than %d to be rejected", MaxUserAgentLen)
+	}
+}
+
 func TestValidateUserAgentTrimsAndAllowsEmpty(t *testing.T) {
 	if ua, err := ValidateUserAgent("   "); err != nil || ua != "" {
 		t.Fatalf("blank user agent: got (%q, %v), want (\"\", nil)", ua, err)

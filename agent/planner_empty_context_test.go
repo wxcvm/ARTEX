@@ -2,7 +2,9 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/Autumn-27/artex/db"
@@ -11,7 +13,7 @@ import (
 func TestPlannerRejectsNilExplorationStore(t *testing.T) {
 	p := &Planner{}
 	var activities []db.Activity
-	_, _, err := p.Plan(context.Background(), 42, nil, nil, "", nil, func(a db.Activity) {
+	_, _, err := p.Plan(context.Background(), 42, nil, nil, "", nil, nil, func(a db.Activity) {
 		activities = append(activities, a)
 	})
 	if !errors.Is(err, ErrPlannerEmptyContext) {
@@ -34,7 +36,7 @@ func TestPlannerRejectsEmptyGoalAndEmptyGoalNodes(t *testing.T) {
 
 	p := &Planner{}
 	var activities []db.Activity
-	_, _, err = p.Plan(context.Background(), task.ID, nil, ts, "", nil, func(a db.Activity) {
+	_, _, err = p.Plan(context.Background(), task.ID, nil, ts, "", nil, nil, func(a db.Activity) {
 		activities = append(activities, a)
 	})
 	if !errors.Is(err, ErrPlannerEmptyContext) {
@@ -58,16 +60,35 @@ func TestFirstNonEmptyGoalNodeSkipsBlankGoals(t *testing.T) {
 	if _, err := ts.AddNode(db.KindGoal, map[string]any{"text": "   "}, 0, "open", "test", nil); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := firstNonEmptyGoalNode(ts); err != nil || got != "" {
+	if got, err := firstNonEmptyGoalText(ts); err != nil || got != "" {
 		t.Fatalf("blank goal must be ignored: got=%q err=%v", got, err)
 	}
 	if _, err := ts.AddNode(db.KindGoal, map[string]any{"text": "  Verify the supplied task objective  "}, 0, "open", "test", nil); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := firstNonEmptyGoalNode(ts); err != nil || got != "Verify the supplied task objective" {
+	if got, err := firstNonEmptyGoalText(ts); err != nil || got != "Verify the supplied task objective" {
 		t.Fatalf("expected trimmed non-empty goal: got=%q err=%v", got, err)
 	}
-	if got, err := hasNonEmptyGoalNodes(ts); err != nil || !got {
-		t.Fatalf("non-empty goal must count: got=%v err=%v", got, err)
+	if !hasNonEmptyGoalNodes(ts) {
+		t.Fatal("non-empty goal must count")
 	}
+}
+
+// firstNonEmptyGoalText returns the first non-blank goal node text, trimmed.
+func firstNonEmptyGoalText(ts *db.ExplorationStore) (string, error) {
+	nodes, err := ts.ListByKind(db.KindGoal, 100)
+	if err != nil {
+		return "", err
+	}
+	for _, n := range nodes {
+		var payload struct {
+			Text string `json:"text"`
+		}
+		if json.Unmarshal(n.Payload, &payload) == nil {
+			if text := strings.TrimSpace(payload.Text); text != "" {
+				return text, nil
+			}
+		}
+	}
+	return "", nil
 }

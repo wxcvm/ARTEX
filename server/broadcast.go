@@ -35,37 +35,28 @@ func (b *Broadcaster) Subscribe(task string) (<-chan db.Activity, func()) {
 		once.Do(func() {
 			b.mu.Lock()
 			if m := b.subs[task]; m != nil {
-				if _, subscribed := m[ch]; subscribed {
-					delete(m, ch)
-					close(ch)
-				}
+				delete(m, ch)
 				if len(m) == 0 {
 					delete(b.subs, task)
 				}
 			}
 			b.mu.Unlock()
+			close(ch)
 		})
 	}
 }
 
-// Publish fans an activity out to all subscribers of a task. It never blocks.
-// A full subscriber is disconnected before any later event can be delivered:
-// it drains its queued prefix, reconnects with its last SSE cursor, and reads
-// the missing suffix from the database. Silently dropping one event while
-// keeping the connection open would advance its cursor past that event.
+// Publish fans an activity out to all subscribers of a task. Non-blocking: if a
+// subscriber's buffer is full the event is dropped — the client reconnects with
+// its last seq cursor and catches up the gap from the DB, so liveness never
+// stalls the engine.
 func (b *Broadcaster) Publish(task string, a db.Activity) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	m := b.subs[task]
-	for ch := range m {
+	for ch := range b.subs[task] {
 		select {
 		case ch <- a:
 		default:
-			delete(m, ch)
-			close(ch)
 		}
-	}
-	if len(m) == 0 {
-		delete(b.subs, task)
 	}
 }

@@ -10,10 +10,10 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
-	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -26,11 +26,10 @@ type Store struct {
 	Traffic *traffic.Traffic
 	Dir     string
 
-	// OnMerged, if set, is invoked once after Record commits a 档 A merge into an
-	// existing confirmed finding. The db layer cannot import server, so the caller
-	// (server 装配处) injects the C2 增量重验 hook here — same injection pattern
-	// as the agent ToolSet's notifyFinding. Errors inside the callback must not
-	// fail the already-committed record; implementors should log instead.
+	// OnMerged, if set, runs once after Record commits a same-entry merge into an
+	// existing confirmed finding. The db layer cannot import server, so the
+	// assembly injects the re-verification hook here. A callback error must not
+	// fail the already-committed record: implementors should log instead.
 	OnMerged func(findingID int64)
 }
 
@@ -115,12 +114,6 @@ func (s *Store) writeBody(r io.Reader, expectedLength int64, expectedHash string
 	if err = os.Rename(f.Name(), path); err != nil {
 		return "", err
 	}
-	// 目录项 fsync：POSIX 上让 rename 持久化。Windows 不允许对目录句柄调
-	// FlushFileBuffers（os.Open 拿到的是只读句柄，Sync 直接 Access is denied），
-	// 而 NTFS 的元数据日志本身就保证 rename 的可见性/持久性 —— 那里跳过。
-	if runtime.GOOS == "windows" {
-		return hash, nil
-	}
 	d, err := os.Open(filepath.Dir(path))
 	if err != nil {
 		return "", err
@@ -183,10 +176,6 @@ func (s *Store) prepare(ctx context.Context, refs []db.TrafficRef) ([]db.Prepare
 		}
 		v := db.TrafficEvidenceSnapshot{SourceTrafficID: e.ID, CapturedAt: e.TS, URL: e.URL, Method: e.Method, Status: e.Status, ContentType: e.ContentType,
 			ReqHead: e.ReqHead, RespHead: e.RespHead, ReqHash: rh, RespHash: ph, ReqLen: e.ReqLen, RespLen: e.RespLen}
-		v.CaptureID=e.CaptureID
-		if e.HARPage != nil {
-			v.HARPageState, v.HARPageOrdinal = e.HARPage.State, e.HARPage.Ordinal
-		}
 		// Raw wire bytes: normalize once here so the ID, the stored row and every
 		// downstream consumer (archive, API responses) all see the same text.
 		v = v.Normalize()
@@ -194,7 +183,37 @@ func (s *Store) prepare(ctx context.Context, refs []db.TrafficRef) ([]db.Prepare
 		out = append(out, db.PreparedTrafficEvidence{Ref: byID[e.ID], Snapshot: v})
 		return nil
 	})
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	// Enrich after ReadEvidence returns so RewriteInfo is never called while
+	// ReadEvidence holds the traffic writer lock.
+	for i := range out {
+		rewritten, ruleIDs, err := s.Traffic.RewriteInfo(out[i].Snapshot.SourceTrafficID)
+		if err != nil {
+			return nil, fmt.Errorf("read rewrite provenance for %s: %w", out[i].Snapshot.SourceTrafficID, err)
+		}
+		if rewritten {
+			out[i].Snapshot.Rewritten = true
+			if len(ruleIDs) > 0 {
+				ids := slices.Clone(ruleIDs)
+				slices.Sort(ids)
+				out[i].Snapshot.RewriteRuleIDs = slices.Compact(ids)
+			}
+		}
+	}
+	return out, nil
+}
+
+// TrafficExists reports whether a bound snapshot's source exchange is still in
+// the live capture this store binds from. prove_goal uses it through the
+// planner's finding recorder; a missing capture store is an error, so the
+// proof is refused rather than accepted.
+func (s *Store) TrafficExists(ctx context.Context, trafficID string) (bool, error) {
+	if s == nil {
+		return false, errors.New("evidence store unavailable")
+	}
+	return s.Traffic.ExchangeExists(ctx, trafficID)
 }
 
 func (s *Store) Record(ctx context.Context, in db.RecordFindingInput, refs []db.TrafficRef) (out *db.RecordedFinding, err error) {
@@ -209,7 +228,6 @@ func (s *Store) Record(ctx context.Context, in db.RecordFindingInput, refs []db.
 		out, err = db.RecordFindingTx(ctx, tx, in, prepared)
 		return err
 	})
-	// C2:合并成功后触发对该 finding 的增量重验(事务已提交,回调失败不影响主流程)。
 	if err == nil && out != nil && out.Merged && s.OnMerged != nil {
 		s.OnMerged(out.FindingID)
 	}
@@ -434,7 +452,7 @@ func (s *Store) RunGC(ctx context.Context) {
 			return
 		case now := <-timer.C:
 			if err := s.Collect(ctx, now); err != nil && !errors.Is(err, context.Canceled) {
-				log.Printf("[evidence] cleanup failed: %v", err)
+				slog.Error("[evidence] evidence cleanup failed", "err", err)
 			}
 		}
 	}

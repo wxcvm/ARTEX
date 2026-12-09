@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"unicode/utf8"
 
 	"github.com/Autumn-27/artex/traffic"
 )
@@ -41,27 +42,26 @@ func (s *Server) ingestTraffic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ingested, duplicates, failed := 0, 0, 0
+	ingested, failed := 0, 0
 	for _, e := range req.Exchanges {
 		e.RequestBody = truncateBody(e.RequestBody)
 		e.ResponseBody = truncateBody(e.ResponseBody)
-		duplicate, err := tr.RecordExternalWithReceipt(e)
-		if err != nil {
+		if err := tr.RecordExternal(e); err != nil {
 			failed++
 			continue
 		}
-		if duplicate {
-			duplicates++
-		} else {
-			ingested++
-		}
+		ingested++
 	}
-	writeJSON(w, 200, map[string]any{"ingested": ingested, "duplicates": duplicates, "failed": failed})
+	writeJSON(w, 200, map[string]any{"ingested": ingested, "failed": failed})
 }
 
 func truncateBody(s string) string {
 	if len(s) <= maxIngestBodySize {
 		return s
 	}
-	return s[:maxIngestBodySize] + "\n... [truncated by ingest]"
+	cut := maxIngestBodySize
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut-- // never split a multi-byte rune
+	}
+	return s[:cut] + "\n... [truncated by ingest]"
 }

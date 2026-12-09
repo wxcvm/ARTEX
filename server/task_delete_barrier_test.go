@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/agent"
+	"github.com/Autumn-27/artex/db"
 )
 
 func TestEngineDeleteBarrierRejectsNewTaskOperations(t *testing.T) {
@@ -147,7 +148,7 @@ func TestTaskLifecycleRechecksDeleteBarrierAfterConcLock(t *testing.T) {
 func TestAbortTaskDeleteUsesPersistedPauseAndQueueState(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {
-		t.Skipf("postgres unavailable (%v) - skipping", err)
+		db.SkipPGUnavailable(t, err)
 	}
 	defer m.Close()
 	task, err := m.CreateTask("delete abort state", "restore persisted barrier", nil, 0, 0)
@@ -195,7 +196,7 @@ func TestStopTaskCancelsRuntimeAndClearsLifecycleState(t *testing.T) {
 	e.deleteMu.RUnlock()
 
 	done := make(chan struct{})
-	e.runTaskRoutine(rt, &Task{ID: "t1"}, func(ctx context.Context) {
+	runTaskRoutine(rt, func(ctx context.Context) {
 		<-ctx.Done()
 		close(done)
 	})

@@ -1,12 +1,11 @@
 "use client";
 
-import { useUiLocale } from "@/lib/ui-locale.client";
-import { uiText } from "@/lib/ui-locale";
-
 import * as React from "react";
+
 import { ListTodo } from "lucide-react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 // TodoPopover shows the latest TodoWrite state of a session (chat conversation or
@@ -21,8 +20,6 @@ export function TodoPopover({
   seq: number | null;
   fetchDetail: (seq: number) => Promise<string>;
 }) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
   const [open, setOpen] = React.useState(false);
   const [todos, setTodos] = React.useState<{ content: string; status: string }[] | null>(null);
   const [loading, setLoading] = React.useState(false);
@@ -38,7 +35,7 @@ export function TodoPopover({
       const parsed = JSON.parse(start >= 0 ? detail.slice(start) : detail);
       setTodos(Array.isArray(parsed?.todos) ? parsed.todos : []);
     } catch {
-      setErr("parse");
+      setErr(t("Failed to parse todos"));
       setTodos(null);
     } finally {
       setLoading(false);
@@ -47,7 +44,7 @@ export function TodoPopover({
 
   // refetch on each open — todos change as the run progresses.
   React.useEffect(() => {
-    if (open) load();
+    if (open) void load();
   }, [open, load]);
 
   const disabled = seq == null;
@@ -58,29 +55,33 @@ export function TodoPopover({
         <button
           type="button"
           disabled={disabled}
-          title={disabled ? tr("本会话暂无待办", "No todos in this session") : tr("查看最新待办", "View latest todos")}
+          title={disabled ? t("No todos in this session") : t("View latest todos")}
           className="text-muted-foreground/70 hover:text-primary flex items-center gap-0.5 text-xs disabled:pointer-events-none disabled:opacity-40"
         >
           <ListTodo className="size-3" />
-          {tr("待办", "Todo")}
+          {t("Todo")}
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="max-h-80 w-80 overflow-auto p-2">
         <p className="text-muted-foreground px-1 pb-1 text-[11px] font-medium">
-          {tr("最新待办", "Latest todos")}{loading ? tr(" · 加载中…", " · Loading…") : ""}
+          {t("Latest todos")}
+          {loading ? ` · ${t("Loading…")}` : ""}
         </p>
-        {err && <p className="text-destructive px-1 text-xs">{tr("无法解析待办记录", "Failed to parse todos")}</p>}
+        {err && <p className="text-destructive px-1 text-xs">{err}</p>}
         {todos && todos.length === 0 && !loading && (
-          <p className="text-muted-foreground px-1 text-xs">{tr("（空）", "(empty)")}</p>
+          <p className="text-muted-foreground px-1 text-xs">{t("(empty)")}</p>
         )}
         <ul className="space-y-0.5">
-          {(todos ?? []).map((t, i) => (
+          {(todos ?? []).map((todo, i) => (
             <li
-              key={`${i}:${t.content}`}
-              className={cn("flex gap-1.5 px-1 text-xs", t.status === "completed" && "text-muted-foreground line-through")}
+              key={`${i}:${todo.content}`}
+              className={cn(
+                "flex gap-1.5 px-1 text-xs",
+                todo.status === "completed" && "text-muted-foreground line-through",
+              )}
             >
-              <span className="shrink-0">{MARK[t.status] ?? "☐"}</span>
-              <span className="break-words">{t.content}</span>
+              <span className="shrink-0">{MARK[todo.status] ?? "☐"}</span>
+              <span className="break-words">{todo.content}</span>
             </li>
           ))}
         </ul>

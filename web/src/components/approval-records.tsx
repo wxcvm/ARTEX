@@ -17,37 +17,40 @@ import { toast } from "sonner";
 
 import { TablePagination } from "@/components/table-pagination";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useUiLocale } from "@/lib/ui-locale.client";
-import { uiText } from "@/lib/ui-locale";
+import { t } from "@/i18n";
 import { api } from "@/lib/api";
+import { formatShortDateTime } from "@/lib/format";
+import { setVisibleInterval } from "@/lib/polling";
 import type {
   InterceptApprovalFilter,
   InterceptApprovalRow,
   InterceptAudit,
   InterceptDetail,
-  InterceptPending,
   InterceptReviewInput,
+  InterceptRisk,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-function fmtTime(value?: string) {
-  if (!value) return "—";
-  return new Date(value).toLocaleString("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
-}
+import { approvalRecordsReducer, initialApprovalRecordsState } from "./_state/approval-records.reducer";
 
 function source(row: InterceptApprovalRow) {
   if (row.decision_source) return row.decision_source;
@@ -55,17 +58,15 @@ function source(row: InterceptApprovalRow) {
   return row.reason?.startsWith("[model]") ? "model" : "unknown";
 }
 
-function originLabel(row: InterceptApprovalRow, locale: "zh-CN" | "zh-TW" | "en") {
+function originLabel(row: InterceptApprovalRow) {
   if (row.task_id) return row.task_id;
-  if (row.conversation_id) return uiText(locale, `会话 #${row.conversation_id}`, `Conversation #${row.conversation_id}`);
+  if (row.conversation_id) return t("Conversation #{id}", { id: row.conversation_id });
   return "—";
 }
 
 function ApprovalOrigin({ row, detail = false }: { row: InterceptApprovalRow; detail?: boolean }) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
   const [locating, setLocating] = React.useState(false);
-  const label = detail && row.task_id ? tr(`任务 ${row.task_id}`, `Task ${row.task_id}`) : originLabel(row, locale);
+  const label = detail && row.task_id ? t("Task {id}", { id: row.task_id }) : originLabel(row);
   const query = new URLSearchParams({ approval: String(row.id) });
   let href: string | undefined;
   if (row.conversation_id) {
@@ -79,7 +80,7 @@ function ApprovalOrigin({ row, detail = false }: { row: InterceptApprovalRow; de
     <a
       href={href}
       className="text-primary underline-offset-4 hover:underline"
-      aria-label={tr(`定位审批 #${row.id} 的来源：${label}`, `Locate approval #${row.id}: ${label}`)}
+      aria-label={t("Locate the source of approval #{id}: {label}", { id: row.id, label })}
       aria-busy={locating}
       onClick={async (e) => {
         e.stopPropagation();
@@ -91,7 +92,7 @@ function ApprovalOrigin({ row, detail = false }: { row: InterceptApprovalRow; de
           await api.interceptExecution(row.id, row.conversation_id ?? undefined);
           window.location.assign(href);
         } catch (error) {
-          toast.error((error as Error).message || tr("无法定位对应的执行记录", "Unable to locate the execution"));
+          toast.error((error as Error).message || t("Unable to locate the corresponding execution"));
           setLocating(false);
         }
       }}
@@ -104,9 +105,12 @@ function ApprovalOrigin({ row, detail = false }: { row: InterceptApprovalRow; de
 }
 
 function StatusBadge({ status }: { status: string }) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
-  const labels: Record<string, string> = { pending: tr("待审批", "Pending"), allowed: tr("已允许", "Allowed"), denied: tr("已拒绝", "Denied"), timeout: tr("已超时", "Timed out") };
+  const labels: Record<string, string> = {
+    pending: t("Pending approval"),
+    allowed: t("Allowed"),
+    denied: t("Denied"),
+    timeout: t("Timed out"),
+  };
   let variant: "default" | "destructive" | "secondary" | "outline" = "outline";
   if (status === "allowed") variant = "default";
   if (status === "denied") variant = "destructive";
@@ -114,23 +118,58 @@ function StatusBadge({ status }: { status: string }) {
   return <Badge variant={variant}>{labels[status] ?? status}</Badge>;
 }
 
+const decidedByLabels: Record<string, string> = {
+  human: t("Human"),
+  rule: t("Rule"),
+  model: t("Model"),
+  system: t("System"),
+};
+
+// decided_by is shown exactly as stored, so a row always sits under the
+// "Decided by" filter option matching its badge. A decided row without an actor
+// predates the column: it reads "Legacy" and matches no option.
+function DecidedByBadge({ row }: { row: InterceptApprovalRow }) {
+  if (row.status === "pending") return <span className="text-muted-foreground">—</span>;
+  if (!row.decided_by) {
+    return (
+      <Badge variant="outline" className="text-muted-foreground">
+        {t("Legacy")}
+      </Badge>
+    );
+  }
+  return <Badge variant="outline">{decidedByLabels[row.decided_by] ?? row.decided_by}</Badge>;
+}
+
+const riskLabels: Record<InterceptRisk["level"], string> = { low: t("Low"), medium: t("Medium"), high: t("High") };
+
+// RiskBadge shows the server's deterministic risk level of a pending request.
+function RiskBadge({ risk }: { risk?: InterceptRisk }) {
+  if (!risk) return null;
+  let variant: "destructive" | "secondary" | "outline" = "outline";
+  if (risk.level === "high") variant = "destructive";
+  if (risk.level === "medium") variant = "secondary";
+  return (
+    <Badge variant={variant} title={t("Risk score {score}/100", { score: risk.score })}>
+      {riskLabels[risk.level] ?? risk.level}
+    </Badge>
+  );
+}
+
 function MatchCell({ row, showReason = true }: { row: InterceptApprovalRow; showReason?: boolean }) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
   const reason = row.reason?.replace(/^\[model\]\s*/, "");
   return (
     <div className="flex min-w-0 flex-col gap-1">
       {source(row) === "model" ? (
         <Badge variant="outline">
           <BotIcon />
-          {tr("模型决策", "Model decision")}
+          {t("Model decision")}
         </Badge>
       ) : (
-        <span className="truncate">{row.rule_name || tr("规则未记录或已删除", "Rule not recorded or deleted")}</span>
+        <span className="truncate">{row.rule_name || t("Rule not recorded or deleted")}</span>
       )}
       {showReason ? (
         <p className="truncate text-muted-foreground text-xs" title={reason}>
-          {reason || tr("未记录原因", "No reason recorded")}
+          {reason || t("No reason recorded")}
         </p>
       ) : null}
     </div>
@@ -138,14 +177,12 @@ function MatchCell({ row, showReason = true }: { row: InterceptApprovalRow; show
 }
 
 function CodeBlock({ label, text, truncated = false }: { label: string; text: string; truncated?: boolean }) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
-      toast.success(tr("已复制", "Copied"));
+      toast.success(t("Copied"));
     } catch {
-      toast.error(tr("复制失败，请手动选中内容复制", "Copy failed; select the content manually"));
+      toast.error(t("Copy failed; select the content manually to copy"));
     }
   }
   return (
@@ -153,112 +190,148 @@ function CodeBlock({ label, text, truncated = false }: { label: string; text: st
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-medium text-muted-foreground text-xs">{label}</h3>
         {text ? (
-          <Button variant="ghost" size="icon-xs" aria-label={tr(`复制${label}`, `Copy ${label}`)} onClick={() => void copy()}>
+          <Button variant="ghost" size="icon-xs" aria-label={t("Copy {label}", { label })} onClick={() => void copy()}>
             <CopyIcon />
           </Button>
         ) : null}
       </div>
       <pre className="max-h-80 min-w-0 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/60 p-3 font-mono text-xs leading-6 [overflow-wrap:anywhere]">
-        {text || tr("未记录", "Not recorded")}
+        {text || t("Not recorded")}
       </pre>
-      {truncated ? <p className="text-muted-foreground text-xs">{tr("内容已截断，上方为保存的摘录。", "Content truncated; the saved excerpt appears above.")}</p> : null}
+      {truncated ? (
+        <p className="text-muted-foreground text-xs">{t("Content truncated; the above is the saved excerpt.")}</p>
+      ) : null}
     </section>
   );
 }
 
 const contextLabels: Record<string, string> = {
-  user: "用户消息",
-  assistant: "智能体消息",
-  text: "智能体消息",
-  tool_use: "工具请求",
-  tool_result: "工具输出",
+  user: t("User message"),
+  assistant: t("Agent message"),
+  text: t("Agent message"),
+  tool_use: t("Tool request"),
+  tool_result: t("Tool output"),
 };
 
-const actionLabels: Record<string, string> = { allow: "允许", ask: "转人工审批", deny: "拒绝" };
+const actionLabels: Record<string, string> = {
+  allow: t("Allow"),
+  ask: t("Escalate to human approval"),
+  deny: t("Deny"),
+};
 const executionLabels: Record<InterceptAudit["execution_status"], string> = {
-  not_started: "未开始",
-  not_executed: "未执行",
-  awaiting_result: "已允许，等待执行结果",
-  succeeded: "执行成功",
-  failed: "执行失败",
-  unknown: "执行结果未知",
+  not_started: t("Not started"),
+  not_executed: t("Not executed"),
+  awaiting_result: t("Allowed, awaiting execution result"),
+  succeeded: t("Execution succeeded"),
+  failed: t("Execution failed"),
+  unknown: t("Execution result unknown"),
 };
-
-const englishContext: Record<string, string> = { user: "User message", assistant: "Agent message", text: "Agent message", tool_use: "Tool request", tool_result: "Tool output" };
-const englishActions: Record<string, string> = { allow: "Allow", ask: "Escalate to human approval", deny: "Deny" };
-const englishExecution: Record<InterceptAudit["execution_status"], string> = { not_started: "Not started", not_executed: "Not executed", awaiting_result: "Allowed, awaiting execution result", succeeded: "Succeeded", failed: "Failed", unknown: "Unknown" };
 
 function ModelReviewContext({ input }: { input: InterceptReviewInput }) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
   return (
-    <section className="flex min-w-0 flex-col gap-4" aria-label={tr("模型审核上下文", "Model review context")}>
+    <section className="flex min-w-0 flex-col gap-4" aria-label={t("Model review context")}>
       <div className="flex flex-col gap-2">
-        <h3 className="font-medium text-sm">{tr("模型审核上下文", "Model review context")}</h3>
+        <h3 className="font-medium text-sm">{t("Model review context")}</h3>
         <p className="text-muted-foreground text-xs">
-          {tr("下方是本次决策实际发送给审核模型的输入快照。背景仅帮助模型理解当前操作，裁决仍依据审核策略。", "This is the actual input snapshot sent to the review model. Background explains the operation; the decision follows the review policy.")}
-          {input.version < 4 ? tr("此记录使用旧版输入格式，保留当时实际发送的内容。", "This record uses a legacy input format and preserves what was sent.") : null}
+          {t(
+            "Below is the snapshot of the input actually sent to the review model for this decision. The background only helps it understand the current action; the verdict follows the review policy.",
+          )}
+          {input.version < 4
+            ? ` ${t("This record used the legacy input format; the content actually sent at the time is preserved.")}`
+            : null}
         </p>
       </div>
       <CodeBlock
-        label={tr("待审核调用", "Call under review")}
+        label={t("Call under review")}
         text={JSON.stringify({ tool_name: input.tool_name, arguments: input.arguments }, null, 2)}
       />
       {input.version >= 2 ? (
         input.background ? (
           <div className="flex min-w-0 flex-col gap-2">
             <CodeBlock
-              label={input.background.source === "user_message" ? tr("背景 · 用户消息", "Background · user message") : tr("背景 · 执行意图摘要（旧版）", "Background · intent summary (legacy)")}
+              label={
+                input.background.source === "user_message"
+                  ? t("Background · user message")
+                  : t("Background · Worker intent summary (legacy)")
+              }
               text={input.background.text}
               truncated={input.background.truncated}
             />
             <p className="text-muted-foreground text-xs">
               {input.background.source === "user_message"
-                ? tr("取自当前用户消息。", "Taken from the current user message.")
-                : tr("这是旧版曾发送的执行意图摘要，新版执行智能体审核不再发送此项。", "Legacy execution intent summary; current worker reviews no longer send it.")}
+                ? t("Taken from the current user message.")
+                : t(
+                    "This is the legacy Worker intent summary that used to be sent; the new Worker review no longer sends it.",
+                  )}
             </p>
           </div>
         ) : (
-          <p className="text-muted-foreground text-xs">{tr("本次审核未附带背景消息。", "No background message was attached.")}</p>
+          <p className="text-muted-foreground text-xs">{t("No background message was attached to this review.")}</p>
         )
       ) : (
         <>
           {input.turn_input ? (
-            <CodeBlock label={tr("当前轮次输入（旧版）", "Current turn input (legacy)")} text={input.turn_input} truncated={input.background_truncated} />
+            <CodeBlock
+              label={t("Current turn input (legacy)")}
+              text={input.turn_input}
+              truncated={input.background_truncated}
+            />
           ) : null}
           {input.task ? (
             <>
-              <CodeBlock label={tr("任务描述（旧版）", "Task description (legacy)")} text={input.task.description} truncated={input.task.truncated} />
-              <CodeBlock label={tr("任务目标（旧版）", "Task goal (legacy)")} text={input.task.goal} truncated={input.task.truncated} />
-              <CodeBlock label={tr("任务操作约束（旧版）", "Task constraints (legacy)")} text={JSON.stringify(input.task.constraints, null, 2)} />
+              <CodeBlock
+                label={t("Task description (legacy)")}
+                text={input.task.description}
+                truncated={input.task.truncated}
+              />
+              <CodeBlock label={t("Task goals (legacy)")} text={input.task.goal} truncated={input.task.truncated} />
+              <CodeBlock
+                label={t("Task operation constraints (legacy)")}
+                text={JSON.stringify(input.task.constraints, null, 2)}
+              />
             </>
           ) : null}
           {input.worker_intent ? (
-            <CodeBlock label={tr("执行意图（旧版）", "Execution intent (legacy)")} text={input.worker_intent} truncated={input.background_truncated} />
+            <CodeBlock
+              label={t("Worker intent (legacy)")}
+              text={input.worker_intent}
+              truncated={input.background_truncated}
+            />
           ) : null}
         </>
       )}
-      {input.working_directory ? <CodeBlock label={tr("工作目录", "Working directory")} text={input.working_directory} /> : null}
+      {input.working_directory ? <CodeBlock label={t("Working directory")} text={input.working_directory} /> : null}
       {input.version >= 3 ? (
-        <p className="text-muted-foreground text-xs">{tr("本次审核未发送历史调用或执行结果。", "No historical calls or results were sent.")}</p>
+        <p className="text-muted-foreground text-xs">
+          {t("No past calls or execution results were sent for this review.")}
+        </p>
       ) : (
         <div className="flex min-w-0 flex-col gap-3">
-          <h4 className="font-medium text-muted-foreground text-xs">{tr("当时提供给模型的历史调用（旧版）", "Historical calls sent to the model (legacy)")}</h4>
+          <h4 className="font-medium text-muted-foreground text-xs">
+            {t("Past calls provided to the model at the time (legacy)")}
+          </h4>
           {input.history?.length ? (
             input.history.map((entry) => (
               <div key={entry.tool_use_id} className="flex min-w-0 flex-col gap-2 rounded-lg border p-3">
                 <p className="break-words font-medium text-xs">
-                  {entry.tool} · {entry.status === "succeeded" ? tr("成功", "Succeeded") : tr("失败（可能已产生部分副作用）", "Failed (may have partial side effects)")}
+                  {entry.tool} ·{" "}
+                  {entry.status === "succeeded" ? t("Succeeded") : t("Failed (may have partial side effects)")}
                 </p>
-                <CodeBlock label={tr("历史调用参数", "Historical arguments")} text={entry.arguments_preview} truncated={entry.truncated} />
-                <CodeBlock label={tr("历史执行结果", "Historical execution result")} text={entry.result} truncated={entry.truncated} />
+                <CodeBlock
+                  label={t("Past call arguments")}
+                  text={entry.arguments_preview}
+                  truncated={entry.truncated}
+                />
+                <CodeBlock label={t("Past execution result")} text={entry.result} truncated={entry.truncated} />
               </div>
             ))
           ) : (
-            <p className="text-muted-foreground text-xs">{tr("未提供配对的历史工具执行记录。", "No paired historical tool records were provided.")}</p>
+            <p className="text-muted-foreground text-xs">{t("No paired past tool executions were provided.")}</p>
           )}
           {input.history_truncated ? (
-            <p className="text-muted-foreground text-xs">{tr("历史记录仅保留有限窗口，部分内容已截断。", "Only a limited history window is retained; some content was truncated.")}</p>
+            <p className="text-muted-foreground text-xs">
+              {t("History is a limited window; some content is truncated.")}
+            </p>
           ) : null}
         </div>
       )}
@@ -267,11 +340,11 @@ function ModelReviewContext({ input }: { input: InterceptReviewInput }) {
         <CollapsibleTrigger asChild>
           <Button variant="outline" size="sm" className="self-start">
             <ChevronDownIcon data-icon="inline-start" />
-            {tr("查看完整模型审核输入 JSON", "View full model review input JSON")}
+            {t("View full model review input JSON")}
           </Button>
         </CollapsibleTrigger>
         <CollapsibleContent className="pt-3">
-          <CodeBlock label={tr("模型审核输入", "Model review input")} text={JSON.stringify(input, null, 2)} />
+          <CodeBlock label={t("Model review input")} text={JSON.stringify(input, null, 2)} />
         </CollapsibleContent>
       </Collapsible>
     </section>
@@ -281,19 +354,50 @@ function ModelReviewContext({ input }: { input: InterceptReviewInput }) {
 type Decide = (id: number, decision: "allowed" | "denied") => Promise<void>;
 
 function DecisionActions({ row, busy, decide }: { row: InterceptApprovalRow; busy: boolean; decide: Decide }) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
   if (row.status !== "pending") return null;
   return (
     <div className="flex flex-wrap gap-2">
       <Button size="sm" disabled={busy} onClick={() => void decide(row.id, "allowed")}>
         <CheckIcon data-icon="inline-start" />
-        {tr("允许", "Allow")}
+        {t("Allow")}
       </Button>
       <Button size="sm" variant="destructive" disabled={busy} onClick={() => void decide(row.id, "denied")}>
         <XIcon data-icon="inline-start" />
-        {tr("拒绝", "Deny")}
+        {t("Deny")}
       </Button>
+    </div>
+  );
+}
+
+// AlwaysAllowAction creates an argv allow rule from a pending Bash request.
+// The prefix comes from the server; the request itself stays pending.
+function AlwaysAllowAction({ id, prefix }: { id: number; prefix?: string }) {
+  const [busy, setBusy] = React.useState(false);
+  async function create() {
+    setBusy(true);
+    try {
+      const res = await api.interceptAlwaysAllow(id);
+      toast.success(
+        res.created
+          ? t("Rule created, the request is still pending approval")
+          : t("Rule already exists, the request is still pending approval"),
+      );
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <Button size="sm" variant="outline" className="self-start" disabled={busy} onClick={() => void create()}>
+        {prefix ? t('Always allow "{prefix} *"', { prefix }) : t("Always allow")}
+      </Button>
+      <p className="text-muted-foreground text-xs">
+        {t(
+          "The prefix does not constrain flags, and it does not cover what the program does next (git hooks, npm scripts, docker images).",
+        )}
+      </p>
     </div>
   );
 }
@@ -315,8 +419,6 @@ export function ApprovalDetail({
   defaultExpanded?: boolean;
   onResolved?: (status: "allowed" | "denied" | "timeout") => void;
 }) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
   const [detail, setDetail] = React.useState<InterceptDetail | null>(null);
   const [error, setError] = React.useState("");
   const [retry, setRetry] = React.useState(0);
@@ -336,7 +438,7 @@ export function ApprovalDetail({
         if (next.status === "pending" || next.audit?.execution_status === "awaiting_result")
           timer = setTimeout(() => void load(), 5000);
       } catch (e) {
-        if (!cancelled) setError((e as Error).message || "加载详情失败");
+        if (!cancelled) setError((e as Error).message || t("Failed to load details"));
       }
     }
     void load();
@@ -349,19 +451,20 @@ export function ApprovalDetail({
   // Row updates are authoritative until the lazy detail has caught up.
   const current = detail?.status === row.status ? detail : row;
   const audit = detail?.audit;
-  let execution = audit ? (locale === "en" ? englishExecution : executionLabels)[audit.execution_status] : tr("未记录", "Not recorded");
-  if (row.status === "pending") execution = tr("未开始", "Not started");
-  if (audit && audit.correlation !== "exact" && audit.effective_action === "allow") execution = tr("无关联执行结果", "No linked result");
+  let execution = audit ? executionLabels[audit.execution_status] : t("Not recorded");
+  if (row.status === "pending") execution = t("Not started");
+  if (audit && audit.correlation !== "exact" && audit.effective_action === "allow")
+    execution = t("No linked execution result");
   const command = typeof row.tool_input?.command === "string" ? row.tool_input.command : undefined;
-  let initialLabel = source(row) === "model" ? tr("模型初始决策", "Initial model decision") : tr("规则初始决策", "Initial rule decision");
-  if (audit?.model_fallback) initialLabel = tr("模型异常回退", "Model fallback");
+  let initialLabel = source(row) === "model" ? t("Model initial decision") : t("Rule initial decision");
+  if (audit?.model_fallback) initialLabel = t("Model error fallback");
 
   return (
     <div className="flex min-w-0 flex-col gap-4 p-3 sm:p-5">
       <div className="grid min-w-0 gap-5 rounded-xl border bg-muted/20 p-4 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3">
           <CodeBlock
-            label={`${current.agent_name || current.conv_agent_key || "Agent"} · tool request`}
+            label={t("{agent} · tool request", { agent: current.agent_name || current.conv_agent_key || t("Agent") })}
             text={JSON.stringify(row.tool_input ?? {}, null, 2)}
           />
           {command ? (
@@ -369,63 +472,90 @@ export function ApprovalDetail({
               <CollapsibleTrigger asChild>
                 <Button variant="ghost" size="sm">
                   <ChevronDownIcon data-icon="inline-start" />
-                  {tr("查看命令内容", "View command")}
+                  {t("View command content")}
                 </Button>
               </CollapsibleTrigger>
               <CollapsibleContent className="pt-2">
-                <CodeBlock label={tr("命令内容", "Command")} text={command} />
+                <CodeBlock label={t("Command content")} text={command} />
               </CollapsibleContent>
             </Collapsible>
           ) : null}
           <p className="text-muted-foreground text-xs">
-            {tr("执行结果：", "Execution result: ")}<span className="text-foreground">{detail ? execution : tr("正在加载…", "Loading…")}</span>
+            {t("Execution result:")} <span className="text-foreground">{detail ? execution : t("Loading…")}</span>
           </p>
         </div>
         <div className="flex min-w-0 flex-col gap-4 lg:border-l lg:pl-5">
           <h3 className="font-medium text-muted-foreground text-xs">
-            {current.status === "pending" ? tr("审核状态", "Review status") : tr("审批决策", "Approval decision")}
+            {current.status === "pending" ? t("Review status") : t("Approval decision")}
           </h3>
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={current.status} />
             <MatchCell row={current} showReason={false} />
           </div>
           <p className="whitespace-pre-wrap break-words text-sm leading-7 [overflow-wrap:anywhere]">
-            {current.reason?.replace(/^\[model\]\s*/, "") || tr("未记录审批原因", "No approval reason recorded")}
+            {current.reason?.replace(/^\[model\]\s*/, "") || t("No approval reason recorded")}
           </p>
           {audit?.decision_reason ? <p className="text-sm">{audit.decision_reason}</p> : null}
-          {audit?.effective_action ? <p className="text-sm">{tr("最终操作：", "Final action: ")}{(locale === "en" ? englishActions : actionLabels)[audit.effective_action]}</p> : null}
+          {audit?.effective_action ? (
+            <p className="text-sm">{t("Final action: {action}", { action: actionLabels[audit.effective_action] })}</p>
+          ) : null}
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-xs">
-            <dt className="text-muted-foreground">{tr("来源", "Source")}</dt>
+            <dt className="text-muted-foreground">{t("Source")}</dt>
             <dd className="break-words">
               <ApprovalOrigin row={current} detail />
             </dd>
-            <dt className="text-muted-foreground">{tr("申请时间", "Requested at")}</dt>
-            <dd>{fmtTime(row.created_at)}</dd>
-            <dt className="text-muted-foreground">{tr("决策时间", "Decided at")}</dt>
-            <dd>{fmtTime(current.decided_at)}</dd>
+            <dt className="text-muted-foreground">{t("Requested at")}</dt>
+            <dd>{formatShortDateTime(row.created_at, { empty: "—" })}</dd>
+            <dt className="text-muted-foreground">{t("Decided at")}</dt>
+            <dd>{formatShortDateTime(current.decided_at, { empty: "—" })}</dd>
+            <dt className="text-muted-foreground">{t("Decided by")}</dt>
+            <dd>
+              <DecidedByBadge row={current} />
+            </dd>
+            {row.risk ? (
+              <>
+                <dt className="text-muted-foreground">{t("Risk")}</dt>
+                <dd className="flex flex-col gap-1">
+                  <span className="flex items-center gap-2">
+                    <RiskBadge risk={row.risk} />
+                    <span className="text-muted-foreground">{row.risk.score}/100</span>
+                  </span>
+                  {row.risk.reasons.length ? (
+                    <ul className="list-disc pl-4">
+                      {row.risk.reasons.map((reason) => (
+                        <li key={reason}>{reason}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </dd>
+              </>
+            ) : null}
             {audit?.rule_name ? (
               <>
-                <dt className="text-muted-foreground">{tr("规则快照", "Rule snapshot")}</dt>
+                <dt className="text-muted-foreground">{t("Rule snapshot")}</dt>
                 <dd>{audit.rule_name}</dd>
               </>
             ) : null}
             {audit?.profile_id ? (
               <>
-                <dt className="text-muted-foreground">{tr("审批模型配置", "Review model profile")}</dt>
+                <dt className="text-muted-foreground">{t("Approval model profile")}</dt>
                 <dd>#{audit.profile_id}</dd>
               </>
             ) : null}
           </dl>
           {!readOnly ? <DecisionActions row={current} busy={busy} decide={decide} /> : null}
+          {!readOnly && current.status === "pending" && row.tool_name === "Bash" ? (
+            <AlwaysAllowAction id={row.id} prefix={detail?.always_allow_prefix} />
+          ) : null}
         </div>
       </div>
       {error ? (
         <Alert variant="destructive">
           <AlertDescription>
             <div className="flex flex-wrap items-center gap-2">
-              <span>{tr("加载详情失败：", "Failed to load detail: ")}{error}</span>
+              <span>{t("Failed to load details: {error}", { error })}</span>
               <Button variant="outline" size="sm" onClick={() => setRetry((v) => v + 1)}>
-                {tr("重试", "Retry")}
+                {t("Retry")}
               </Button>
             </div>
           </AlertDescription>
@@ -434,7 +564,11 @@ export function ApprovalDetail({
       {!detail && !error ? <Skeleton className="h-8 w-60" /> : null}
       {detail && !audit ? (
         <Alert>
-          <AlertDescription>{tr("此记录没有保存审批详情快照，无法还原当时的上下文、模型初始决策及执行输出。", "No approval snapshot was saved, so its context, initial decision and output cannot be reconstructed.")}</AlertDescription>
+          <AlertDescription>
+            {t(
+              "This record has no saved approval detail snapshot, so the context, model initial decision, and execution output at the time cannot be restored.",
+            )}
+          </AlertDescription>
         </Alert>
       ) : null}
       {audit ? (
@@ -442,7 +576,7 @@ export function ApprovalDetail({
           <CollapsibleTrigger asChild>
             <Button variant="ghost" size="sm">
               <ChevronDownIcon data-icon="inline-start" className={cn(more && "rotate-180")} />
-              {more ? tr("收起上下文", "Collapse context") : tr("查看上下文及执行结果", "View context and execution result")}
+              {more ? t("Collapse context") : t("View context and execution result")}
             </Button>
           </CollapsibleTrigger>
           <CollapsibleContent className="pt-4">
@@ -453,8 +587,12 @@ export function ApprovalDetail({
                 <Alert>
                   <AlertDescription>
                     {audit.model_input_digest
-                      ? tr("此旧版记录仅保存审核输入的指纹，未保存原始输入，因此无法还原当时发送给模型的上下文。这不代表当时没有上下文；新产生的模型决策会保存输入快照。", "This legacy record retains only the input digest, not the original input. The model context cannot be reconstructed; this does not mean there was no context. New decisions save input snapshots.")
-                      : tr("此记录未保存模型审核输入；可能由规则直接决策、在模型调用前失败，或来自旧版本。", "No model input was saved; this may be a rule decision, a failure before the model call, or a legacy record.")}
+                      ? t(
+                          "This legacy record saved only the review input fingerprint, not the input itself, so the context sent to the model at the time cannot be restored. This does not mean the review had no context; newly produced model decisions keep an input snapshot.",
+                        )
+                      : t(
+                          "This record has no saved model review input; it may have been decided directly by a rule, failed before the model call, or come from an old version.",
+                        )}
                   </AlertDescription>
                 </Alert>
               )}
@@ -464,38 +602,47 @@ export function ApprovalDetail({
                     <Button variant="ghost" size="sm">
                       <ChevronDownIcon data-icon="inline-start" />
                       {audit.model_input && audit.model_input.version >= 3
-                        ? tr("查看会话审计摘录（未发送给模型）", "View conversation audit excerpt (not sent to model)")
-                        : tr("查看会话审计摘录", "View conversation audit excerpt")}
+                        ? t("View conversation audit excerpt (not sent to model)")
+                        : t("View conversation audit excerpt")}
                     </Button>
                   </CollapsibleTrigger>
                   <CollapsibleContent className="pt-3">
                     <div className="flex min-w-0 flex-col gap-3">
                       {audit.user_message ? (
                         <CodeBlock
-                          label={tr("会话当前轮次输入（审计摘录）", "Current turn input (audit excerpt)")}
+                          label={t("Conversation current-turn input (audit excerpt)")}
                           text={audit.user_message}
                           truncated={audit.user_truncated}
                         />
                       ) : null}
                       <section className="flex min-w-0 flex-col gap-3">
-                        <h3 className="font-medium text-muted-foreground text-xs">{tr("可见会话上下文", "Visible conversation context")}</h3>
+                        <h3 className="font-medium text-muted-foreground text-xs">
+                          {t("Visible conversation context")}
+                        </h3>
                         <p className="text-muted-foreground text-xs">
-                          {tr(`会话记录摘录保存于 ${fmtTime(audit.captured_at)}。模型实际使用的内容以「模型审核输入」为准。`, `Conversation excerpt saved at ${fmtTime(audit.captured_at)}. See model review input for what the model actually received.`)}
+                          {t(
+                            'Conversation record excerpt saved at {time}. What the model actually used follows "Model review input".',
+                            {
+                              time: formatShortDateTime(audit.captured_at, { empty: "—" }),
+                            },
+                          )}
                         </p>
                         {audit.context_truncated ? (
-                          <p className="text-muted-foreground text-xs">{tr("仅保存最近的上下文，部分内容已截断。", "Only recent context is saved; some content was truncated.")}</p>
+                          <p className="text-muted-foreground text-xs">
+                            {t("Only the most recent context is saved; some content is truncated.")}
+                          </p>
                         ) : null}
                         {audit.context?.length ? (
                           audit.context.map((entry, index) => (
                             <CodeBlock
                               key={`${entry.kind}-${entry.tool_use_id || index}`}
-                              label={`${(locale === "en" ? englishContext : contextLabels)[entry.kind] ?? entry.kind}${entry.tool ? ` · ${entry.tool}` : ""}${entry.is_error ? " · error" : ""}`}
+                              label={`${contextLabels[entry.kind] ?? entry.kind}${entry.tool ? ` · ${entry.tool}` : ""}${entry.is_error ? ` · ${t("error")}` : ""}`}
                               text={entry.text}
                               truncated={entry.truncated}
                             />
                           ))
                         ) : (
-                          <p className="text-muted-foreground text-sm">{tr("未记录可关联上下文", "No linked context recorded")}</p>
+                          <p className="text-muted-foreground text-sm">{t("No linkable context recorded")}</p>
                         )}
                       </section>
                     </div>
@@ -503,29 +650,52 @@ export function ApprovalDetail({
                 </Collapsible>
               ) : null}
               <CodeBlock
-                label={`${initialLabel}: ${(locale === "en" ? englishActions : actionLabels)[audit.initial_action] ?? audit.initial_action}`}
+                label={`${initialLabel}: ${actionLabels[audit.initial_action] ?? audit.initial_action}`}
                 text={audit.initial_reason.replace(/^\[model\]\s*/, "")}
               />
+              {audit.judge_answers?.length ? (
+                <CodeBlock
+                  label={t("Judge answers")}
+                  text={audit.judge_answers
+                    .map((a) => `${a.id}: ${a.answer}${a.evidence ? ` - ${a.evidence}` : ""}`)
+                    .join("\n")}
+                />
+              ) : null}
               <CodeBlock
-                label={tr("执行输出", "Execution output")}
-                text={audit.output ?? (audit.execution_status === "not_executed" ? tr("工具未执行。", "Tool was not executed.") : tr("暂无执行输出", "No execution output yet"))}
+                label={t("Execution output")}
+                text={
+                  audit.output ??
+                  (audit.execution_status === "not_executed" ? t("Tool not executed.") : t("No execution output yet"))
+                }
                 truncated={audit.output_truncated}
               />
               {audit.correlation !== "exact" ? (
                 <Alert>
                   <AlertDescription>
                     {audit.correlation === "ambiguous"
-                      ? tr("存在参数相同的并发调用，无法唯一关联工具调用；此记录不会展示推测的执行结果。", "Concurrent calls have identical arguments and cannot be uniquely linked; no guessed result is shown.")
-                      : tr("未记录可唯一关联的工具调用 ID。", "No uniquely linkable tool call ID was recorded.")}
+                      ? t(
+                          "Concurrent calls with identical arguments exist, so the tool call cannot be uniquely linked; this record does not show a guessed execution result.",
+                        )
+                      : t("No uniquely linkable tool call ID recorded.")}
                   </AlertDescription>
                 </Alert>
               ) : null}
               <dl className="grid gap-2 text-muted-foreground text-xs [overflow-wrap:anywhere]">
-                <div>{tr("工具调用 ID：", "Tool call ID: ")}{audit.tool_use_id || tr("未记录", "Not recorded")}</div>
-                <div>{tr("参数指纹 SHA-256：", "Arguments digest SHA-256: ")}{audit.input_digest}</div>
-                <div>{tr("审核配置指纹 SHA-256：", "Review config digest SHA-256: ")}{audit.config_digest || tr("未记录", "Not recorded")}</div>
-                {audit.model_input_digest ? <div>{tr("模型审核输入 SHA-256：", "Model review input SHA-256: ")}{audit.model_input_digest}</div> : null}
-                {audit.execution_ended_at ? <div>{tr("结果记录时间：", "Result recorded at: ")}{fmtTime(audit.execution_ended_at)}</div> : null}
+                <div>{t("Tool call ID: {value}", { value: audit.tool_use_id || t("Not recorded") })}</div>
+                <div>{t("Arguments digest SHA-256: {value}", { value: audit.input_digest })}</div>
+                <div>
+                  {t("Review config fingerprint SHA-256: {value}", { value: audit.config_digest || t("Not recorded") })}
+                </div>
+                {audit.model_input_digest ? (
+                  <div>{t("Model review input SHA-256: {value}", { value: audit.model_input_digest })}</div>
+                ) : null}
+                {audit.execution_ended_at ? (
+                  <div>
+                    {t("Result recorded at: {time}", {
+                      time: formatShortDateTime(audit.execution_ended_at, { empty: "—" }),
+                    })}
+                  </div>
+                ) : null}
               </dl>
             </div>
           </CollapsibleContent>
@@ -547,11 +717,16 @@ function subscribeColumns(onChange: () => void) {
 }
 function visibleColumnCount() {
   const matches = approvalBreakpoints.map((query) => window.matchMedia(query).matches);
-  return 3 + Number(matches[0]) + Number(matches[1]) + 2 * Number(matches[2]) + 2 * Number(matches[3]);
+  return 3 + Number(matches[0]) + Number(matches[1]) + 3 * Number(matches[2]) + 2 * Number(matches[3]);
 }
 function serverColumnCount() {
-  return 9;
+  return 10;
 }
+
+type Selection = { selected: Set<number>; toggle: (id: number) => void; toggleAll: () => void };
+
+// Server limit on ids per batch-decide call (maxBatchDecide in server/intercept.go).
+const batchDecideMax = 100;
 
 function ApprovalTable({
   rows,
@@ -559,17 +734,21 @@ function ApprovalTable({
   decide,
   revision,
   label,
+  selection,
 }: {
   rows: InterceptApprovalRow[];
   busy: boolean;
   decide: Decide;
   revision: number;
   label: string;
+  selection?: Selection;
 }) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
   const [expanded, setExpanded] = React.useState<Set<number>>(() => new Set());
-  const columns = React.useSyncExternalStore(subscribeColumns, visibleColumnCount, serverColumnCount);
+  const columns =
+    React.useSyncExternalStore(subscribeColumns, visibleColumnCount, serverColumnCount) + (selection ? 1 : 0);
+  const selectedCount = selection ? rows.filter((row) => selection.selected.has(row.id)).length : 0;
+  let allChecked: boolean | "indeterminate" = selectedCount > 0 ? "indeterminate" : false;
+  if (selectedCount > 0 && selectedCount === rows.length) allChecked = true;
   const prefix = React.useId();
   function toggle(id: number) {
     setExpanded((prev) => {
@@ -583,17 +762,28 @@ function ApprovalTable({
     <Table className="table-fixed" aria-label={label}>
       <TableHeader>
         <TableRow>
+          {selection ? (
+            <TableHead className="w-10">
+              <Checkbox
+                aria-label={t("Select all pending approvals on this page")}
+                checked={allChecked}
+                disabled={busy || !rows.length}
+                onCheckedChange={() => selection.toggleAll()}
+              />
+            </TableHead>
+          ) : null}
           <TableHead className="w-10">
-            <span className="sr-only">{tr("展开详情", "Expand details")}</span>
+            <span className="sr-only">{t("Expand details")}</span>
           </TableHead>
           <TableHead className="hidden w-14 sm:table-cell">#</TableHead>
-          <TableHead className="w-28">{tr("工具", "Tool")}</TableHead>
-          <TableHead className="hidden md:table-cell">{tr("来源", "Source")}</TableHead>
-          <TableHead className="hidden lg:table-cell">{tr("匹配规则", "Matched rule")}</TableHead>
-          <TableHead className="hidden xl:table-cell">{tr("参数", "Arguments")}</TableHead>
-          <TableHead className="w-24">{tr("状态", "Status")}</TableHead>
-          <TableHead className="hidden w-36 lg:table-cell">{tr("申请时间", "Requested at")}</TableHead>
-          <TableHead className="hidden w-36 xl:table-cell">{tr("决策时间", "Decided at")}</TableHead>
+          <TableHead className="w-28">{t("Tool")}</TableHead>
+          <TableHead className="hidden md:table-cell">{t("Source")}</TableHead>
+          <TableHead className="hidden lg:table-cell">{t("Matched rule")}</TableHead>
+          <TableHead className="hidden xl:table-cell">{t("Arguments")}</TableHead>
+          <TableHead className="w-24">{t("Status")}</TableHead>
+          <TableHead className="hidden w-24 lg:table-cell">{t("Decided by")}</TableHead>
+          <TableHead className="hidden w-36 lg:table-cell">{t("Requested at")}</TableHead>
+          <TableHead className="hidden w-36 xl:table-cell">{t("Decided at")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -607,11 +797,23 @@ function ApprovalTable({
                 className="cursor-pointer"
                 onClick={() => toggle(row.id)}
               >
+                {selection ? (
+                  <TableCell onClick={(e) => e.stopPropagation()}>
+                    <Checkbox
+                      aria-label={t("Select approval #{id}", { id: row.id })}
+                      checked={selection.selected.has(row.id)}
+                      disabled={busy || row.status !== "pending"}
+                      onCheckedChange={() => selection.toggle(row.id)}
+                    />
+                  </TableCell>
+                ) : null}
                 <TableCell>
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={tr(`${open ? "收起" : "展开"}审批 #${row.id}`, `${open ? "Collapse" : "Expand"} approval #${row.id}`)}
+                    aria-label={
+                      open ? t("Collapse approval #{id}", { id: row.id }) : t("Expand approval #{id}", { id: row.id })
+                    }
                     aria-expanded={open}
                     aria-controls={open ? panelID : undefined}
                     onClick={(e) => {
@@ -624,11 +826,14 @@ function ApprovalTable({
                 </TableCell>
                 <TableCell className="hidden text-muted-foreground sm:table-cell">{row.id}</TableCell>
                 <TableCell>
-                  <code className="block truncate text-xs">{row.tool_name}</code>
+                  <div className="flex min-w-0 flex-col items-start gap-1">
+                    <code className="block max-w-full truncate text-xs">{row.tool_name}</code>
+                    <RiskBadge risk={row.risk} />
+                  </div>
                 </TableCell>
                 <TableCell className="hidden md:table-cell">
                   <div className="flex flex-col gap-1">
-                    <span className="truncate" title={originLabel(row, locale)}>
+                    <span className="truncate" title={originLabel(row)}>
                       <ApprovalOrigin row={row} />
                     </span>
                     <span className="truncate text-muted-foreground text-xs">
@@ -645,17 +850,20 @@ function ApprovalTable({
                 <TableCell>
                   <StatusBadge status={row.status} />
                 </TableCell>
+                <TableCell className="hidden lg:table-cell">
+                  <DecidedByBadge row={row} />
+                </TableCell>
                 <TableCell className="hidden text-muted-foreground text-xs lg:table-cell">
-                  {fmtTime(row.created_at)}
+                  {formatShortDateTime(row.created_at, { empty: "—" })}
                 </TableCell>
                 <TableCell className="hidden text-muted-foreground text-xs xl:table-cell">
-                  {fmtTime(row.decided_at)}
+                  {formatShortDateTime(row.decided_at, { empty: "—" })}
                 </TableCell>
               </TableRow>
               {open ? (
                 <TableRow className="hover:bg-transparent has-aria-expanded:bg-transparent">
                   <TableCell colSpan={columns} className="whitespace-normal p-0">
-                    <section id={panelID} aria-label={tr(`审批详情 #${row.id}`, `Approval detail #${row.id}`)}>
+                    <section id={panelID} aria-label={t("Approval details #{id}", { id: row.id })}>
                       <ApprovalDetail row={row} busy={busy} decide={decide} revision={revision} />
                     </section>
                   </TableCell>
@@ -670,66 +878,61 @@ function ApprovalTable({
 }
 
 export function ApprovalRecords({ taskId }: { taskId?: string }) {
-  const locale = useUiLocale();
-  const tr = (zh: string, en: string) => uiText(locale, zh, en);
-  const [rows, setRows] = React.useState<InterceptApprovalRow[]>([]);
-  const [pendingRows, setPendingRows] = React.useState<InterceptPending[]>([]);
-  const [page, setPage] = React.useState(1);
-  const [pageSize, setPageSize] = React.useState(20);
-  const [total, setTotal] = React.useState(0);
-  const [filter, setFilter] = React.useState<InterceptApprovalFilter>({});
-  const [loading, setLoading] = React.useState(true);
-  const [refreshing, setRefreshing] = React.useState(false);
-  const [error, setError] = React.useState("");
-  const [pendingError, setPendingError] = React.useState("");
-  const [deciding, setDeciding] = React.useState(false);
-  const [revision, setRevision] = React.useState(0);
+  const [state, dispatch] = React.useReducer(approvalRecordsReducer, initialApprovalRecordsState);
+  const { filter, pagination, list, pendingRows, revision, batch } = state;
+  const { page, size: pageSize } = pagination;
+  const { items: rows, total } = list;
+  // Skeleton until the first load for the current filter settles; spinner while a manual refresh runs.
+  const loading = !list.loaded;
+  const refreshing = list.loading;
+  const { history: error, pending: pendingError } = state.errors;
+  const deciding = state.requests.decide.pending;
+  const selected = state.selection;
+  const { decision: batchDecision, errors: batchErrors } = batch;
   const request = React.useRef(0);
   const decisionLock = React.useRef(false);
   const filterID = React.useId();
-  const filtered = Boolean(filter.status || filter.decision_source);
+  const filtered = Boolean(filter.status || filter.decision_source || filter.decided_by);
 
   // A task can stay mounted while the user switches between task details.
   // Reset the cursor so the new scope always starts at its newest records.
   // biome-ignore lint/correctness/useExhaustiveDependencies: taskId intentionally resets pagination when scope changes.
   React.useEffect(() => {
-    setPage(1);
+    dispatch({ type: "pagination/pageChanged", page: 1 });
   }, [taskId]);
 
   const load = React.useCallback(
     async (manual = false) => {
       const id = ++request.current;
-      if (manual) setRefreshing(true);
+      if (manual) dispatch({ type: "list/loadStarted" });
       try {
         // The approval queue is independent of the current history page and its
         // filter. Older requests must remain actionable even when newer decisions
         // fill the page or a filter would hide them.
         const [history, pending] = await Promise.allSettled([
-          taskId ? api.interceptTaskPage(taskId, page, pageSize, filter) : api.interceptHistoryPage(page, pageSize, filter),
+          taskId
+            ? api.interceptTaskPage(taskId, page, pageSize, filter)
+            : api.interceptHistoryPage(page, pageSize, filter),
           api.interceptPending(),
         ]);
         if (id !== request.current) return;
-        if (history.status === "fulfilled") {
-          setRows(history.value.items);
-          setTotal(history.value.total);
-          setError("");
-        } else {
-          setError((history.reason as Error).message || "加载失败");
-        }
-        if (pending.status === "fulfilled") {
-          setPendingRows(pending.value);
-          setPendingError("");
-        } else {
-          setPendingError((pending.reason as Error).message || "加载失败");
-        }
-        if (manual) setRevision((v) => v + 1);
+        dispatch({
+          type: "loadSettled",
+          history:
+            history.status === "fulfilled"
+              ? { ok: true, value: history.value }
+              : { ok: false, error: (history.reason as Error).message || t("Failed to load") },
+          pending:
+            pending.status === "fulfilled"
+              ? { ok: true, value: pending.value }
+              : { ok: false, error: (pending.reason as Error).message || t("Failed to load") },
+          manual,
+        });
       } catch (e) {
-        if (id === request.current) setError((e as Error).message || "加载失败");
+        if (id === request.current)
+          dispatch({ type: "historyFailed", error: (e as Error).message || t("Failed to load") });
       } finally {
-        if (id === request.current) {
-          setLoading(false);
-          setRefreshing(false);
-        }
+        if (id === request.current) dispatch({ type: "list/loadFinished" });
       }
     },
     [taskId, page, pageSize, filter],
@@ -739,45 +942,31 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
 
   React.useEffect(() => {
     void load();
-    const timer = setInterval(() => void load(), 5000);
+    const stopPolling = setVisibleInterval(() => void load(), 5000);
     return () => {
       request.current++;
-      clearInterval(timer);
+      stopPolling();
     };
   }, [load]);
-
-  const changePageSize = (next: number) => {
-    setPageSize(next);
-    setPage(1);
-  };
 
   const changeFilter = (next: InterceptApprovalFilter) => {
     // An in-flight response for the old filter must not repopulate the table.
     request.current++;
-    setFilter(next);
-    setPage(1);
-    setRows([]);
-    setTotal(0);
-    setError("");
-    setLoading(true);
+    dispatch({ type: "filterChanged", filter: next });
   };
 
   const decide: Decide = async (id, decision) => {
     if (decisionLock.current) return;
     decisionLock.current = true;
-    setDeciding(true);
+    dispatch({ type: "request/started", key: "decide" });
     try {
       await api.interceptDecide(id, decision);
       // Invalidate a list request started before this decision.
       request.current++;
       // Optimistically drop the decided item from the independent pending queue
       // for instant feedback; the re-fetch below reconciles with server truth.
-      setRows((prev) =>
-        prev.map((row) => (row.id === id ? { ...row, status: decision, decided_at: new Date().toISOString() } : row)),
-      );
-      setPendingRows((prev) => prev.filter((row) => row.id !== id));
-      setRevision((v) => v + 1);
-      toast.success(decision === "allowed" ? tr("已允许执行", "Execution allowed") : tr("已拒绝执行", "Execution denied"));
+      dispatch({ type: "decided", id, decision, at: new Date().toISOString() });
+      toast.success(decision === "allowed" ? t("Execution allowed") : t("Execution denied"));
       // Re-fetch counts and rows: a decided item may no longer match the filter.
       await latestLoad.current(true);
     } catch (e) {
@@ -785,7 +974,7 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
       await latestLoad.current(true);
     } finally {
       decisionLock.current = false;
-      setDeciding(false);
+      dispatch({ type: "request/finished", key: "decide" });
     }
   };
 
@@ -795,28 +984,97 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
     .map((row) => ({
       conv_title: "",
       conv_agent_key: "",
-      rule_name: row.rule_id ? tr(`规则 #${row.rule_id}`, `Rule #${row.rule_id}`) : "",
+      rule_name: row.rule_id ? t("Rule #{id}", { id: row.rule_id }) : "",
       ...historyById.get(row.id),
       ...row,
     }));
-  const title = taskId ? tr("拦截审批", "Interception approvals") : tr("审批记录", "Approval records");
+  // Only rows still in the pending queue count as selected.
+  const selectedRows = pending.filter((row) => selected.has(row.id));
+  const selectedHigh = selectedRows.filter((row) => row.risk?.level === "high").length;
+  const selection: Selection = {
+    selected,
+    toggle: (id) => dispatch({ type: "selection/toggled", id }),
+    toggleAll: () =>
+      dispatch(
+        selectedRows.length === pending.length
+          ? { type: "selection/cleared" }
+          : { type: "selection/set", ids: pending.map((row) => row.id) },
+      ),
+  };
+
+  // Each id is decided by the server exactly like a single decision. The server
+  // takes at most 100 ids per call (maxBatchDecide in server/intercept.go) and
+  // the pending queue is not paginated, so the selection goes out in sequential
+  // chunks of at most batchDecideMax ids. If a chunk cannot be sent (network
+  // error, 400), sending stops: its ids and the later ones stay selected with
+  // the error, and chunks already decided stay decided. A failed id stays
+  // pending and selected, with its error listed.
+  const batchDecide = async (decision: "allowed" | "denied") => {
+    const ids = selectedRows.map((row) => row.id);
+    if (!ids.length || decisionLock.current) return;
+    decisionLock.current = true;
+    dispatch({ type: "request/started", key: "decide" });
+    let decided = 0;
+    const failed: { id: number; error: string }[] = [];
+    try {
+      for (let start = 0; start < ids.length; start += batchDecideMax) {
+        try {
+          const res = await api.interceptBatchDecide(ids.slice(start, start + batchDecideMax), decision);
+          decided += res.decided;
+          for (const r of res.results) if (!r.ok) failed.push({ id: r.id, error: r.error || t("Not decided") });
+        } catch (e) {
+          const error = t("Not sent: {error}", { error: (e as Error).message || t("request failed") });
+          for (const id of ids.slice(start)) failed.push({ id, error });
+          break;
+        }
+      }
+      request.current++;
+      dispatch({ type: "batchDecided", failed });
+      if (failed.length)
+        toast.error(
+          decision === "allowed"
+            ? t("{decided} allowed, {failed} not decided (see the errors listed above)", {
+                decided,
+                failed: failed.length,
+              })
+            : t("{decided} denied, {failed} not decided (see the errors listed above)", {
+                decided,
+                failed: failed.length,
+              }),
+        );
+      else
+        toast.success(
+          decision === "allowed" ? t("{count} allowed", { count: decided }) : t("{count} denied", { count: decided }),
+        );
+    } finally {
+      decisionLock.current = false;
+      dispatch({ type: "request/finished", key: "decide" });
+      dispatch({ type: "batchChanged", patch: { decision: null } });
+      await latestLoad.current(true);
+    }
+  };
+  const title = taskId ? t("Interception approval") : t("Approval records");
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <ClipboardListIcon className="size-5 text-muted-foreground" />
           <h1 className="font-semibold text-xl">{title}</h1>
-          {pending.length ? <Badge variant="secondary">{tr(`${pending.length} 项待审批`, `${pending.length} pending`)}</Badge> : null}
+          {pending.length ? <Badge variant="secondary">{t("{count} pending", { count: pending.length })}</Badge> : null}
         </div>
         <Button variant="outline" size="sm" onClick={() => void load(true)} disabled={loading || refreshing}>
           <RefreshCwIcon data-icon="inline-start" className={cn(refreshing && "animate-spin")} />
-          {tr("刷新", "Refresh")}
+          {t("Refresh")}
         </Button>
       </div>
-      <p className="text-muted-foreground text-sm">{tr("展开记录，查看工具请求、审批决策及当时的上下文和执行结果。", "Expand a record to view the tool request, approval decision, context and execution result.")}</p>
-      <FieldGroup className="flex-row flex-wrap items-end gap-3" aria-label={tr("审批记录筛选", "Approval filters")}>
+      <p className="text-muted-foreground text-sm">
+        {t(
+          "Expand a record to view the tool request and approval decision, along with the context and execution result at the time.",
+        )}
+      </p>
+      <FieldGroup className="flex-row flex-wrap items-end gap-3" aria-label={t("Approval record filters")}>
         <Field className="w-full sm:w-40">
-          <FieldLabel htmlFor={`${filterID}-status`}>{tr("审批状态", "Approval status")}</FieldLabel>
+          <FieldLabel htmlFor={`${filterID}-status`}>{t("Approval status")}</FieldLabel>
           <Select
             value={filter.status ?? "all"}
             onValueChange={(value) =>
@@ -831,17 +1089,17 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem value="all">{tr("全部状态", "All statuses")}</SelectItem>
-                <SelectItem value="denied">{tr("已拒绝", "Denied")}</SelectItem>
-                <SelectItem value="pending">{tr("待审批", "Pending")}</SelectItem>
-                <SelectItem value="allowed">{tr("已允许", "Allowed")}</SelectItem>
-                <SelectItem value="timeout">{tr("已超时", "Timed out")}</SelectItem>
+                <SelectItem value="all">{t("All statuses")}</SelectItem>
+                <SelectItem value="denied">{t("Denied")}</SelectItem>
+                <SelectItem value="pending">{t("Pending approval")}</SelectItem>
+                <SelectItem value="allowed">{t("Allowed")}</SelectItem>
+                <SelectItem value="timeout">{t("Timed out")}</SelectItem>
               </SelectGroup>
             </SelectContent>
           </Select>
         </Field>
         <Field className="w-full sm:w-40">
-          <FieldLabel htmlFor={`${filterID}-source`}>{tr("决策来源", "Decision source")}</FieldLabel>
+          <FieldLabel htmlFor={`${filterID}-source`}>{t("Decision source")}</FieldLabel>
           <Select
             value={filter.decision_source ?? "all"}
             onValueChange={(value) =>
@@ -856,42 +1114,150 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem value="all">{tr("全部来源", "All sources")}</SelectItem>
-                <SelectItem value="model">{tr("模型决策", "Model decision")}</SelectItem>
-                <SelectItem value="rule">{tr("规则决策", "Rule decision")}</SelectItem>
-                <SelectItem value="unknown">{tr("未知来源", "Unknown source")}</SelectItem>
+                <SelectItem value="all">{t("All sources")}</SelectItem>
+                <SelectItem value="model">{t("Model decision")}</SelectItem>
+                <SelectItem value="rule">{t("Rule decision")}</SelectItem>
+                <SelectItem value="unknown">{t("Unknown source")}</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </Field>
+        <Field className="w-full sm:w-40">
+          <FieldLabel htmlFor={`${filterID}-decided-by`}>{t("Decided by")}</FieldLabel>
+          <Select
+            value={filter.decided_by ?? "all"}
+            onValueChange={(value) =>
+              changeFilter({
+                ...filter,
+                decided_by: value === "all" ? undefined : (value as InterceptApprovalFilter["decided_by"]),
+              })
+            }
+          >
+            <SelectTrigger id={`${filterID}-decided-by`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="all">{t("All actors")}</SelectItem>
+                <SelectItem value="model">{t("AI-decided")}</SelectItem>
+                <SelectItem value="human">{t("Human")}</SelectItem>
+                <SelectItem value="rule">{t("Rule")}</SelectItem>
+                <SelectItem value="system">{t("System")}</SelectItem>
               </SelectGroup>
             </SelectContent>
           </Select>
         </Field>
         {filtered ? (
           <Button variant="ghost" size="sm" onClick={() => changeFilter({})}>
-            {tr("清除筛选", "Clear filters")}
+            {t("Clear filters")}
           </Button>
         ) : null}
       </FieldGroup>
       {error ? (
         <Alert variant="destructive">
-          <AlertDescription>{tr(`加载记录失败：${error}。点击刷新重试。`, `Failed to load records: ${error}. Click Refresh to retry.`)}</AlertDescription>
+          <AlertDescription>
+            {t("Failed to load records: {error}. Click Refresh to retry.", { error })}
+          </AlertDescription>
         </Alert>
       ) : null}
       {pendingError ? (
         <Alert variant="destructive">
-          <AlertDescription>{tr(`加载待审批记录失败：${pendingError}。点击刷新重试。`, `Failed to load pending approvals: ${pendingError}. Click Refresh to retry.`)}</AlertDescription>
+          <AlertDescription>
+            {t("Failed to load pending approvals: {error}. Click Refresh to retry.", { error: pendingError })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {batchErrors.length ? (
+        <Alert variant="destructive">
+          <AlertDescription>
+            <p>{t("{count} selected request(s) were not decided and stay pending:", { count: batchErrors.length })}</p>
+            <ul className="list-disc pl-4">
+              {batchErrors.map((f) => (
+                <li key={f.id}>
+                  #{f.id}: {f.error}
+                </li>
+              ))}
+            </ul>
+          </AlertDescription>
         </Alert>
       ) : null}
       {pending.length ? (
         <section className="overflow-hidden rounded-xl border">
           <div className="flex items-center gap-2 border-b bg-muted/40 px-4 py-3 font-medium text-sm">
             <ShieldAlertIcon className="size-4" />
-            {tr(`待审批（${pending.length}）`, `Pending (${pending.length})`)}<span className="text-muted-foreground text-xs">{tr("展开后允许或拒绝", "Expand to allow or deny")}</span>
+            {t("Pending ({count})", { count: pending.length })}
+            <span className="text-muted-foreground text-xs">{t("expand to allow or deny")}</span>
           </div>
-          <ApprovalTable rows={pending} busy={deciding} decide={decide} revision={revision} label={tr("待审批记录", "Pending approvals")} />
+          <ApprovalTable
+            rows={pending}
+            busy={deciding}
+            decide={decide}
+            revision={revision}
+            label={t("Pending approvals")}
+            selection={selection}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 text-sm">
+            <span className="text-muted-foreground">{t("{count} selected", { count: selectedRows.length })}</span>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                disabled={deciding || !selectedRows.length}
+                onClick={() => dispatch({ type: "batchChanged", patch: { decision: "allowed" } })}
+              >
+                <CheckIcon data-icon="inline-start" />
+                {t("Approve selected")}
+              </Button>
+              <Button
+                size="sm"
+                variant="destructive"
+                disabled={deciding || !selectedRows.length}
+                onClick={() => dispatch({ type: "batchChanged", patch: { decision: "denied" } })}
+              >
+                <XIcon data-icon="inline-start" />
+                {t("Deny selected")}
+              </Button>
+            </div>
+          </div>
         </section>
       ) : null}
+      <AlertDialog
+        open={batchDecision != null}
+        onOpenChange={(open) => {
+          if (!open && !deciding) dispatch({ type: "batchChanged", patch: { decision: null } });
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {batchDecision === "denied"
+                ? t("Deny {count} request(s)?", { count: selectedRows.length })
+                : t("Approve {count} request(s)?", { count: selectedRows.length })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {selectedHigh
+                ? t("{count} of them are high risk.", { count: selectedHigh })
+                : t("None of them is high risk.")}{" "}
+              {t("Each request is decided on its own; one that cannot be decided stays pending and is listed.")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deciding}>{t("Cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              variant={batchDecision === "denied" ? "destructive" : "default"}
+              disabled={deciding || !selectedRows.length}
+              onClick={(event) => {
+                event.preventDefault();
+                if (batchDecision) void batchDecide(batchDecision);
+              }}
+            >
+              {batchDecision === "denied" ? t("Deny selected") : t("Approve selected")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <section className="overflow-hidden rounded-xl border">
         <div className="border-b px-4 py-3 font-medium text-sm">
-          {filtered ? tr("筛选结果", "Filtered results") : tr("全部记录", "All records")} ({total})
+          {filtered ? t("Filtered results ({total})", { total }) : t("All records ({total})", { total })}
         </div>
         {loading ? (
           <div className="flex flex-col gap-3 p-4">
@@ -906,25 +1272,35 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
               <EmptyMedia variant="icon">
                 <ClipboardListIcon />
               </EmptyMedia>
-              <EmptyTitle>{filtered ? tr("暂无符合筛选条件的审批记录", "No matching approval records") : tr("暂无审批记录", "No approval records")}</EmptyTitle>
+              <EmptyTitle>
+                {filtered ? t("No approval records match the filters") : t("No approval records")}
+              </EmptyTitle>
               <EmptyDescription>
                 {filtered
-                  ? tr("调整审批状态或决策来源，或清除筛选以查看全部记录。", "Adjust status or decision source, or clear filters.")
-                  : tr("规则或模型作出审批决策后，记录将在此显示。", "Records appear after a rule or model makes an approval decision.")}
+                  ? t(
+                      "Adjust the approval status, decision source or deciding actor, or clear the filters to see all records.",
+                    )
+                  : t("Records will appear here once a rule or model makes an approval decision.")}
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : null}
         {rows.length ? (
-          <ApprovalTable rows={rows} busy={deciding} decide={decide} revision={revision} label={tr("审批记录列表", "Approval records")} />
+          <ApprovalTable
+            rows={rows}
+            busy={deciding}
+            decide={decide}
+            revision={revision}
+            label={t("Approval record list")}
+          />
         ) : null}
         {!loading && !error ? (
           <TablePagination
             page={page}
             pageSize={pageSize}
             total={total}
-            onPageChange={setPage}
-            onPageSizeChange={changePageSize}
+            onPageChange={(next) => dispatch({ type: "pagination/pageChanged", page: next })}
+            onPageSizeChange={(size) => dispatch({ type: "pagination/sizeChanged", size })}
             pageSizeOptions={[10, 20, 50]}
           />
         ) : null}
