@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="web/public/logo.png" width="84" alt="ARTEX logo" />
+<img src="docs/branding/artex-fork.jpg" width="96" alt="ARTEX fork logo" />
 
 # ARTEX
 
