@@ -22,6 +22,8 @@ services:
       POSTGRES_HOST_AUTH_METHOD: scram-sha-256
     volumes:
       - pgdata:/var/lib/postgresql/data
+    networks:
+      - runner-control
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-artex} -d ${POSTGRES_DB:-artex}"]
       interval: 5s
@@ -55,8 +57,7 @@ services:
       artex-runner:
         condition: service_healthy
     networks:
-      - default
-      - runner-net
+      - runner-control
     environment:
       # Parts, not a pasted URL. PostgresDSN percent-encodes the password, so a
       # value with / ? % @ : or a space still connects. ARTEX_PG_DSN, when set,
@@ -130,7 +131,7 @@ services:
       dockerfile: Dockerfile.runner
     image: artex-runner:local
     networks:
-      - runner-net
+      - runner-control
     volumes:
       # Only the host side of the engine socket is configurable (rootless Podman
       # exposes it under XDG_RUNTIME_DIR, issue #742). The in-container path stays
@@ -173,7 +174,7 @@ services:
     profiles: ["build-only"]
 
 networks:
-  runner-net:
+  runner-control:
     internal: true
   egress-net:
     name: ${ARTEX_EGRESS_NET:-egress-net}

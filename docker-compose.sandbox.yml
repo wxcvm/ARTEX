@@ -8,16 +8,16 @@
 #
 # Security boundary:
 # - artex (panel): holds DB credentials, keys, LLM keys; never mounts docker.sock;
-#   routes every agent execution to artex-runner over internal runner-net.
+#   routes every agent execution to artex-runner over internal runner-control.
 # - artex-runner: ONLY service mounting /var/run/docker.sock; listens on :8789 on
-#   runner-net only; requires Authorization: Bearer $ARTEX_RUNNER_TOKEN.
+#   runner-control only; requires Authorization: Bearer $ARTEX_RUNNER_TOKEN.
 # - artex-worker / artex-egress-proxy: built via compose, instantiated per task by
 #   artex-runner on an isolated internal: true network artex-task-<id>.
 services:
   artex:
     networks:
       - default
-      - runner-net
+      - runner-control
     depends_on:
       artex-runner:
         condition: service_healthy
@@ -32,7 +32,7 @@ services:
       dockerfile: Dockerfile.runner
     image: artex-runner:local
     networks:
-      - runner-net
+      - runner-control
     volumes:
       # Only the host side of the engine socket is configurable (rootless Podman
       # exposes it under XDG_RUNTIME_DIR, issue #742). The in-container path stays
@@ -74,7 +74,7 @@ services:
     profiles: ["build-only"]
 
 networks:
-  runner-net:
+  runner-control:
     internal: true
   egress-net:
     name: ${ARTEX_EGRESS_NET:-egress-net}

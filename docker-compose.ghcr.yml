@@ -53,7 +53,7 @@ services:
         condition: service_healthy
     networks:
       - default
-      - runner-net
+      - runner-control
     environment:
       # Parts, not a pasted URL. PostgresDSN percent-encodes the password, so a
       # value with / ? % @ : or a space still connects.
@@ -105,7 +105,7 @@ services:
   artex-runner:
     image: ghcr.io/baarai/artex-runner:${ARTEX_IMAGE_TAG:-0.7.1}
     networks:
-      - runner-net
+      - runner-control
     volumes:
       # Only the host side of the engine socket is configurable (rootless Podman
       # exposes it under XDG_RUNTIME_DIR, issue #742). The in-container path stays
@@ -144,7 +144,7 @@ services:
     profiles: ["build-only"]
 
 networks:
-  runner-net:
+  runner-control:
     internal: true
   egress-net:
     name: ${ARTEX_EGRESS_NET:-egress-net}

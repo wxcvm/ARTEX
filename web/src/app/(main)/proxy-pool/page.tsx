@@ -454,7 +454,7 @@ export default function ProxyPoolPage() {
                   return (
                     <tr
                       key={`${n.name}-${n.server}:${n.port}`}
-                      className={"hover:bg-muted/30 border-t transition-colors" + (isCur ? "bg-emerald-500/5" : "")}
+                      className={`hover:bg-muted/30 border-t transition-colors ${isCur ? "bg-emerald-500/5" : ""}`}
                     >
                       <td className="max-w-[280px] px-4 py-2">
                         <div className="flex min-w-0 items-center gap-2">
