@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "build:static": "NEXT_EXPORT=1 next build",
-    "test": "node --experimental-strip-types --test src/lib/*.test.mjs",
+    "test": "node --import ./scripts/register-alias.mjs --test src/lib/*.test.mjs",
     "start": "next start",
     "lint": "biome lint",
     "format": "biome format --write",

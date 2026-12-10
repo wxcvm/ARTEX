@@ -4,8 +4,9 @@ import "testing"
 
 // 归属判定是这次修复的核心 —— 它决定"哪些自动发现的资产能进任务范围"。
 // 这几个用例都来自真实事故现场：
-//   607 的基线只有 cc.v6x8.com 一条，混进了 play.min.io
-//   614/616 的基线 1-4 条，auto 涨到 150+ 条
+//
+//	607 的基线只有 cc.v6x8.com 一条，混进了 play.min.io
+//	614/616 的基线 1-4 条，auto 涨到 150+ 条
 func TestScopeBelongs(t *testing.T) {
 	bases := loadScopeBases([]TaskScope{
 		{Kind: "subdomain", Domain: "cc.v6x8.com", Source: "agent"},

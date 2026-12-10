@@ -196,7 +196,7 @@ export function parseKV(text: string): Record<string, string> {
 // parseIDs parses a comma/whitespace-separated id list.
 export function parseIDs(text: string): number[] {
   return text
-    .split(/[\s,]+/)
+    .split(/[\s,，、;；]+/)
     .map((s) => s.trim())
     .filter(Boolean)
     .map((s) => Number(s))
@@ -205,7 +205,7 @@ export function parseIDs(text: string): number[] {
 // parseKeywords parses a line/comma-separated keyword list (vulnerability type names may contain spaces, hence splitting on lines or commas).
 export function parseKeywords(text: string): string[] {
   return text
-    .split(/[\n,]+/)
+    .split(/[\n,，、;；]+/)
     .map((s) => s.trim())
     .filter(Boolean);
 }

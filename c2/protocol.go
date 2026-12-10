@@ -39,11 +39,11 @@ type ImplantInfo struct {
 // Message 是统一信封内容。
 type Message struct {
 	Type      string       `json:"type"`
-	Token     string       `json:"token,omitempty"`   // 仅 checkin（新会话首帧）
+	Token     string       `json:"token,omitempty"`      // 仅 checkin（新会话首帧）
 	SessionID int64        `json:"session_id,omitempty"` // beacon/result 带上服务端会话 id
 	Implant   *ImplantInfo `json:"implant,omitempty"`
-	Tasks   []TaskMsg    `json:"tasks,omitempty"`
-	Results []ResultMsg  `json:"results,omitempty"`
+	Tasks     []TaskMsg    `json:"tasks,omitempty"`
+	Results   []ResultMsg  `json:"results,omitempty"`
 	// ServerTime 便于 beacon 校准；Unix 秒。
 	ServerTime int64 `json:"server_time,omitempty"`
 }

@@ -32,4 +32,3 @@ func deviceFingerprint() string {
 
 	return strings.Join(parts, "|")
 }
-

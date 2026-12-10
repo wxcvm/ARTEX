@@ -100,7 +100,9 @@ func (g *Guard) BanStats() (hits int, lastNode, lastErr string) {
 // bareStatusRe 匹配「整行只有一个状态码」的输出。
 //
 // 为什么需要：agent 探测目标时最常用
-//   curl -s -o /dev/null -w "%{http_code}"
+//
+//	curl -s -o /dev/null -w "%{http_code}"
+//
 // 输出就是裸的 "403"，不含 "403 Forbidden" 这种短语。只匹配短语会漏掉
 // 这一类最常见的探测方式 —— 而漏检的后果是封了也不换 IP，agent 继续白跑。
 // 限定整行匹配，避免把日志里的 "/var/log/403.log" 之类误判成封禁。
@@ -134,8 +136,9 @@ func detectBan(output string) (string, bool) {
 // wallSignals 是「连接层被中断」的特征。
 //
 // 和 banSignals 的区别：
-//   banSignals  目标是通的，但目标主动拒绝你（403/captcha/WAF 页）
-//   wallSignals 连接根本建立不起来或被掐断（GFW 重置、节点挂了）
+//
+//	banSignals  目标是通的，但目标主动拒绝你（403/captcha/WAF 页）
+//	wallSignals 连接根本建立不起来或被掐断（GFW 重置、节点挂了）
 //
 // 后者没有页面文字可匹配，只能靠 curl/wget 的错误文案。
 var wallSignals = []string{

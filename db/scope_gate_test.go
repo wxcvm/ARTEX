@@ -8,9 +8,10 @@ import (
 //
 // 这些用例不走 DB（AssetStore 的 SQL 部分需要连接），直接对着
 // loadScopeBases + belongs 这两个纯函数跑，用的都是事故现场的真实数据：
-//   607 基线 cc.v6x8.com，混进 play.min.io
-//   614 基线 4 个根域，混进 winners.club / 2f743j.com
-//   616 基线 ecloudstore.com，混进 morph.network / sktime.cn
+//
+//	607 基线 cc.v6x8.com，混进 play.min.io
+//	614 基线 4 个根域，混进 winners.club / 2f743j.com
+//	616 基线 ecloudstore.com，混进 morph.network / sktime.cn
 func TestGateRealWorldCases(t *testing.T) {
 	cases := []struct {
 		name  string

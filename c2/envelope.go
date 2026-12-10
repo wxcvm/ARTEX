@@ -181,7 +181,7 @@ func (e *Envelope) Open(enc, mode string) ([]byte, error) {
 
 // OpenWithMode 与 Open 相同，但额外返回实际生效的信封格式。auto 模式下
 // 服务端必须用【请求所用的同一格式】回包：目标 beacon 只会实现一种解密
-//（Windows PS 5.1 只能 CBC，Python/PS7 可用 GCM），回错了 beacon 解不开，
+// （Windows PS 5.1 只能 CBC，Python/PS7 可用 GCM），回错了 beacon 解不开，
 // 表现为心跳成功但永远领不到任务。
 func (e *Envelope) OpenWithMode(enc, mode string) ([]byte, string, error) {
 	switch mode {

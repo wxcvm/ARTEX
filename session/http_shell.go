@@ -60,13 +60,13 @@ var phpExecFuncs = []string{"exec", "shell_exec", "system", "passthru"}
 
 // ProbeInfo 是 register_session 探测返回的马型指纹。
 type ProbeInfo struct {
-	Kind     string   `json:"kind"`     // http_php / http_phpcmd / http_jsp / http_aspx
-	Lang     string   `json:"lang"`     // php / phpcmd / jsp / aspx
-	Variant  string   `json:"variant"`  // php: eval | assert;phpcmd: cmd;其它为空
-	Funcs    []string `json:"funcs"`    // php: 可用执行函数（按优先级序）;其它为空
-	Platform string   `json:"platform"` // linux | windows（尽力探测，默认按语言族）
-	SafeMode bool     `json:"safe_mode,omitempty"` // PHP safe_mode=1（exec 不能带 2>&1）
-	ExecBlocked bool  `json:"exec_blocked,omitempty"` // 目标禁止 shell 执行（用 session_eval 代替）
+	Kind        string   `json:"kind"`                   // http_php / http_phpcmd / http_jsp / http_aspx
+	Lang        string   `json:"lang"`                   // php / phpcmd / jsp / aspx
+	Variant     string   `json:"variant"`                // php: eval | assert;phpcmd: cmd;其它为空
+	Funcs       []string `json:"funcs"`                  // php: 可用执行函数（按优先级序）;其它为空
+	Platform    string   `json:"platform"`               // linux | windows（尽力探测，默认按语言族）
+	SafeMode    bool     `json:"safe_mode,omitempty"`    // PHP safe_mode=1（exec 不能带 2>&1）
+	ExecBlocked bool     `json:"exec_blocked,omitempty"` // 目标禁止 shell 执行（用 session_eval 代替）
 
 	// PHP eval 马的 disable_functions 指纹与内建绕过探测结论（见 bypass.go)。
 	DisableFunctions bool   `json:"disable_functions,omitempty"` // exec 系全禁
@@ -93,11 +93,11 @@ type HTTPShell struct {
 	//              （pass=<密码值>、<cmdParam>=<载荷>）
 	//   encoding : auto（默认）| utf-8 | gbk | gb18030 —— 响应体解码方式
 	//   targetOS : "" | linux | windows —— 人工指定优先于探测结论
-	method   string
-	cmdParam string
-	encoding string
-	targetOS string
-	safeMode bool // 目标 PHP safe_mode=1：exec 会被 escapeshellcmd 转义，不能追加 2>&1
+	method      string
+	cmdParam    string
+	encoding    string
+	targetOS    string
+	safeMode    bool // 目标 PHP safe_mode=1：exec 会被 escapeshellcmd 转义，不能追加 2>&1
 	execBlocked bool // 目标禁止 shell 执行（safe_mode_exec_dir/disable_functions）：session_exec 不可用
 
 	mu    sync.RWMutex
@@ -235,12 +235,12 @@ func (s *HTTPShell) Funcs() []string {
 	return append([]string(nil), s.funcs...)
 }
 
-func (s *HTTPShell) ID() int64                   { return s.id }
-func (s *HTTPShell) Kind() string                { return s.kind }
-func (s *HTTPShell) Lang() string                { return s.lang }
+func (s *HTTPShell) ID() int64    { return s.id }
+func (s *HTTPShell) Kind() string { return s.kind }
+func (s *HTTPShell) Lang() string { return s.lang }
 
 // isPHP 返回该会话是否走 PHP eval 代码执行通道（标准 eval 马与自定义 XOR 马）。
-func (s *HTTPShell) isPHP() bool { return s.lang == "php" || s.lang == LangPHPCustomXOR }
+func (s *HTTPShell) isPHP() bool                 { return s.lang == "php" || s.lang == LangPHPCustomXOR }
 func (s *HTTPShell) URL() string                 { return s.url }
 func (s *HTTPShell) Close(context.Context) error { return nil } // HTTP 会话无资源
 
@@ -253,12 +253,12 @@ type Secret struct {
 	Platform string   `json:"platform,omitempty"`
 	Funcs    []string `json:"funcs,omitempty"`
 	// 连接模型（人工登记的马需要；探测路径留空即默认值）
-	Method   string `json:"method,omitempty"`    // ""/POST（默认）| GET
-	CmdParam string `json:"cmd_param,omitempty"` // 非空 = 传统双字段马（pass + <cmd_param>）
-	Encoding string `json:"encoding,omitempty"`  // auto（默认）| utf-8 | gbk | gb18030
-	TargetOS string `json:"target_os,omitempty"` // linux | windows（人工指定，优先于探测）
-	SafeMode bool   `json:"safe_mode,omitempty"` // PHP safe_mode=1（exec 不带 2>&1）
-	ExecBlocked bool `json:"exec_blocked,omitempty"` // 目标禁止 shell 执行（session_exec 不可用）
+	Method      string `json:"method,omitempty"`       // ""/POST（默认）| GET
+	CmdParam    string `json:"cmd_param,omitempty"`    // 非空 = 传统双字段马（pass + <cmd_param>）
+	Encoding    string `json:"encoding,omitempty"`     // auto（默认）| utf-8 | gbk | gb18030
+	TargetOS    string `json:"target_os,omitempty"`    // linux | windows（人工指定，优先于探测）
+	SafeMode    bool   `json:"safe_mode,omitempty"`    // PHP safe_mode=1（exec 不带 2>&1）
+	ExecBlocked bool   `json:"exec_blocked,omitempty"` // 目标禁止 shell 执行（session_exec 不可用）
 	// disable_functions 指纹与绕过登记（复盘 R1：探测结果随 secret 落库，
 	// 比 sessions 表加列侵入小；恢复后免重探）。
 	DisableFunctions bool   `json:"disable_functions,omitempty"`

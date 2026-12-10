@@ -10,19 +10,23 @@ import (
 )
 
 type emptyScriptProvider struct {
-	attempts int
-	streams [][]llm.StreamEvent
+	attempts      int
+	streams       [][]llm.StreamEvent
 	completeCalls int
-	messages []llm.Message
+	messages      []llm.Message
 }
 
 func (p *emptyScriptProvider) Stream(_ context.Context, _ llm.CompletionRequest) iter.Seq2[llm.StreamEvent, error] {
 	index := p.attempts
 	p.attempts++
 	return func(yield func(llm.StreamEvent, error) bool) {
-		if index >= len(p.streams) { return }
+		if index >= len(p.streams) {
+			return
+		}
 		for _, event := range p.streams[index] {
-			if !yield(event, nil) { return }
+			if !yield(event, nil) {
+				return
+			}
 		}
 	}
 }
@@ -30,7 +34,9 @@ func (p *emptyScriptProvider) Stream(_ context.Context, _ llm.CompletionRequest)
 func (p *emptyScriptProvider) Complete(_ context.Context, _ llm.CompletionRequest) (llm.Message, string, llm.Usage, error) {
 	index := p.completeCalls
 	p.completeCalls++
-	if index >= len(p.messages) { return llm.Message{}, "stop", llm.Usage{InputTokens: 2}, nil }
+	if index >= len(p.messages) {
+		return llm.Message{}, "stop", llm.Usage{InputTokens: 2}, nil
+	}
 	return p.messages[index], "stop", llm.Usage{InputTokens: 2}, nil
 }
 
@@ -48,10 +54,14 @@ func TestStreamRetriesOnlyEmptyCompletions(t *testing.T) {
 	r := Wrap(provider, nil, "", "", "", "", func() bool { return false })
 	var events []llm.StreamEvent
 	for ev, err := range r.Stream(context.Background(), llm.CompletionRequest{}) {
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		events = append(events, ev)
 	}
-	if provider.attempts != 3 { t.Fatalf("attempts=%d", provider.attempts) }
+	if provider.attempts != 3 {
+		t.Fatalf("attempts=%d", provider.attempts)
+	}
 	if len(events) != 2 || events[0].Type != llm.SEMessageStart ||
 		events[1].Type != llm.SETextDelta || events[1].Text != "answer" {
 		t.Fatalf("unexpected events: %+v", events)
@@ -64,9 +74,13 @@ func TestStreamEmptyExhaustedReturnsError(t *testing.T) {
 	count := 0
 	for _, err := range r.Stream(context.Background(), llm.CompletionRequest{}) {
 		count++
-		if !errors.Is(err, errEmptyResponse) { t.Fatalf("event %d, err=%v", count, err) }
+		if !errors.Is(err, errEmptyResponse) {
+			t.Fatalf("event %d, err=%v", count, err)
+		}
 	}
-	if count != 1 || provider.attempts != 3 { t.Fatalf("events=%d attempts=%d", count, provider.attempts) }
+	if count != 1 || provider.attempts != 3 {
+		t.Fatalf("events=%d attempts=%d", count, provider.attempts)
+	}
 }
 
 func TestStreamToolCallDoesNotRetry(t *testing.T) {
@@ -74,9 +88,13 @@ func TestStreamToolCallDoesNotRetry(t *testing.T) {
 	provider := &emptyScriptProvider{streams: [][]llm.StreamEvent{one}}
 	r := Wrap(provider, nil, "", "", "", "", func() bool { return false })
 	for _, err := range r.Stream(context.Background(), llm.CompletionRequest{}) {
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
-	if provider.attempts != 1 { t.Fatalf("tool call retried: %d", provider.attempts) }
+	if provider.attempts != 1 {
+		t.Fatalf("tool call retried: %d", provider.attempts)
+	}
 }
 
 func TestStreamConsumerStopsWithoutRetry(t *testing.T) {
@@ -84,9 +102,13 @@ func TestStreamConsumerStopsWithoutRetry(t *testing.T) {
 	provider := &emptyScriptProvider{streams: [][]llm.StreamEvent{one}}
 	r := Wrap(provider, nil, "", "", "", "", func() bool { return false })
 	for ev := range r.Stream(context.Background(), llm.CompletionRequest{}) {
-		if ev.Type == llm.SETextDelta { break }
+		if ev.Type == llm.SETextDelta {
+			break
+		}
 	}
-	if provider.attempts != 1 { t.Fatalf("consumer stopped but retried: %d", provider.attempts) }
+	if provider.attempts != 1 {
+		t.Fatalf("consumer stopped but retried: %d", provider.attempts)
+	}
 }
 
 func TestCompleteRetriesEmptyAndTotalsUsage(t *testing.T) {
@@ -113,7 +135,11 @@ func TestEmptyMessageRecognizesThinkingAndToolCalls(t *testing.T) {
 		{Content: []llm.ContentBlock{{Type: llm.BlockThinking, Thinking: "yes"}}},
 		{Content: []llm.ContentBlock{{Type: llm.BlockToolUse}}},
 	} {
-		if emptyMessage(msg) { t.Fatalf("nonempty message marked empty: %+v", msg) }
+		if emptyMessage(msg) {
+			t.Fatalf("nonempty message marked empty: %+v", msg)
+		}
 	}
-	if !emptyMessage(llm.Message{}) { t.Fatal("empty message not detected") }
+	if !emptyMessage(llm.Message{}) {
+		t.Fatal("empty message not detected")
+	}
 }

@@ -8,17 +8,17 @@ import (
 // SearchOptions narrows one search. Query terms are extracted with
 // extractTerms (ASCII words / CVE / IP / domain / CJK runs + bigrams).
 type SearchOptions struct {
-	Query      string
-	Categories []string
-	Kind       string
-	Verified   *bool
-	Tag        string
-	Component  string
-	CVE        string
-	Engagement string
+	Query       string
+	Categories  []string
+	Kind        string
+	Verified    *bool
+	Tag         string
+	Component   string
+	CVE         string
+	Engagement  string
 	AssetTarget string
-	Language   string
-	Source     string
+	Language    string
+	Source      string
 	// Polarity filters on the effective polarity (positive|negative|context).
 	Polarity []string
 

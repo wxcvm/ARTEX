@@ -184,8 +184,9 @@ func randSID() string {
 // buildGatewayNodes 按会话类型生成 mihomo http 节点。
 //
 // 两种模式的用户名不同：
-//   sticky   acct-region-US-sid-abc123-t-15  → 固定一条 IP，保持 15 分钟
-//   rotating acct-region-US                  → 每次请求服务商自己换 IP
+//
+//	sticky   acct-region-US-sid-abc123-t-15  → 固定一条 IP，保持 15 分钟
+//	rotating acct-region-US                  → 每次请求服务商自己换 IP
 //
 // rotating 只生成 1 个节点就够了 —— 出口 IP 由服务商在每次连接时分配，
 // 再造多个节点也是走向同一个随机池，反而让"换节点"这个动作变得没有意义。

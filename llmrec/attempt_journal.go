@@ -37,8 +37,8 @@ func WithAttemptJournal(ctx context.Context, journal AttemptJournal) context.Con
 // The transport reserves each RoundTrip; Recorder finishes the scope with the
 // measured usage only after the provider has completed consuming its response.
 type AttemptScope struct {
-	journal AttemptJournal
-	ctx     context.Context
+	journal  AttemptJournal
+	ctx      context.Context
 	estimate int64
 
 	mu       sync.Mutex
@@ -64,8 +64,8 @@ func NewAttemptScope(ctx context.Context, req llm.CompletionRequest) (context.Co
 		return ctx, nil
 	}
 	scope := &AttemptScope{
-		journal: journal,
-		ctx: ctx,
+		journal:  journal,
+		ctx:      ctx,
 		estimate: estimateCompletionTokens(req),
 	}
 	return context.WithValue(ctx, attemptScopeContextKey{}, scope), scope

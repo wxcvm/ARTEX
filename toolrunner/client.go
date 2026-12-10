@@ -108,10 +108,10 @@ func runnerToolEnv(env []string) []string {
 }
 
 type remoteTool struct {
-	tool.CoreTool // permissions/schema/name remain those of the original SDK tool
-	client  *Client
-	session string
-	disableBackground bool
+	tool.CoreTool      // permissions/schema/name remain those of the original SDK tool
+	client             *Client
+	session            string
+	disableBackground  bool
 	disableInteractive bool
 }
 

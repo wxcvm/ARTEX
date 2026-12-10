@@ -28,16 +28,16 @@ const (
 )
 
 type Request struct {
-	Session        string          `json:"session"`
-	Name           string          `json:"name"`
-	Input          json.RawMessage `json:"input"`
-	WorkingDir     string          `json:"working_dir"`
-	OutputDir      string          `json:"output_dir"`
-	Env            []string        `json:"env"`
-	MaxOutputChars int             `json:"max_output_chars"`
+	Session            string          `json:"session"`
+	Name               string          `json:"name"`
+	Input              json.RawMessage `json:"input"`
+	WorkingDir         string          `json:"working_dir"`
+	OutputDir          string          `json:"output_dir"`
+	Env                []string        `json:"env"`
+	MaxOutputChars     int             `json:"max_output_chars"`
 	CACertPEM          string          `json:"ca_cert_pem,omitempty"`
-	DisableBackground bool            `json:"disable_background,omitempty"`
-	DisableInteractive bool           `json:"disable_interactive,omitempty"`
+	DisableBackground  bool            `json:"disable_background,omitempty"`
+	DisableInteractive bool            `json:"disable_interactive,omitempty"`
 }
 
 type Response struct {
@@ -203,7 +203,7 @@ func (s *Service) handleCall(w http.ResponseWriter, r *http.Request) {
 // In the opt-in Docker deployment the controller lives in a separate PID
 // namespace, so its PID is not visible to the receiving namespace (PID=0).
 // This is an extra control-plane check, not a substitute for per-task identity.
-type remotePeerOnlyListener struct { net.Listener }
+type remotePeerOnlyListener struct{ net.Listener }
 
 func (l remotePeerOnlyListener) Accept() (net.Conn, error) {
 	for {

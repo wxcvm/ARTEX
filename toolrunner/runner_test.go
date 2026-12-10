@@ -259,8 +259,10 @@ func TestRemotePeerOnlyRejectsLocalSDKToolRPC(t *testing.T) {
 	cancel()
 	select {
 	case err := <-done:
-		if err != nil { t.Fatal(err) }
-	case <-time.After(5*time.Second):
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
 		t.Fatal("guarded listener did not stop")
 	}
 }

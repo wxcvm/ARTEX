@@ -31,9 +31,9 @@ func TestReleaseAPIEndpointsDefaultChain(t *testing.T) {
 
 func TestEndpointShort(t *testing.T) {
 	for in, want := range map[string]string{
-		"https://api.github.com":                     "api.github.com",
+		"https://api.github.com":                      "api.github.com",
 		"https://gh-proxy.com/https://api.github.com": "gh-proxy.com",
-		"not a url":                                  "not a url",
+		"not a url": "not a url",
 	} {
 		if got := endpointShort(in); got != want {
 			t.Fatalf("endpointShort(%q) = %q, want %q", in, got, want)

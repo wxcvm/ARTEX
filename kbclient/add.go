@@ -16,11 +16,11 @@ import (
 // verified=true + verified_note. Missing pieces are returned to the caller so
 // an agent can fix and retry.
 type AddInput struct {
-	Title  string
-	Code   string // optional; derived from title+cve when empty
-	Kind   string // poc | exp | script | template | payload (default poc)
-	Category string
-	CVE      string
+	Title     string
+	Code      string // optional; derived from title+cve when empty
+	Kind      string // poc | exp | script | template | payload (default poc)
+	Category  string
+	CVE       string
 	Component string
 	Versions  string
 	Severity  string

@@ -1704,4 +1704,3 @@ func TestLessonExtractionFailureRollsBackStatusAndRetest(t *testing.T) {
 		t.Fatalf("positive lesson after FP commit: status=%s support=%d, want retired / 0", status, support)
 	}
 }
-

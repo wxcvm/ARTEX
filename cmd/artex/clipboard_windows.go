@@ -13,14 +13,14 @@ var (
 	user32   = syscall.NewLazyDLL("user32.dll")
 	kernel32 = syscall.NewLazyDLL("kernel32.dll")
 
-	procOpenClipboard   = user32.NewProc("OpenClipboard")
-	procCloseClipboard  = user32.NewProc("CloseClipboard")
-	procEmptyClipboard  = user32.NewProc("EmptyClipboard")
-	procSetClipboard    = user32.NewProc("SetClipboardData")
-	procGlobalAlloc     = kernel32.NewProc("GlobalAlloc")
-	procGlobalLock      = kernel32.NewProc("GlobalLock")
-	procGlobalUnlock    = kernel32.NewProc("GlobalUnlock")
-	procRtlMoveMemory   = kernel32.NewProc("RtlMoveMemory")
+	procOpenClipboard  = user32.NewProc("OpenClipboard")
+	procCloseClipboard = user32.NewProc("CloseClipboard")
+	procEmptyClipboard = user32.NewProc("EmptyClipboard")
+	procSetClipboard   = user32.NewProc("SetClipboardData")
+	procGlobalAlloc    = kernel32.NewProc("GlobalAlloc")
+	procGlobalLock     = kernel32.NewProc("GlobalLock")
+	procGlobalUnlock   = kernel32.NewProc("GlobalUnlock")
+	procRtlMoveMemory  = kernel32.NewProc("RtlMoveMemory")
 )
 
 const (
