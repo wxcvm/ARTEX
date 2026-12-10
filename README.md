@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/branding/artex-fork.jpg" width="96" alt="ARTEX fork logo" />
+<img src="docs/branding/artex-infinity.webp" width="128" alt="ARTEX fork emblem — A, infinity loop and shield" />
 
 # ARTEX
 
