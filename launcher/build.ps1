@@ -20,7 +20,7 @@ if ($SelfContained) {
 if ($LASTEXITCODE -ne 0) { throw "publish failed: $LASTEXITCODE" }
 
 # 快捷方式用的大图图标
-Copy-Item (Join-Path $PSScriptRoot 'assets\artex_app.ico') (Join-Path $dist 'artex_app.ico') -Force
+Copy-Item (Join-Path $PSScriptRoot 'obj\branding\artex_app.ico') (Join-Path $dist 'artex_app.ico') -Force
 
 $exe = Join-Path $dist 'ArtexLauncher.exe'
 Write-Host "Built: $exe"

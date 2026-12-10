@@ -70,8 +70,8 @@ export default function SetupPage() {
           <div className="border-primary-foreground/20 absolute size-40 rounded-full border" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <picture className="contents">
-            <source srcSet="/logo.webp" type="image/webp" />
-            <img src="/logo.png" alt="ARTEX" width={160} height={160} className="relative brightness-0 invert" />
+            <source srcSet="/branding/artex-infinity.jpg" type="image/jpeg" />
+            <img src="/branding/artex-infinity.jpg" alt="ARTEX" width={160} height={160} className="relative rounded-xl" />
           </picture>
         </div>
       </div>

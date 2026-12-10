@@ -8,12 +8,16 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>ArtexLauncher</AssemblyName>
     <RootNamespace>ArtexLauncher</RootNamespace>
-    <ApplicationIcon>assets\artex_app.ico</ApplicationIcon>
+    <ApplicationIcon>obj\branding\artex_app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="assets\artex_running.ico" />
-    <EmbeddedResource Include="assets\artex_stopped.ico" />
+    <EmbeddedResource Include="obj\branding\artex_running.ico" LogicalName="ArtexLauncher.assets.artex_running.ico" />
+    <EmbeddedResource Include="obj\branding\artex_stopped.ico" LogicalName="ArtexLauncher.assets.artex_stopped.ico" />
   </ItemGroup>
+
+  <Target Name="GenerateARTEXBrandIcons" BeforeTargets="PrepareForBuild">
+    <Exec Command="powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\assets\make_icons.ps1&quot;" />
+  </Target>
 
 </Project>

@@ -1,8 +1,8 @@
 ﻿# 从 ARTEX 的 PNG 图标生成多尺寸 .ico：artex_app.ico / artex_running.ico / artex_stopped.ico
 # （stopped 版做灰度+压暗处理，用于"ARTEX 已停止"的托盘状态）
 param(
-    [string]$Source = 'C:\artex-ymh\web\out\icon.png',
-    [string]$OutDir = $PSScriptRoot
+    [string]$Source = (Join-Path $PSScriptRoot '../../web/public/branding/artex-infinity.jpg'),
+    [string]$OutDir = (Join-Path $PSScriptRoot '../obj/branding')
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -65,6 +65,7 @@ function Write-Ico([string]$Path, [System.Drawing.Image]$Source, [bool]$DimGray)
     Write-Host "wrote $Path ($([math]::Round((Get-Item $Path).Length/1KB,1)) KB)"
 }
 
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $src = [System.Drawing.Image]::FromFile($Source)
 try {
     Write-Ico (Join-Path $OutDir 'artex_app.ico') $src $false

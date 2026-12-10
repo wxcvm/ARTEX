@@ -1,10 +1,10 @@
-# ARTEX desktop icon is derived from web/public/logo.jpg.
+# ARTEX desktop icon is derived from web/public/branding/artex-infinity.jpg.
 # Keep a single brand image for the browser, app executable, taskbar and installer.
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
-$sourcePath = Join-Path $root "web/public/logo.jpg"
+$sourcePath = Join-Path $root "web/public/branding/artex-infinity.jpg"
 $outDir = Join-Path $PSScriptRoot "generated"
 $outFile = Join-Path $outDir "ARTEX.ico"
 
@@ -72,4 +72,4 @@ try {
 }
 finally { $writer.Dispose() }
 
-Write-Host "[ARTEX] Generated eagle-shield icon: $outFile"
+Write-Host "[ARTEX] Generated ARTEX Infinity icon: $outFile"
