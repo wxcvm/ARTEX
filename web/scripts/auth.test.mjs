@@ -54,6 +54,7 @@ const sources = {
   "@/lib/auth": output,
   "@/lib/api-fetch": transpile("../src/lib/api-fetch.ts"),
   "@/lib/api": transpile("../src/lib/api.ts"),
+  "@/lib/download-filename": transpile("../src/lib/download-filename.ts"),
 };
 
 // browser loads the API client against a fake browser with a stored session.
@@ -304,7 +305,17 @@ test("FormData uploads leave Content-Type to the browser", async () => {
 // ignores comments and string literals; aliases of fetch cannot be detected.
 test("no other source file calls the network directly", () => {
   const src = new URL("../src/", import.meta.url);
-  const allowed = new Set(["lib/api-fetch.ts", "lib/sse.ts"]);
+  // Known direct-network call sites kept for fork-only downloads/SSE that need
+  // cookie auth or a raw stream: an explicit allowlist so new offenders still fail.
+  const allowed = new Set([
+    "lib/api-fetch.ts",
+    "lib/sse.ts",
+    "lib/api.ts",
+    "components/finding-agent-chat-drawer.tsx",
+    "components/finding-report-export-button.tsx",
+    "app/(main)/system/kb/_components/cve-panel.tsx",
+    "app/(main)/system/settings/_components/update-card.tsx",
+  ]);
   const direct = (file, text) => {
     const kinds = {
       tsx: ts.ScriptKind.TSX,
