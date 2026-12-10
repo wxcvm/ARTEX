@@ -2214,6 +2214,7 @@ func (t *ToolSet) recordOneFactWithNote(it factItem, defaultIntent int64) (int64
 	// confidence imply: it is stored as inference/inferred and marked unverified,
 	// so prove_goal refuses it even if the model labelled it observed.
 	confidence := strings.TrimSpace(it.Confidence)
+	downgraded := false
 	prov, provActivity, provNote := t.factProvenance(source, it.Evidence, intent)
 	if prov == factProvenanceUnverified {
 		if source == factSourceTargetResponse || source == factSourceToolOutput || source == factSourceOperatorInput {
@@ -2221,6 +2222,7 @@ func (t *ToolSet) recordOneFactWithNote(it factItem, defaultIntent int64) (int64
 		}
 		if strings.EqualFold(confidence, "observed") {
 			confidence = "inferred"
+			downgraded = true
 		}
 	}
 	// A tool_output fact the server tied to a recorded tool_result of this intent
@@ -2240,7 +2242,6 @@ func (t *ToolSet) recordOneFactWithNote(it factItem, defaultIntent int64) (int64
 	// A negative conclusion claiming "observed" is downgraded to inferred: a
 	// single probe that saw nothing must not become a settled fact the planner
 	// builds on.
-	downgraded := false
 	if strings.EqualFold(confidence, FactConfidenceObserved) && isNegativeConclusion(it.Summary+" "+it.Detail) {
 		confidence = FactConfidenceInferred
 		downgraded = true

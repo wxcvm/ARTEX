@@ -82,8 +82,8 @@ func TestAutoScopeOutsideDeclaredRootExcluded(t *testing.T) {
 			autoRows[row.Domain] = true
 		}
 	}
-	if !autoRows[inside] || !autoRows[outside] {
-		t.Fatalf("both hosts should be auto-scoped: %+v", scope)
+	if !autoRows[inside] || autoRows[outside] {
+		t.Fatalf("only the host under the declared root may be auto-scoped: %+v", scope)
 	}
 
 	planner := NewToolSet(store, "planner")

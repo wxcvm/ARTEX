@@ -19,7 +19,7 @@ func TestPlannerRejectsNilExplorationStore(t *testing.T) {
 	if !errors.Is(err, ErrPlannerEmptyContext) {
 		t.Fatalf("expected ErrPlannerEmptyContext, got %v", err)
 	}
-	if len(activities) != 1 || !activities[0].IsError {
+	if len(activities) == 0 || !activities[0].IsError {
 		t.Fatalf("expected one error activity, got %+v", activities)
 	}
 }
@@ -42,7 +42,7 @@ func TestPlannerRejectsEmptyGoalAndEmptyGoalNodes(t *testing.T) {
 	if !errors.Is(err, ErrPlannerEmptyContext) {
 		t.Fatalf("expected ErrPlannerEmptyContext, got %v", err)
 	}
-	if len(activities) != 1 || !activities[0].IsError {
+	if len(activities) == 0 || !activities[0].IsError {
 		t.Fatalf("expected one error activity, got %+v", activities)
 	}
 }

@@ -34,6 +34,11 @@ func TestIngestBbotScopeSplit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The goal decomposer registers the goal target as a baseline scope; the auto
+	// row for it is only written while such a baseline exists.
+	if _, err := d.Assets().AddAgentScope(task.ID, "subdomain", "bbot-ingest.example.com", "goal target", "agent"); err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() {
 		_ = d.DeleteTask(task.ID)
 		_, _ = d.Exec(`DELETE FROM assets WHERE domain IN ('bbot-ingest.example.com','bbot-intel.example.net','bbot-nodist.example.net','bbot-planted.example.org')`)
