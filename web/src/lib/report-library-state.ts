@@ -8,11 +8,7 @@ export type ReportLibraryLoad<T> = {
   error?: string;
 };
 
-export function reportLibraryView<T>(
-  load: ReportLibraryLoad<T> | null,
-  key: string,
-  revision: number,
-) {
+export function reportLibraryView<T>(load: ReportLibraryLoad<T> | null, key: string, revision: number) {
   const sameFilterPage = load?.key === key;
   const current = sameFilterPage && load.revision === revision;
   const status = current ? load.status : "loading";

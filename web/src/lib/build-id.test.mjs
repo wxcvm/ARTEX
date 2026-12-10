@@ -1,7 +1,6 @@
+import nextConfig from "../../next.config.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import nextConfig from "../../next.config.mjs";
 
 test("Next build ID is reproducible and can be pinned per release", async () => {
   const original = process.env.ARTEX_BUILD_ID;

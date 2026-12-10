@@ -87,7 +87,7 @@ export function ReportStateBadge({ state }: { state?: FindingReportState }) {
   return (
     <span
       className={cn(
-        "inline-flex w-fit items-center whitespace-nowrap rounded-md border px-2 py-0.5 font-medium text-xs",
+        "inline-flex w-fit items-center rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
         toneClasses[meta.tone],
       )}
     >
@@ -118,7 +118,7 @@ export function VerificationBadge({ finding }: { finding: Pick<Finding, "verific
   return (
     <span
       className={cn(
-        "inline-flex w-fit items-center whitespace-nowrap rounded-md border px-2 py-0.5 font-medium text-xs",
+        "inline-flex w-fit items-center rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
         toneClasses[meta.tone],
       )}
     >
@@ -259,7 +259,7 @@ export function FindingsTable({
                 </TableCell>
                 <TableCell>
                   <ChevronRightIcon
-                    className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-90")}
+                    className={cn("text-muted-foreground size-4 transition-transform", open && "rotate-90")}
                   />
                 </TableCell>
                 <TableCell>
@@ -271,7 +271,7 @@ export function FindingsTable({
                       <Link
                         href={`/function/findings/detail?id=${f.finding_id}`}
                         onClick={(e) => e.stopPropagation()}
-                        className="truncate font-medium hover:text-primary hover:underline"
+                        className="hover:text-primary truncate font-medium hover:underline"
                         title={t("View finding details")}
                       >
                         {f.name || f.vulnclass || t("Uncategorized")}
@@ -279,7 +279,7 @@ export function FindingsTable({
                     ) : (
                       <span className="truncate font-medium">{f.name || f.vulnclass || t("Uncategorized")}</span>
                     )}
-                    <span className="truncate text-xs text-muted-foreground">{f.summary}</span>
+                    <span className="text-muted-foreground truncate text-xs">{f.summary}</span>
                     <div className="flex flex-wrap items-center gap-1">
                       <Badge variant="outline">{t("Traffic evidence: {count}", { count: f.traffic_count ?? 0 })}</Badge>
                       <VerificationBadge finding={f} />
@@ -292,14 +292,14 @@ export function FindingsTable({
                       {f.assets.slice(0, 3).map((a) => (
                         <code
                           key={a.id}
-                          className="max-w-full truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs"
+                          className="bg-muted max-w-full truncate rounded px-1.5 py-0.5 font-mono text-xs"
                           title={`${a.type} · ${a.label}`}
                         >
                           {a.label}
                         </code>
                       ))}
                       {f.assets.length > 3 && (
-                        <span className="text-xs text-muted-foreground">+{f.assets.length - 3}</span>
+                        <span className="text-muted-foreground text-xs">+{f.assets.length - 3}</span>
                       )}
                     </div>
                   ) : (
@@ -350,7 +350,7 @@ export function FindingsTable({
                     <Link
                       href={`/function/tasks/detail?id=${f.task_id}`}
                       onClick={(e) => e.stopPropagation()}
-                      className="inline-flex max-w-full items-center gap-1 text-primary hover:underline"
+                      className="text-primary inline-flex max-w-full items-center gap-1 hover:underline"
                       title={f.task_description}
                     >
                       <span className="truncate">{f.task_description}</span>
@@ -360,7 +360,7 @@ export function FindingsTable({
                     <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
-                <TableCell className="text-xs text-muted-foreground tabular-nums">
+                <TableCell className="text-muted-foreground text-xs tabular-nums">
                   {formatShortDateTime(f.ts, { seconds: false })}
                 </TableCell>
                 <TableCell onClick={(e) => e.stopPropagation()}>
@@ -396,7 +396,7 @@ export function FindingsTable({
                           <Button
                             size="icon"
                             variant="ghost"
-                            className="size-7 text-muted-foreground hover:text-destructive"
+                            className="text-muted-foreground hover:text-destructive size-7"
                             aria-label={t("Delete vulnerability")}
                           >
                             <Trash2Icon className="size-4" />
@@ -430,9 +430,9 @@ export function FindingsTable({
                     <div className="flex flex-col gap-2 px-2 py-1">
                       {/* Inline edit: name/category/severity, editable and savable (standalone finding rows only). */}
                       {f.finding_id && edit && (
-                        <div className="flex flex-wrap items-end gap-3 rounded-md border bg-background px-3 py-2.5">
+                        <div className="bg-background flex flex-wrap items-end gap-3 rounded-md border px-3 py-2.5">
                           <div className="flex min-w-[12rem] flex-1 flex-col gap-1">
-                            <Label className="text-xs text-muted-foreground">{t("Vulnerability")}</Label>
+                            <Label className="text-muted-foreground text-xs">{t("Vulnerability")}</Label>
                             <Input
                               value={edit.name}
                               onChange={(e) => onEditChange((s) => (s ? { ...s, name: e.target.value } : s))}
@@ -440,7 +440,7 @@ export function FindingsTable({
                             />
                           </div>
                           <div className="flex min-w-[10rem] flex-col gap-1">
-                            <Label className="text-xs text-muted-foreground">{t("Category")}</Label>
+                            <Label className="text-muted-foreground text-xs">{t("Category")}</Label>
                             <Input
                               value={edit.vulnclass}
                               onChange={(e) => onEditChange((s) => (s ? { ...s, vulnclass: e.target.value } : s))}
@@ -448,7 +448,7 @@ export function FindingsTable({
                             />
                           </div>
                           <div className="flex flex-col gap-1">
-                            <Label className="text-xs text-muted-foreground">{t("Severity")}</Label>
+                            <Label className="text-muted-foreground text-xs">{t("Severity")}</Label>
                             <Select
                               value={edit.severity}
                               onValueChange={(v) => onEditChange((s) => (s ? { ...s, severity: v as Severity } : s))}
@@ -470,35 +470,35 @@ export function FindingsTable({
                           </Button>
                         </div>
                       )}
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
                         <ShieldAlertIcon className="size-3.5" />
                         {t("Evidence")}
                         {f.vulnclass && (
                           <span>
                             · {t("Type:")}
-                            <code className="rounded bg-muted px-1.5 py-0.5 font-mono">{f.vulnclass}</code>
+                            <code className="bg-muted rounded px-1.5 py-0.5 font-mono">{f.vulnclass}</code>
                           </span>
                         )}
-                        {f.param_id && <code className="rounded bg-muted px-1.5 py-0.5 font-mono">{f.param_id}</code>}
+                        {f.param_id && <code className="bg-muted rounded px-1.5 py-0.5 font-mono">{f.param_id}</code>}
                         {f.assets && f.assets.length > 0 && (
                           <span className="flex flex-wrap items-center gap-1">
                             · {t("Assets:")}
                             {f.assets.map((a) => (
-                              <code key={a.id} className="rounded bg-muted px-1.5 py-0.5 font-mono" title={a.type}>
+                              <code key={a.id} className="bg-muted rounded px-1.5 py-0.5 font-mono" title={a.type}>
                                 {a.label}
                               </code>
                             ))}
                           </span>
                         )}
                       </div>
-                      <pre className="overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs whitespace-pre-wrap">
+                      <pre className="bg-muted overflow-x-auto rounded-md px-3 py-2 font-mono text-xs whitespace-pre-wrap">
                         {f.evidence}
                       </pre>
 
                       {/* Detailed report (Markdown): lazily loaded by finding_id on expand, viewable without entering the detail page. */}
                       {f.finding_id && (
                         <div className="flex flex-col gap-1.5">
-                          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                          <div className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
                             <span className="flex items-center gap-2">
                               <FileTextIcon className="size-3.5" />
                               {t("Detailed report")}
@@ -515,16 +515,16 @@ export function FindingsTable({
                           {(() => {
                             const rep = reports[rowKey];
                             if (!rep || rep.status === "loading")
-                              return <p className="text-xs text-muted-foreground">{t("Loading…")}</p>;
+                              return <p className="text-muted-foreground text-xs">{t("Loading…")}</p>;
                             if (rep.status === "error")
-                              return <p className="text-xs text-muted-foreground">{t("Failed to load the report.")}</p>;
+                              return <p className="text-muted-foreground text-xs">{t("Failed to load the report.")}</p>;
                             if (!rep.text.trim())
-                              return <p className="text-xs text-muted-foreground">{t("No detailed report yet.")}</p>;
+                              return <p className="text-muted-foreground text-xs">{t("No detailed report yet.")}</p>;
                             return (
                               // break-words inherits into paragraphs/lists; pre additionally gets
                               // whitespace-pre-wrap so code blocks wrap too — otherwise long code lines/URLs
                               // would stretch the colSpan cell and push the whole table into horizontal scrolling.
-                              <div className="min-w-0 break-words rounded-md border bg-background px-3 py-2 [&_pre]:whitespace-pre-wrap">
+                              <div className="bg-background min-w-0 rounded-md border px-3 py-2 break-words [&_pre]:whitespace-pre-wrap">
                                 <Markdown text={rep.text} />
                               </div>
                             );
@@ -540,7 +540,7 @@ export function FindingsTable({
         })}
         {items.length === 0 && (
           <TableRow>
-            <TableCell colSpan={COLUMN_COUNT} className="py-12 text-center text-sm text-muted-foreground">
+            <TableCell colSpan={COLUMN_COUNT} className="text-muted-foreground py-12 text-center text-sm">
               {t("No matching findings.")}
             </TableCell>
           </TableRow>

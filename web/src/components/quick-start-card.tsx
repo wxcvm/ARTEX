@@ -10,20 +10,19 @@ import {
   CoinsIcon,
   CreditCardIcon,
   DatabaseIcon,
-    LayoutDashboardIcon,
+  LayersIcon,
+  LayoutDashboardIcon,
   Loader2Icon,
-    PlayIcon,
+  PencilLineIcon,
+  PlayIcon,
   RadarIcon,
-    LayersIcon,
-    PencilLineIcon,
   RocketIcon,
   SparklesIcon,
-  } from "lucide-react";
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -32,6 +31,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 
@@ -63,16 +63,14 @@ const MODES = [
     label: "先侦察",
     hint: "资产/指纹/端口/入口都摸一遍",
     Icon: RadarIcon,
-    goal: (t: string) =>
-      `对 ${t} 做一次完整侦察：资产、指纹、端口、目录、入口点，把结果落进探索图。`,
+    goal: (t: string) => `对 ${t} 做一次完整侦察：资产、指纹、端口、目录、入口点，把结果落进探索图。`,
   },
   {
     id: "admin",
     label: "打后台",
     hint: "进管理后台并做一次操作",
     Icon: LayoutDashboardIcon,
-    goal: (t: string) =>
-      `打穿 ${t} 的管理后台：拿到后台入口与有效凭据（或绕过登录），进后台做一次读/写操作作为证据。`,
+    goal: (t: string) => `打穿 ${t} 的管理后台：拿到后台入口与有效凭据（或绕过登录），进后台做一次读/写操作作为证据。`,
   },
   {
     id: "orders",
@@ -93,8 +91,7 @@ const MODES = [
     label: "拖数据库",
     hint: "导出业务库（表名+样本）",
     Icon: DatabaseIcon,
-    goal: (t: string) =>
-      `从 ${t} 导出业务数据库：拿到库表名、行数与样本字段，或导出文件。`,
+    goal: (t: string) => `从 ${t} 导出业务数据库：拿到库表名、行数与样本字段，或导出文件。`,
   },
   {
     id: "payout",
@@ -146,7 +143,10 @@ export function QuickStartCard() {
     const seen = new Set<string>();
     const out: string[] = [];
     for (const raw of batchText.split(/\r?\n/)) {
-      const t = raw.trim().replace(/^[\s\d.、)）\-*]+/, "").trim();
+      const t = raw
+        .trim()
+        .replace(/^[\s\d.、)）\-*]+/, "")
+        .trim();
       if (!t) continue;
       const key = t.toLowerCase();
       if (seen.has(key)) continue;
@@ -209,25 +209,21 @@ export function QuickStartCard() {
         goal: mode.goal(t, customGoal),
       });
       toast.success("任务已创建", { description: "正在进入任务页…" });
-      router.push(
-        task?.id ? `/function/tasks?task=${encodeURIComponent(task.id)}` : "/function/tasks",
-      );
+      router.push(task?.id ? `/function/tasks?task=${encodeURIComponent(task.id)}` : "/function/tasks");
     } catch (e) {
-      toast.error("创建失败：" + (e as Error).message);
+      toast.error(`创建失败：${(e as Error).message}`);
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Card className="gap-3 border-primary/30 bg-primary/[0.03]">
+    <Card className="border-primary/30 bg-primary/[0.03] gap-3">
       <CardHeader className="pb-0">
         <CardTitle className="flex items-center gap-1.5 text-sm">
-          <RocketIcon className="size-3.5 text-primary" />
+          <RocketIcon className="text-primary size-3.5" />
           快速开始
-          <span className="ml-1 text-[11px] font-normal text-muted-foreground">
-            填目标 → 选模式 → 开始
-          </span>
+          <span className="text-muted-foreground ml-1 text-[11px] font-normal">填目标 → 选模式 → 开始</span>
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
@@ -243,11 +239,7 @@ export function QuickStartCard() {
             aria-label="目标地址"
           />
           <Button onClick={start} disabled={busy} className="sm:w-28">
-            {busy ? (
-              <Loader2Icon className="size-3.5 animate-spin" />
-            ) : (
-              <PlayIcon className="size-3.5" />
-            )}
+            {busy ? <Loader2Icon className="size-3.5 animate-spin" /> : <PlayIcon className="size-3.5" />}
             {busy ? "创建中" : "开始"}
           </Button>
         </div>
@@ -279,9 +271,7 @@ export function QuickStartCard() {
                       // 外加选中发光，那是霓虹风格，九个彩色描边在米白底上很花。
                       "--mc": "var(--primary)",
                       borderColor: selected ? "var(--primary)" : "var(--border)",
-                      background: selected
-                        ? "color-mix(in oklab, var(--primary) 12%, transparent)"
-                        : "transparent",
+                      background: selected ? "color-mix(in oklab, var(--primary) 12%, transparent)" : "transparent",
                       color: selected ? "var(--primary)" : "var(--muted-foreground)",
                     } as React.CSSProperties
                   }
@@ -300,7 +290,7 @@ export function QuickStartCard() {
           <button
             type="button"
             onClick={() => setBatchOpen(true)}
-            className="flex h-11 shrink-0 items-center gap-2 rounded-lg border px-3.5 text-[13px] font-medium transition-colors duration-150 hover:bg-[color-mix(in_oklab,var(--primary)_18%,transparent)] min-w-[158px]"
+            className="flex h-11 min-w-[158px] shrink-0 items-center gap-2 rounded-lg border px-3.5 text-[13px] font-medium transition-colors duration-150 hover:bg-[color-mix(in_oklab,var(--primary)_18%,transparent)]"
             style={{
               // 和模式按钮同一个视觉语言：实线边框 + 强调色文字 + 强调色淡底。
               // 原来是虚线 + 灰字，看着像"次要操作"，但用户希望它和
@@ -323,9 +313,9 @@ export function QuickStartCard() {
             className="min-h-20 resize-y text-xs"
           />
         )}
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-muted-foreground text-[11px]">
           {mode.hint}
-          <Link href="/help" className="ml-2 underline-offset-2 hover:text-foreground hover:underline">
+          <Link href="/help" className="hover:text-foreground ml-2 underline-offset-2 hover:underline">
             不知道怎么选？
           </Link>
         </p>
@@ -337,33 +327,32 @@ export function QuickStartCard() {
           <DialogHeader>
             <DialogTitle>批量添加网址</DialogTitle>
             <DialogDescription>
-              每行一个网址，粘贴进来点「开始创建」，每个网址会建一个独立任务。
-              空行和重复项会自动忽略。
+              每行一个网址，粘贴进来点「开始创建」，每个网址会建一个独立任务。 空行和重复项会自动忽略。
             </DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-3">
             <div className="grid gap-1.5">
-              <label className="text-[12px] font-medium text-foreground">网址列表</label>
+              <label className="text-foreground text-[12px] font-medium">网址列表</label>
               <Textarea
                 value={batchText}
                 onChange={(e) => setBatchText(e.target.value)}
-				placeholder={"把网址粘在这里，一行一个（示例见下方灰字，删掉后粘贴你自己的）"}
+                placeholder={"把网址粘在这里，一行一个（示例见下方灰字，删掉后粘贴你自己的）"}
                 className="max-h-[40vh] min-h-32 resize-y font-mono text-xs"
                 disabled={batchBusy}
                 autoFocus
               />
-				<div className="text-[11px] text-muted-foreground/70">
-				  示例格式：<code>https://example.com</code>、<code>1.2.3.4</code>、<code>example.com/path</code>
-				</div>
-              <div className="text-[11px] text-muted-foreground">
+              <div className="text-muted-foreground/70 text-[11px]">
+                示例格式：<code>https://example.com</code>、<code>1.2.3.4</code>、<code>example.com/path</code>
+              </div>
+              <div className="text-muted-foreground text-[11px]">
                 已识别 <b className="text-foreground">{batchTargets.length}</b> 个目标
                 {batchTargets.length > 0 && batchText.trim() ? "（已去重）" : ""}
               </div>
             </div>
 
             <div className="grid gap-1.5">
-              <label className="text-[12px] font-medium text-foreground">每个任务用哪个模式</label>
+              <label className="text-foreground text-[12px] font-medium">每个任务用哪个模式</label>
               <div className="flex flex-wrap gap-1.5">
                 {MODES.map((m) => {
                   const selected = m.id === batchModeID;
@@ -379,9 +368,7 @@ export function QuickStartCard() {
                       className="flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] transition-colors hover:bg-[color-mix(in_oklab,var(--foreground)_4%,transparent)]"
                       style={{
                         borderColor: selected ? "var(--primary)" : "var(--border)",
-                        background: selected
-                          ? "color-mix(in oklab, var(--primary) 12%, transparent)"
-                          : "transparent",
+                        background: selected ? "color-mix(in oklab, var(--primary) 12%, transparent)" : "transparent",
                         color: selected ? "var(--primary)" : "var(--muted-foreground)",
                       }}
                     >
@@ -395,7 +382,7 @@ export function QuickStartCard() {
 
             {batchModeID === "custom" && (
               <div className="grid gap-1.5">
-                <label className="text-[12px] font-medium text-foreground">自定义目标描述</label>
+                <label className="text-foreground text-[12px] font-medium">自定义目标描述</label>
                 <Textarea
                   value={batchCustomGoal}
                   onChange={(e) => setBatchCustomGoal(e.target.value)}
@@ -407,7 +394,7 @@ export function QuickStartCard() {
             )}
 
             {batchBusy && (
-              <div className="rounded-md border border-border/60 bg-muted/30 px-3 py-2 text-[12px]">
+              <div className="border-border/60 bg-muted/30 rounded-md border px-3 py-2 text-[12px]">
                 正在创建 {batchDone} / {batchTargets.length} …
               </div>
             )}

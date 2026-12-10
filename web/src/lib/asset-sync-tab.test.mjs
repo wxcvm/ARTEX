@@ -1,6 +1,6 @@
-import test from "node:test";
-import assert from "node:assert/strict";
 import { assetSyncTabFromSearch, scopeSentryReady } from "./asset-sync-tab.ts";
+import assert from "node:assert/strict";
+import test from "node:test";
 
 test("Purge direct link selects its intelligence tab without changing regular asset sync entry", () => {
   assert.equal(assetSyncTabFromSearch("?tab=purge-intel"), "purge-intel");

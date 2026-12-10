@@ -115,7 +115,7 @@ export default function ChatBridgePage() {
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div>
-        <h1 className="font-semibold text-xl tracking-tight">{t("Chat bot")}</h1>
+        <h1 className="text-xl font-semibold tracking-tight">{t("Chat bot")}</h1>
         <p className="text-muted-foreground text-sm">
           {t(
             "Talk to ARTEX from Telegram. Only the chats you allow below can use the bot; every other chat gets one refusal and is then ignored.",
@@ -145,7 +145,7 @@ export default function ChatBridgePage() {
             </p>
           )}
           {status.state === "error" && status.last_error && (
-            <p className="break-words text-destructive">{status.last_error}</p>
+            <p className="text-destructive break-words">{status.last_error}</p>
           )}
         </CardContent>
       </Card>
@@ -204,7 +204,7 @@ export default function ChatBridgePage() {
               )}
             </p>
             {form.enabled && chatCount === 0 && (
-              <p className="text-amber-600 text-xs dark:text-amber-400">
+              <p className="text-xs text-amber-600 dark:text-amber-400">
                 {t(
                   "No chat is allowed yet: the bot refuses every chat and replies with its chat ID. Add your chat ID here to start using it.",
                 )}
@@ -228,7 +228,7 @@ export default function ChatBridgePage() {
               )}
             </p>
             {form.enabled && groupAllowed && userCount === 0 && (
-              <p className="text-amber-600 text-xs dark:text-amber-400">
+              <p className="text-xs text-amber-600 dark:text-amber-400">
                 {t("A group is allowed but no user is: the bot refuses every member of that group.")}
               </p>
             )}

@@ -1,23 +1,24 @@
 "use client";
 
-import { useUiLocale } from "@/lib/ui-locale.client";
-import { uiText } from "@/lib/ui-locale";
-
 import * as React from "react";
+
 import { DownloadIcon, Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
+
+import { ReportTemplateSelect } from "@/components/report-template-manager";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
-import { ReportTemplateSelect } from "@/components/report-template-manager";
-import { buildFindingReportMarkdown, collectFindingReport, findingReportFilename } from "@/lib/finding-report-export";
 import { getToken } from "@/lib/api-fetch";
 import { downloadFilename } from "@/lib/download-filename";
+import { buildFindingReportMarkdown, collectFindingReport, findingReportFilename } from "@/lib/finding-report-export";
+import { uiText } from "@/lib/ui-locale";
+import { useUiLocale } from "@/lib/ui-locale.client";
 
 export function FindingReportExportButton({ findingId, contextTask }: { findingId: string; contextTask?: string }) {
   const locale = useUiLocale();
   const tr = (zh: string, en: string) => uiText(locale, zh, en);
   const [loading, setLoading] = React.useState(false);
-  const [template,setTemplate]=React.useState("");
+  const [template, setTemplate] = React.useState("");
   const busy = React.useRef(false);
 
   async function exportMarkdown() {
@@ -35,14 +36,19 @@ export function FindingReportExportButton({ findingId, contextTask }: { findingI
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      if (data.packets.some((p) => p.request.binary || p.response.binary ||
-        p.request.truncated || p.response.truncated)) {
-        toast.warning(tr("报告已导出；二进制或截断正文已注明", "Report exported; binary or truncated bodies are marked"));
+      if (
+        data.packets.some((p) => p.request.binary || p.response.binary || p.request.truncated || p.response.truncated)
+      ) {
+        toast.warning(
+          tr("报告已导出；二进制或截断正文已注明", "Report exported; binary or truncated bodies are marked"),
+        );
       } else {
         toast.success(tr("已导出漏洞 Markdown 报告", "Finding Markdown report exported"));
       }
     } catch (error) {
-      toast.error(tr("导出失败：", "Export failed: ") + (error instanceof Error ? error.message : tr("请重试", "Please retry")));
+      toast.error(
+        tr("导出失败：", "Export failed: ") + (error instanceof Error ? error.message : tr("请重试", "Please retry")),
+      );
     } finally {
       busy.current = false;
       setLoading(false);
@@ -80,7 +86,9 @@ export function FindingReportExportButton({ findingId, contextTask }: { findingI
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast.success(tr("Word 报告已导出", "Word report exported"));
     } catch (error) {
-      toast.error(tr("导出失败：", "Export failed: ") + (error instanceof Error ? error.message : tr("请重试", "Please retry")));
+      toast.error(
+        tr("导出失败：", "Export failed: ") + (error instanceof Error ? error.message : tr("请重试", "Please retry")),
+      );
     } finally {
       busy.current = false;
       setLoading(false);
@@ -89,14 +97,14 @@ export function FindingReportExportButton({ findingId, contextTask }: { findingI
 
   return (
     <>
-    <Button variant="outline" size="sm" onClick={() => void exportMarkdown()} disabled={loading}>
-      {loading ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
-      {tr("导出 Markdown", "Export Markdown")}
-    </Button>
-    <ReportTemplateSelect value={template} onChange={setTemplate}/>
-    <Button variant="outline" size="sm" onClick={() => void exportWord()} disabled={loading}>
-      <DownloadIcon /> {tr("导出 Word", "Export Word")}
-    </Button>
+      <Button variant="outline" size="sm" onClick={() => void exportMarkdown()} disabled={loading}>
+        {loading ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
+        {tr("导出 Markdown", "Export Markdown")}
+      </Button>
+      <ReportTemplateSelect value={template} onChange={setTemplate} />
+      <Button variant="outline" size="sm" onClick={() => void exportWord()} disabled={loading}>
+        <DownloadIcon /> {tr("导出 Word", "Export Word")}
+      </Button>
     </>
   );
 }

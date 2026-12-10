@@ -112,7 +112,7 @@ export function WorkspaceTextPreview({
         </p>
       )}
       <div className="relative min-h-0 flex-1">
-        <div className="absolute top-2 right-5 z-10 rounded-md border bg-background/95 p-0.5 shadow-xs">
+        <div className="bg-background/95 absolute top-2 right-5 z-10 rounded-md border p-0.5 shadow-xs">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -136,7 +136,7 @@ export function WorkspaceTextPreview({
                 // biome-ignore lint/suspicious/noArrayIndexKey: a line of a file is identified by its line number.
                 key={index}
                 data-line={index + 1}
-                className="grid min-w-0 grid-cols-[3rem_minmax(0,1fr)] leading-relaxed before:sticky before:left-0 before:self-stretch before:border-r before:bg-background before:px-2 before:text-right before:text-muted-foreground/60 before:content-[attr(data-line)]"
+                className="before:bg-background before:text-muted-foreground/60 grid min-w-0 grid-cols-[3rem_minmax(0,1fr)] leading-relaxed before:sticky before:left-0 before:self-stretch before:border-r before:px-2 before:text-right before:content-[attr(data-line)]"
               >
                 <code className={cn("min-h-[1lh] min-w-0 pr-12 pl-3 [tab-size:4]", whitespace)}>
                   <HighlightedLine line={line} kind={kind} />
@@ -202,7 +202,7 @@ export function WorkspaceImagePreview({ path, size, type }: { path: string; size
   }
   return (
     <>
-      <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-muted/30 p-4">
+      <div className="bg-muted/30 flex min-h-0 flex-1 items-center justify-center overflow-auto p-4">
         {/* biome-ignore lint/performance/noImgElement: an object URL of a workspace file, not a static asset. */}
         <img
           src={state.url}

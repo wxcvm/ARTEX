@@ -270,7 +270,7 @@ function PoolSheet({
                       )}
                     >
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="w-5 shrink-0 text-center font-mono text-muted-foreground text-xs">
+                        <span className="text-muted-foreground w-5 shrink-0 text-center font-mono text-xs">
                           {order ?? "—"}
                         </span>
                         <span className="font-medium">{m.name}</span>
@@ -305,12 +305,12 @@ function PoolSheet({
                           )}
                         </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-3 pl-7 text-muted-foreground text-xs">
+                      <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 pl-7 text-xs">
                         <code className="truncate font-mono">{m.model}</code>
                         {!m.active && <span>{t("Priority {priority}", { priority: m.priority })}</span>}
                       </div>
                       {m.last_error && (
-                        <p className="truncate pl-7 font-mono text-muted-foreground text-xs" title={m.last_error}>
+                        <p className="text-muted-foreground truncate pl-7 font-mono text-xs" title={m.last_error}>
                           {m.last_error}
                         </p>
                       )}
@@ -318,13 +318,13 @@ function PoolSheet({
                   );
                 })}
                 {chain.length === 0 && (
-                  <div className="rounded-lg border border-dashed p-4 text-center text-muted-foreground text-sm">
+                  <div className="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-sm">
                     {t("No profiles yet")}
                   </div>
                 )}
               </div>
 
-              <div className="rounded-lg border border-dashed p-3 text-muted-foreground text-xs leading-relaxed">
+              <div className="text-muted-foreground rounded-lg border border-dashed p-3 text-xs leading-relaxed">
                 {t(
                   "The active profile is always first; the rest follow priority from high to low (set per profile). After a failure a profile enters a cooldown (60s → 5min → 30min), is skipped while cooling down, and switches back automatically once recovered. Profiles whose context window cannot fit the current request are skipped. Agents and tasks with a pinned model do not join the pool by default.",
                 )}
@@ -703,7 +703,7 @@ function ProfileSheet({
                     </div>
                     <div className="max-h-64 overflow-y-auto overscroll-contain p-1">
                       {filteredModels.length === 0 ? (
-                        <p className="px-2 py-6 text-center text-muted-foreground text-xs">
+                        <p className="text-muted-foreground px-2 py-6 text-center text-xs">
                           {t("No model matches “{query}”", { query: modelQuery.trim() })}
                         </p>
                       ) : (
@@ -711,7 +711,7 @@ function ProfileSheet({
                           <button
                             key={m}
                             type="button"
-                            className="w-full shrink-0 rounded-md px-2 py-1.5 text-left font-mono text-xs hover:bg-accent hover:text-accent-foreground"
+                            className="hover:bg-accent hover:text-accent-foreground w-full shrink-0 rounded-md px-2 py-1.5 text-left font-mono text-xs"
                             onClick={() => dispatch({ type: "modelPicked", model: m })}
                           >
                             {m}
@@ -750,7 +750,7 @@ function ProfileSheet({
               <Label htmlFor="p-custom-headers">Custom gateway headers (optional)</Label>
               <textarea
                 id="p-custom-headers"
-                className="min-h-20 w-full rounded-md border bg-background px-3 py-2 font-mono text-sm"
+                className="bg-background min-h-20 w-full rounded-md border px-3 py-2 font-mono text-sm"
                 placeholder="X-Example-Route: demo"
                 value={customHeaders}
                 onChange={(e) => dispatch({ type: "customHeadersChanged", customHeaders: e.target.value })}
@@ -933,7 +933,7 @@ function ProfileSheet({
               />
             </div>
           </div>
-          <p className="-mt-2 text-muted-foreground text-xs">
+          <p className="text-muted-foreground -mt-2 text-xs">
             {t(
               "Rate limits of 0 mean unlimited, shared across all agents. The context window is in K (thousand tokens); 0 = the 200K default, capped at 1000 (i.e. 1M). Setting it too high keeps compression from ever triggering.",
             )}
@@ -961,7 +961,7 @@ function ProfileSheet({
               </div>
             ))}
           </div>
-          <p className="-mt-2 text-muted-foreground text-xs">
+          <p className="text-muted-foreground -mt-2 text-xs">
             {t("Optional. EUR per 1M tokens, used to compute the cost of this profile's token usage. 0 = not priced.")}
           </p>
 
@@ -1200,7 +1200,7 @@ export default function LLMPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-semibold text-xl tracking-tight">LLM</h1>
+          <h1 className="text-xl font-semibold tracking-tight">LLM</h1>
           <p className="text-muted-foreground text-sm">
             {t(
               "Format / model / rate-limit settings shared by all agents. Click a card to edit it; the starred card is the active profile.",
@@ -1246,7 +1246,7 @@ export default function LLMPage() {
                     }
                   }}
                   className={cn(
-                    "cursor-pointer gap-0 py-4 outline-none transition-colors hover:border-foreground/30",
+                    "hover:border-foreground/30 cursor-pointer gap-0 py-4 transition-colors outline-none",
                     p.is_default && "border-amber-400/50 bg-amber-400/5",
                   )}
                 >
@@ -1260,7 +1260,7 @@ export default function LLMPage() {
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate font-medium text-sm">{p.name}</span>
+                          <span className="truncate text-sm font-medium">{p.name}</span>
                           <Badge variant="outline" className="uppercase" lang="en">
                             {p.format}
                           </Badge>
@@ -1268,11 +1268,11 @@ export default function LLMPage() {
                             {h.label}
                           </Badge>
                         </div>
-                        <code className="mt-1 block truncate font-mono text-muted-foreground text-xs">{p.model}</code>
+                        <code className="text-muted-foreground mt-1 block truncate font-mono text-xs">{p.model}</code>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-x-3 gap-y-0.5 pl-6 text-muted-foreground text-xs">
+                    <div className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-0.5 pl-6 text-xs">
                       {p.api_key_hint && <span>{p.api_key_hint}</span>}
                       <span>{t("{rps}/s · {rpm}/min", { rps: p.rate_per_second, rpm: p.rate_per_minute })}</span>
                       {p.proxy && <span className="truncate">{t("Proxy {proxy}", { proxy: p.proxy })}</span>}
@@ -1323,7 +1323,7 @@ export default function LLMPage() {
               );
             })}
             {profiles.length === 0 && (
-              <div className="col-span-full rounded-lg border border-dashed p-10 text-center text-muted-foreground text-sm">
+              <div className="text-muted-foreground col-span-full rounded-lg border border-dashed p-10 text-center text-sm">
                 {t('No model profiles yet — click "Create" in the top right to add the first one.')}
               </div>
             )}

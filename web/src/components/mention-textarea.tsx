@@ -233,7 +233,7 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
           }}
           aria-label={t("Choose a reference record")}
         >
-          <div className="flex items-center justify-between px-2 py-1 text-muted-foreground text-xs">
+          <div className="text-muted-foreground flex items-center justify-between px-2 py-1 text-xs">
             <span>
               {categories.length
                 ? t("Choose a reference type")
@@ -261,30 +261,30 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
                 role="option"
                 aria-selected={activeIndex === index}
                 className={cn(
-                  "flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-accent",
+                  "hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm",
                   activeIndex === index && "bg-accent",
                 )}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(index)}
               >
-                <AtSignIcon className="size-4 text-muted-foreground" />
+                <AtSignIcon className="text-muted-foreground size-4" />
                 <span>{kind.label}</span>
-                <ChevronRightIcon className="ml-auto size-4 text-muted-foreground" />
+                <ChevronRightIcon className="text-muted-foreground ml-auto size-4" />
               </button>
             ))}
             {!categories.length && loading && (
-              <div role="status" className="flex items-center gap-2 p-3 text-muted-foreground text-sm">
+              <div role="status" className="text-muted-foreground flex items-center gap-2 p-3 text-sm">
                 <Loader2Icon className="size-4 animate-spin" />
                 {t("Searching…")}
               </div>
             )}
             {!categories.length && !loading && error && (
-              <div role="alert" className="p-3 text-destructive text-sm">
+              <div role="alert" className="text-destructive p-3 text-sm">
                 {t("Search failed: {error}. Please retype and try again.", { error })}
               </div>
             )}
             {!categories.length && !loading && !error && !items.length && (
-              <div role="status" className="p-3 text-muted-foreground text-sm">
+              <div role="status" className="text-muted-foreground p-3 text-sm">
                 {t("No matching records; try a different name, address, or ID")}
               </div>
             )}
@@ -296,7 +296,7 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
                 role="option"
                 aria-selected={activeIndex === index}
                 className={cn(
-                  "flex w-full flex-col gap-0.5 rounded-md px-2 py-2 text-left hover:bg-accent",
+                  "hover:bg-accent flex w-full flex-col gap-0.5 rounded-md px-2 py-2 text-left",
                   activeIndex === index && "bg-accent",
                 )}
                 onMouseDown={(event) => event.preventDefault()}
@@ -305,14 +305,14 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
                 <span className="flex w-full items-center gap-2">
                   <Badge variant="outline">{mentionKinds.find((kind) => kind.kind === item.kind)?.label}</Badge>
                   <span className="truncate text-sm">{item.label}</span>
-                  <span className="ml-auto shrink-0 text-muted-foreground text-xs">#{item.id}</span>
+                  <span className="text-muted-foreground ml-auto shrink-0 text-xs">#{item.id}</span>
                 </span>
-                <span className="w-full truncate text-muted-foreground text-xs">{item.description}</span>
+                <span className="text-muted-foreground w-full truncate text-xs">{item.description}</span>
               </button>
             ))}
           </div>
           {!categories.length && (
-            <p className="px-2 py-1 text-muted-foreground text-xs">
+            <p className="text-muted-foreground px-2 py-1 text-xs">
               {loadingMore && <span role="status">{t("Loading more…")}</span>}
               {!loadingMore && nextCursor && (
                 <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={loadMore}>

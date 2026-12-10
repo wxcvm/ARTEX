@@ -1,0 +1,33 @@
+src\lib\download-filename.ts:27:9 lint/suspicious/noControlCharactersInRegex ━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected control character in a regular expression.
+  
+    26 │ function usableFilename(value: string): string {
+  > 27 │   if (/[\x00-\x1f\x7f]/.test(value)) return "";
+       │         ^^^^
+    28 │   // Headers supply a suggested name, not a destination path (RFC 6266 §4.3).
+    29 │   const name = value.split(/[\\/]/).pop()?.trim() ?? "";
+  
+  i Control characters are unusual and potentially incorrect inputs, so they are disallowed.
+  
+
+src\lib\download-filename.ts:27:14 lint/suspicious/noControlCharactersInRegex ━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected control character in a regular expression.
+  
+    26 │ function usableFilename(value: string): string {
+  > 27 │   if (/[\x00-\x1f\x7f]/.test(value)) return "";
+       │              ^^^^
+    28 │   // Headers supply a suggested name, not a destination path (RFC 6266 §4.3).
+    29 │   const name = value.split(/[\\/]/).pop()?.trim() ?? "";
+  
+  i Control characters are unusual and potentially incorrect inputs, so they are disallowed.
+  
+
+Checked 413 files in 767ms. No fixes applied.
+Found 2 errors.
+ci ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+  
+

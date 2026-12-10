@@ -209,11 +209,11 @@ export function RetryRuleFields({
         </div>
         {/* Which errors reach this layer, down to status codes — if the knobs seem to have no effect, the error most likely does not land on this layer at all. */}
         <p className="text-muted-foreground text-xs">
-          <span className="font-medium text-foreground">{t("Triggers")}</span>: {meta.trigger}
+          <span className="text-foreground font-medium">{t("Triggers")}</span>: {meta.trigger}
         </p>
         {!compact && meta.skips && (
           <p className="text-muted-foreground text-xs">
-            <span className="font-medium text-foreground">{t("Skipped here")}</span>: {meta.skips}
+            <span className="text-foreground font-medium">{t("Skipped here")}</span>: {meta.skips}
           </p>
         )}
         {!compact && <p className="text-muted-foreground text-xs">{meta.desc}</p>}
@@ -328,7 +328,7 @@ export function RetryPolicyPanel() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 rounded-lg border border-dashed p-10 text-muted-foreground text-sm">
+      <div className="text-muted-foreground flex items-center gap-2 rounded-lg border border-dashed p-10 text-sm">
         <Loader2Icon className="size-4 animate-spin" /> {t("Loading retry policy…")}
       </div>
     );
@@ -336,7 +336,7 @@ export function RetryPolicyPanel() {
 
   return (
     <div className="grid gap-4">
-      <div className="rounded-lg border bg-muted/30 p-3 text-muted-foreground text-xs leading-relaxed">
+      <div className="bg-muted/30 text-muted-foreground rounded-lg border p-3 text-xs leading-relaxed">
         {t(
           "A failed model call passes through five retry layers in turn, innermost to outermost: <b>connect → empty response → same-provider safe window → pool breaker → intent rerun</b>. An outer layer only gets what the inner ones exhausted, so the attempt counts <b>multiply</b> — max out every layer and a single hiccup can burn dozens of requests. Leaving everything empty keeps the current defaults, identical to the behavior before this page existed. The first three layers can be overridden per model profile.",
         )

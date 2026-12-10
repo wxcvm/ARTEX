@@ -32,7 +32,7 @@ export function CredsTab({ credentials, loading }: { credentials: Credential[]; 
             onChange={(e) => setTaskFilter(e.target.value)}
           />
           {q && (
-            <span className="text-xs text-muted-foreground tabular-nums">
+            <span className="text-muted-foreground text-xs tabular-nums">
               {visible.length} / {credentials.length}
             </span>
           )}
@@ -41,7 +41,7 @@ export function CredsTab({ credentials, loading }: { credentials: Credential[]; 
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden py-0">
         <div className="min-h-0 flex-1 overflow-auto">
           <Table>
-            <TableHeader className="sticky top-0 z-10 bg-card">
+            <TableHeader className="bg-card sticky top-0 z-10">
               <TableRow>
                 <TableHead className="w-[70px]">ID</TableHead>
                 <TableHead className="w-[110px]">类型</TableHead>
@@ -57,19 +57,19 @@ export function CredsTab({ credentials, loading }: { credentials: Credential[]; 
               {loading && visible.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="py-12 text-center">
-                    <Loader2Icon className="mx-auto h-5 w-5 animate-spin text-muted-foreground" />
+                    <Loader2Icon className="text-muted-foreground mx-auto h-5 w-5 animate-spin" />
                   </TableCell>
                 </TableRow>
               ) : visible.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="py-12 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={8} className="text-muted-foreground py-12 text-center text-sm">
                     {q ? "该任务下暂无凭据" : "暂无凭据"}
                   </TableCell>
                 </TableRow>
               ) : (
                 visible.map((c) => (
                   <TableRow key={c.id}>
-                    <TableCell className="font-mono text-xs text-muted-foreground">#{c.id}</TableCell>
+                    <TableCell className="text-muted-foreground font-mono text-xs">#{c.id}</TableCell>
                     <TableCell>
                       <Badge variant="secondary" className="font-mono text-xs">
                         {c.cred_type || "-"}
@@ -88,7 +88,7 @@ export function CredsTab({ credentials, loading }: { credentials: Credential[]; 
                     <TableCell className="max-w-0">
                       {c.secret_error ? (
                         <span
-                          className="block truncate text-xs text-destructive"
+                          className="text-destructive block truncate text-xs"
                           title={`${c.secret_error}——该条不可用，可删除后重新登记`}
                         >
                           密钥不符，不可读
@@ -100,7 +100,7 @@ export function CredsTab({ credentials, loading }: { credentials: Credential[]; 
                       )}
                     </TableCell>
                     <TableCell className="max-w-0">
-                      <span className="block truncate text-xs text-muted-foreground" title={c.source}>
+                      <span className="text-muted-foreground block truncate text-xs" title={c.source}>
                         {c.source || "—"}
                       </span>
                     </TableCell>
@@ -108,10 +108,10 @@ export function CredsTab({ credentials, loading }: { credentials: Credential[]; 
                       {c.verified ? (
                         <CheckCircle2Icon className="size-4 text-emerald-500" aria-label="已验证" />
                       ) : (
-                        <MinusCircleIcon className="size-4 text-muted-foreground" aria-label="未验证" />
+                        <MinusCircleIcon className="text-muted-foreground size-4" aria-label="未验证" />
                       )}
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground tabular-nums">
+                    <TableCell className="text-muted-foreground text-xs tabular-nums">
                       {fmtTime(c.created_at)}
                     </TableCell>
                   </TableRow>

@@ -1,6 +1,6 @@
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import assert from "node:assert/strict";
 import vm from "node:vm";
 
 const workerCode = readFileSync(new URL("../../../extension/background.js", import.meta.url), "utf8");
@@ -23,22 +23,43 @@ function fixture() {
     },
     tabs: { query: async () => [{ id: tabId }] },
     debugger: {
-      attach: async (target) => { calls.attached.push(target.tabId); },
-      detach: async (target) => { calls.detached.push(target.tabId); },
+      attach: async (target) => {
+        calls.attached.push(target.tabId);
+      },
+      detach: async (target) => {
+        calls.detached.push(target.tabId);
+      },
       sendCommand: async (_target, command, params) => {
         calls.commands.push(command);
         if (command === "Network.enable" && rejectEnable) throw new Error("injected enable failure");
-        if (command === "Network.getResponseBody") return { body: `response-${params.requestId}`, base64Encoded: false };
+        if (command === "Network.getResponseBody")
+          return { body: `response-${params.requestId}`, base64Encoded: false };
         return {};
       },
-      onEvent: { addListener: (fn) => { events.event = fn; } },
-      onDetach: { addListener: (fn) => { events.detach = fn; } },
+      onEvent: {
+        addListener: (fn) => {
+          events.event = fn;
+        },
+      },
+      onDetach: {
+        addListener: (fn) => {
+          events.detach = fn;
+        },
+      },
     },
     action: {
-      setBadgeText: ({ text }) => { calls.badge = text; },
+      setBadgeText: ({ text }) => {
+        calls.badge = text;
+      },
       setBadgeBackgroundColor: () => {},
     },
-    runtime: { onMessage: { addListener: (fn) => { listener = fn; } } },
+    runtime: {
+      onMessage: {
+        addListener: (fn) => {
+          listener = fn;
+        },
+      },
+    },
   };
   const fetch = async (_url, options) => {
     if (rejectUpload) throw new Error("injected offline");
@@ -47,28 +68,52 @@ function fixture() {
     if (loseResponse) throw new Error("injected lost response");
     return { ok: true, json: async () => ({ ingested: data.exchanges.length, duplicates: 0, failed: 0 }) };
   };
-  vm.runInNewContext(workerCode, { chrome, fetch, crypto: { randomUUID: () => `00000000-0000-4000-8000-${String(++uuidSequence).padStart(12, "0")}` } }, { filename: "extension/background.js" });
-  const message = (type) => new Promise((resolve, reject) => {
-    try {
-      if (listener({ type }, {}, resolve) !== true) reject(new Error("message listener not async"));
-    } catch (error) { reject(error); }
-  });
+  vm.runInNewContext(
+    workerCode,
+    {
+      chrome,
+      fetch,
+      crypto: { randomUUID: () => `00000000-0000-4000-8000-${String(++uuidSequence).padStart(12, "0")}` },
+    },
+    { filename: "extension/background.js" },
+  );
+  const message = (type) =>
+    new Promise((resolve, reject) => {
+      try {
+        if (listener({ type }, {}, resolve) !== true) reject(new Error("message listener not async"));
+      } catch (error) {
+        reject(error);
+      }
+    });
   const entry = (id) => {
     events.event({ tabId: 7 }, "Network.requestWillBeSent", {
       requestId: String(id),
       request: { method: "GET", url: `https://example.test/${id}`, headers: {} },
     });
     events.event({ tabId: 7 }, "Network.responseReceived", {
-      requestId: String(id), response: { status: 200, headers: { "Content-Type": "text/plain" } },
+      requestId: String(id),
+      response: { status: 200, headers: { "Content-Type": "text/plain" } },
     });
     events.event({ tabId: 7 }, "Network.loadingFinished", { requestId: String(id) });
   };
   return {
-    calls, stored, events, message, entry,
-    setTab: (id) => { tabId = id; },
-    setEnableFailure: (value) => { rejectEnable = value; },
-    setUploadFailure: (value) => { rejectUpload = value; },
-    setLostResponse: (value) => { loseResponse = value; },
+    calls,
+    stored,
+    events,
+    message,
+    entry,
+    setTab: (id) => {
+      tabId = id;
+    },
+    setEnableFailure: (value) => {
+      rejectEnable = value;
+    },
+    setUploadFailure: (value) => {
+      rejectUpload = value;
+    },
+    setLostResponse: (value) => {
+      loseResponse = value;
+    },
   };
 }
 
@@ -160,16 +205,16 @@ test("each capture gets a new group and previously queued records keep their ori
   assert.equal(entries[1].captureId, second);
 });
 
-
-
 test("Chrome CDP response header objects are ingested and normalized", async () => {
   const x = fixture();
   await x.message("start");
   x.events.event({ tabId: 7 }, "Network.requestWillBeSent", {
-    requestId: "cdp-headers", request: { method: "GET", url: "https://example.test/headers", headers: { Accept: "text/plain" } },
+    requestId: "cdp-headers",
+    request: { method: "GET", url: "https://example.test/headers", headers: { Accept: "text/plain" } },
   });
   x.events.event({ tabId: 7 }, "Network.responseReceived", {
-    requestId: "cdp-headers", response: { status: 201, headers: { "Content-Type": "text/plain", "X-Trace": "ok" } },
+    requestId: "cdp-headers",
+    response: { status: 201, headers: { "Content-Type": "text/plain", "X-Trace": "ok" } },
   });
   x.events.event({ tabId: 7 }, "Network.loadingFinished", { requestId: "cdp-headers" });
   await x.message("stop");
@@ -185,20 +230,22 @@ test("stop retains requests without terminal events, without inventing successfu
   await x.message("start");
   for (const requestId of ["no-headers", "headers-seen"]) {
     x.events.event({ tabId: 7 }, "Network.requestWillBeSent", {
-      requestId, request: { method: "POST", url: `https://example.test/${requestId}`, headers: {}, postData: "started" },
+      requestId,
+      request: { method: "POST", url: `https://example.test/${requestId}`, headers: {}, postData: "started" },
     });
   }
   x.events.event({ tabId: 7 }, "Network.responseReceived", {
-    requestId: "headers-seen", response: { status: 202, headers: { "Content-Type": "text/plain" } },
+    requestId: "headers-seen",
+    response: { status: 202, headers: { "Content-Type": "text/plain" } },
   });
   const stopped = await x.message("stop");
   assert.equal(stopped.queued, 0);
   const entries = x.calls.uploads.flat();
   assert.equal(entries.length, 2);
-  assert.equal(entries.find(e => e.exchangeId === "no-headers").status, 0);
-  assert.equal(entries.find(e => e.exchangeId === "headers-seen").status, 202);
-  assert.ok(entries.every(e => e.responseBody === ""));
-  assert.ok(entries.every(e => e.requestBody === "started"));
+  assert.equal(entries.find((e) => e.exchangeId === "no-headers").status, 0);
+  assert.equal(entries.find((e) => e.exchangeId === "headers-seen").status, 202);
+  assert.ok(entries.every((e) => e.responseBody === ""));
+  assert.ok(entries.every((e) => e.requestBody === "started"));
   assert.equal((await x.message("getState")).ingested, 2);
 });
 
@@ -206,10 +253,11 @@ test("unexpected debugger detach also retains requests still in flight", async (
   const x = fixture();
   await x.message("start");
   x.events.event({ tabId: 7 }, "Network.requestWillBeSent", {
-    requestId: "detached", request: { method: "GET", url: "https://example.test/pending", headers: {} },
+    requestId: "detached",
+    request: { method: "GET", url: "https://example.test/pending", headers: {} },
   });
   x.events.detach({ tabId: 7 });
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(x.calls.uploads.flat().length, 1);
   assert.equal(x.calls.uploads.flat()[0].status, 0);
   assert.equal(x.calls.uploads.flat()[0].exchangeId, "detached");
@@ -221,10 +269,12 @@ test("failed network requests are recorded with unobserved status rather than si
   await x.message("start");
   const id = (await x.message("getState")).captureId;
   x.events.event({ tabId: 7 }, "Network.requestWillBeSent", {
-    requestId: "failed-1", request: { method: "GET", url: "https://example.test/offline", headers: {} },
+    requestId: "failed-1",
+    request: { method: "GET", url: "https://example.test/offline", headers: {} },
   });
   x.events.event({ tabId: 7 }, "Network.loadingFailed", {
-    requestId: "failed-1", errorText: "net::ERR_CONNECTION_REFUSED",
+    requestId: "failed-1",
+    errorText: "net::ERR_CONNECTION_REFUSED",
   });
   const stopped = await x.message("stop");
   assert.equal(stopped.ok, true);

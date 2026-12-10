@@ -299,7 +299,7 @@ export default function SharedBrowserPage() {
       </div>
 
       {!status.enabled && (
-        <div className="rounded-lg border p-4 text-sm text-muted-foreground">
+        <div className="text-muted-foreground rounded-lg border p-4 text-sm">
           {t(
             "The shared browser is turned off on this server (-shared-browser=false). Each agent run uses a private headless browser instead.",
           )}
@@ -425,8 +425,8 @@ export default function SharedBrowserPage() {
           role="application"
           aria-label={t("Shared browser view")}
           className={cn(
-            "relative overflow-hidden rounded-lg border bg-muted/30 outline-none",
-            status.operator ? "ring-2 ring-amber-500/70" : "focus:ring-2 focus:ring-ring",
+            "bg-muted/30 relative overflow-hidden rounded-lg border outline-none",
+            status.operator ? "ring-2 ring-amber-500/70" : "focus:ring-ring focus:ring-2",
           )}
           onKeyDown={onKey("keyDown")}
           onKeyUp={onKey("keyUp")}
@@ -449,7 +449,7 @@ export default function SharedBrowserPage() {
             />
           ) : (
             <div
-              className="flex w-full flex-col items-center justify-center gap-3 p-8 text-center text-sm text-muted-foreground"
+              className="text-muted-foreground flex w-full flex-col items-center justify-center gap-3 p-8 text-center text-sm"
               style={{ aspectRatio: `${status.width} / ${status.height}` }}
             >
               <GlobeIcon className="size-10 opacity-40" />

@@ -58,7 +58,7 @@ function fmtTime(ts: string) {
 function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-3 py-2.5">
-      <span className="shrink-0 pt-0.5 text-xs text-muted-foreground">{label}</span>
+      <span className="text-muted-foreground shrink-0 pt-0.5 text-xs">{label}</span>
       <div className="flex min-w-0 flex-col items-end gap-1 text-right text-sm">{children}</div>
     </div>
   );
@@ -159,7 +159,7 @@ function FindingDetailInner() {
   return (
     <Tabs value={tab} onValueChange={setTab} className="flex flex-1 flex-col gap-0">
       {/* Sticky header */}
-      <header className="sticky top-0 z-10 flex flex-col gap-2 border-b bg-background/95 px-4 py-2.5 backdrop-blur lg:px-6">
+      <header className="bg-background/95 sticky top-0 z-10 flex flex-col gap-2 border-b px-4 py-2.5 backdrop-blur lg:px-6">
         <div className="flex flex-wrap items-center gap-2">
           <SidebarTrigger className="-ml-1" />
           <Button asChild variant="ghost" size="icon" className="size-7">
@@ -167,11 +167,11 @@ function FindingDetailInner() {
               <ArrowLeftIcon />
             </Link>
           </Button>
-          <ShieldAlertIcon className="size-4 text-muted-foreground" />
+          <ShieldAlertIcon className="text-muted-foreground size-4" />
           <h1 className="max-w-md truncate text-sm font-semibold" title={title}>
             {title}
           </h1>
-          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">#{finding.id}</code>
+          <code className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono text-xs">#{finding.id}</code>
           <Separator orientation="vertical" className="mx-1 h-4" />
           <StatusBadge domain="severity" value={finding.severity} dot />
           <StatusBadge domain="finding" value={finding.status} dot />
@@ -216,7 +216,7 @@ function FindingDetailInner() {
                       <pre className="font-mono text-xs whitespace-pre-wrap">{finding.evidence}</pre>
                     </ScrollToEndArea>
                   ) : (
-                    <p className="text-sm text-muted-foreground">{t("(no evidence)")}</p>
+                    <p className="text-muted-foreground text-sm">{t("(no evidence)")}</p>
                   )}
                 </CardContent>
               </Card>
@@ -269,7 +269,7 @@ function FindingDetailInner() {
                       <Markdown text={finding.report} />
                     </ScrollToEndArea>
                   ) : (
-                    <p className="text-sm text-muted-foreground">{t("No detailed report yet.")}</p>
+                    <p className="text-muted-foreground text-sm">{t("No detailed report yet.")}</p>
                   )}
                 </CardContent>
               </Card>
@@ -283,7 +283,7 @@ function FindingDetailInner() {
               <CardContent className="divide-y">
                 {/* Vulnerability ID */}
                 <FieldRow label={t("Vulnerability ID")}>
-                  <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                  <code className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono text-xs">
                     #{finding.id}
                   </code>
                 </FieldRow>
@@ -361,7 +361,7 @@ function FindingDetailInner() {
                   <FieldRow label={t("Verification")}>
                     <VerificationBadge finding={finding} />
                     {finding.verification_status !== "verified" && finding.verification_note?.trim() && (
-                      <p className="whitespace-pre-wrap break-words text-muted-foreground text-xs">
+                      <p className="text-muted-foreground text-xs break-words whitespace-pre-wrap">
                         {finding.verification_note}
                       </p>
                     )}
@@ -371,7 +371,7 @@ function FindingDetailInner() {
                 {/* Vulnerability type */}
                 <FieldRow label={t("Vulnerability type")}>
                   {finding.vulnclass ? (
-                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{finding.vulnclass}</code>
+                    <code className="bg-muted rounded px-1.5 py-0.5 font-mono text-xs">{finding.vulnclass}</code>
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}
@@ -384,7 +384,7 @@ function FindingDetailInner() {
                       {finding.assets.map((a) => (
                         <code
                           key={a.id}
-                          className="max-w-[16rem] truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs"
+                          className="bg-muted max-w-[16rem] truncate rounded px-1.5 py-0.5 font-mono text-xs"
                           title={`${a.type} · ${a.label}`}
                         >
                           {a.label}
@@ -401,7 +401,7 @@ function FindingDetailInner() {
                   {finding.task_id ? (
                     <Link
                       href={`/function/tasks/detail?id=${finding.task_id}`}
-                      className="inline-flex max-w-[16rem] items-center gap-1 text-primary hover:underline"
+                      className="text-primary inline-flex max-w-[16rem] items-center gap-1 hover:underline"
                       title={finding.task_description}
                     >
                       <span className="truncate">{finding.task_description || `#${finding.task_id}`}</span>

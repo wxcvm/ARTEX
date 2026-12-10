@@ -1,6 +1,6 @@
+import { resolveSignInDestination, shouldClearSession } from "./auth-flow.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveSignInDestination, shouldClearSession } from "./auth-flow.ts";
 
 test("wrong sign-in or current password does not reset the session or reload the form", () => {
   assert.equal(shouldClearSession("/auth/login", 401, "Incorrect username or password", null, null), false);
@@ -14,22 +14,56 @@ test("a genuine protected 401 clears only the session that issued the request", 
 });
 
 test("a model status error falls back to the guide only for the current session", async () => {
-  assert.equal(await resolveSignInDestination("current", () => "current", async () => ({ configured: true })), "/function/tasks");
-  assert.equal(await resolveSignInDestination("current", () => "current", async () => ({ configured: false })), "/welcome");
-  assert.equal(await resolveSignInDestination("current", () => "current", async () => { throw new Error("Offline"); }), "/welcome");
+  assert.equal(
+    await resolveSignInDestination(
+      "current",
+      () => "current",
+      async () => ({ configured: true }),
+    ),
+    "/function/tasks",
+  );
+  assert.equal(
+    await resolveSignInDestination(
+      "current",
+      () => "current",
+      async () => ({ configured: false }),
+    ),
+    "/welcome",
+  );
+  assert.equal(
+    await resolveSignInDestination(
+      "current",
+      () => "current",
+      async () => {
+        throw new Error("Offline");
+      },
+    ),
+    "/welcome",
+  );
   let token = "expired";
-  assert.equal(await resolveSignInDestination("expired", () => token, async () => {
-    token = null;
-    throw new Error("Unauthorized");
-  }), null);
+  assert.equal(
+    await resolveSignInDestination(
+      "expired",
+      () => token,
+      async () => {
+        token = null;
+        throw new Error("Unauthorized");
+      },
+    ),
+    null,
+  );
 });
 
 test("a late success for a replaced session does not navigate", async () => {
   let token = "old";
-  const destination = resolveSignInDestination("old", () => token, async () => {
-    await Promise.resolve();
-    return { configured: true };
-  });
+  const destination = resolveSignInDestination(
+    "old",
+    () => token,
+    async () => {
+      await Promise.resolve();
+      return { configured: true };
+    },
+  );
   token = "new";
   assert.equal(await destination, null);
 });

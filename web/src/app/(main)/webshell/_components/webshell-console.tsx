@@ -24,7 +24,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -83,7 +82,7 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
   const [saved, setSaved] = React.useState<WebshellCommand[]>([]);
   const [histIdx, setHistIdx] = React.useState(-1);
   const [histOpen, setHistOpen] = React.useState(false);
-  const [histTick, setHistTick] = React.useState(0);
+  const [_histTick, setHistTick] = React.useState(0);
 
   React.useEffect(() => {
     setHistory([]);
@@ -94,7 +93,7 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
     setPath(row.target_os === "windows" ? "C:\\" : "/");
     setMode(row.exec_blocked ? "php" : "shell");
     // 换马时重置工作台状态（终端历史/文件路径）
-  }, [row.id, row.target_os]);
+  }, [row.target_os, row.exec_blocked]);
 
   // 命令历史从服务端加载（刷新/换设备后仍在）。
   React.useEffect(() => {
@@ -108,7 +107,7 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
     return () => {
       alive = false;
     };
-  }, [row.id, histTick]);
+  }, [row.id]);
 
   async function run() {
     const c = cmd.trim();
@@ -208,7 +207,9 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
 
   async function uploadFile(file: File) {
     if (file.size > uploadLimit) {
-      toast.error(`文件 ${fmtBytes(file.size)} 超过上限 ${fmtBytes(uploadLimit)}${rateLimited ? "（该协议 4 秒/请求，按块排队）" : ""}`);
+      toast.error(
+        `文件 ${fmtBytes(file.size)} 超过上限 ${fmtBytes(uploadLimit)}${rateLimited ? "（该协议 4 秒/请求，按块排队）" : ""}`,
+      );
       return;
     }
     setUploading(true);
@@ -228,7 +229,9 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
 
   async function downloadFile(p: string, size?: number) {
     if (size && size > downloadLimit) {
-      toast.error(`文件 ${fmtBytes(size)} 超过下载上限 ${fmtBytes(downloadLimit)}${rateLimited ? "（该协议 4 秒/请求）" : ""}`);
+      toast.error(
+        `文件 ${fmtBytes(size)} 超过下载上限 ${fmtBytes(downloadLimit)}${rateLimited ? "（该协议 4 秒/请求）" : ""}`,
+      );
       return;
     }
     setFileBusy(true);
@@ -257,7 +260,7 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
 
   async function makeDir() {
     const name = window.prompt("新建目录（相对当前路径）", "newdir");
-    if (!name || !name.trim()) return;
+    if (!name?.trim()) return;
     const target = joinPath(path, name.trim(), true, sep);
     setFileBusy(true);
     try {
@@ -274,7 +277,7 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
   async function renameEntry(p: string) {
     const oldName = p.split(/[\\/]/).pop() || p;
     const name = window.prompt("重命名为", oldName);
-    if (!name || !name.trim() || name.trim() === oldName) return;
+    if (!name?.trim() || name.trim() === oldName) return;
     const target = joinPath(dirOf(p), name.trim(), true, sep);
     setFileBusy(true);
     try {
@@ -339,12 +342,12 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
                 <div key={i} className="flex flex-col gap-0.5">
                   <div className="flex items-center gap-1.5 text-emerald-400">
                     <span className="shrink-0">$</span>
-                    <span className="min-w-0 whitespace-pre-wrap break-all">{h.cmd}</span>
-                    <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">{h.ms}ms</span>
+                    <span className="min-w-0 break-all whitespace-pre-wrap">{h.cmd}</span>
+                    <span className="text-muted-foreground ml-auto shrink-0 text-[10px]">{h.ms}ms</span>
                   </div>
                   <pre
                     className={cn(
-                      "m-0 max-h-72 overflow-auto whitespace-pre-wrap break-all",
+                      "m-0 max-h-72 overflow-auto break-all whitespace-pre-wrap",
                       h.ok ? "text-foreground/90" : "text-rose-400",
                     )}
                   >
@@ -360,14 +363,19 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
             <div className="flex items-center gap-2 border-b px-3 py-1.5 text-xs">
               <span className="font-medium">执行历史</span>
               <span className="text-muted-foreground">最近 {saved.length} 条</span>
-              <Button size="sm" variant="ghost" className="ml-auto h-6 px-2 text-xs" onClick={() => void clearHistory()}>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="ml-auto h-6 px-2 text-xs"
+                onClick={() => void clearHistory()}
+              >
                 <Trash2Icon className="size-3" />
                 清空
               </Button>
             </div>
             <ScrollArea className="h-32">
               {saved.length === 0 ? (
-                <div className="p-3 text-xs text-muted-foreground">暂无历史。</div>
+                <div className="text-muted-foreground p-3 text-xs">暂无历史。</div>
               ) : (
                 <div className="flex flex-col">
                   {saved.map((h) => (
@@ -378,11 +386,13 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
                         setCmd(h.command);
                         setHistOpen(false);
                       }}
-                      className="flex items-center gap-2 border-b px-3 py-1.5 text-left text-xs last:border-b-0 hover:bg-accent/50"
+                      className="hover:bg-accent/50 flex items-center gap-2 border-b px-3 py-1.5 text-left text-xs last:border-b-0"
                     >
-                      <span className="w-24 shrink-0 text-[10px] text-muted-foreground">{fmtStamp(h.created_at)}</span>
-                      <span className={cn("min-w-0 flex-1 truncate font-mono", !h.ok && "text-rose-400")}>{h.command}</span>
-                      <span className="shrink-0 text-[10px] text-muted-foreground">{h.ms}ms</span>
+                      <span className="text-muted-foreground w-24 shrink-0 text-[10px]">{fmtStamp(h.created_at)}</span>
+                      <span className={cn("min-w-0 flex-1 truncate font-mono", !h.ok && "text-rose-400")}>
+                        {h.command}
+                      </span>
+                      <span className="text-muted-foreground shrink-0 text-[10px]">{h.ms}ms</span>
                     </button>
                   ))}
                 </div>
@@ -401,7 +411,10 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
               type="button"
               onClick={() => setMode("shell")}
               disabled={running}
-              className={cn("px-2 py-1 text-xs", mode === "shell" ? "bg-primary text-primary-foreground" : "hover:bg-accent")}
+              className={cn(
+                "px-2 py-1 text-xs",
+                mode === "shell" ? "bg-primary text-primary-foreground" : "hover:bg-accent",
+              )}
             >
               Shell
             </button>
@@ -409,7 +422,10 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
               type="button"
               onClick={() => setMode("php")}
               disabled={running}
-              className={cn("px-2 py-1 text-xs", mode === "php" ? "bg-primary text-primary-foreground" : "hover:bg-accent")}
+              className={cn(
+                "px-2 py-1 text-xs",
+                mode === "php" ? "bg-primary text-primary-foreground" : "hover:bg-accent",
+              )}
             >
               PHP
             </button>
@@ -464,11 +480,7 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
               ))}
             </SelectContent>
           </Select>
-          <Button
-            variant="outline"
-            onClick={() => setHistOpen((v) => !v)}
-            title="服务端持久化的执行历史（↑/↓ 可翻）"
-          >
+          <Button variant="outline" onClick={() => setHistOpen((v) => !v)} title="服务端持久化的执行历史（↑/↓ 可翻）">
             <HistoryIcon className="size-3.5" />
             历史{saved.length > 0 ? ` ${saved.length}` : ""}
           </Button>
@@ -525,9 +537,9 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
         <Card className="max-h-64 min-h-24 overflow-hidden p-0">
           <ScrollArea className="h-full">
             {entries === null ? (
-              <div className="p-3 text-xs text-muted-foreground">填路径后点「列出」。</div>
+              <div className="text-muted-foreground p-3 text-xs">填路径后点「列出」。</div>
             ) : entries.length === 0 ? (
-              <div className="p-3 text-xs text-muted-foreground">空目录。</div>
+              <div className="text-muted-foreground p-3 text-xs">空目录。</div>
             ) : (
               <div className="flex flex-col">
                 {entries.map((ent) => (
@@ -535,7 +547,7 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
                     key={ent.name}
                     role="button"
                     tabIndex={0}
-                    className="flex cursor-pointer items-center gap-2 border-b px-3 py-1.5 text-left text-xs last:border-b-0 hover:bg-accent/50"
+                    className="hover:bg-accent/50 flex cursor-pointer items-center gap-2 border-b px-3 py-1.5 text-left text-xs last:border-b-0"
                     onClick={() =>
                       ent.is_dir
                         ? void listDir(joinPath(path, ent.name, true, sep))
@@ -553,7 +565,7 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
                     {ent.is_dir ? (
                       <FolderIcon className="size-3.5 shrink-0 text-amber-400" />
                     ) : (
-                      <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                      <FileIcon className="text-muted-foreground size-3.5 shrink-0" />
                     )}
                     <span className="min-w-0 flex-1 truncate font-mono">{ent.name}</span>
                     {!ent.is_dir && (
@@ -565,7 +577,7 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
                       <button
                         type="button"
                         title="下载"
-                        className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground"
+                        className="text-muted-foreground hover:bg-background hover:text-foreground shrink-0 rounded p-0.5"
                         onClick={(e) => {
                           e.stopPropagation();
                           void downloadFile(joinPath(path, ent.name, false, sep), ent.size);
@@ -577,7 +589,7 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
                     <button
                       type="button"
                       title="重命名"
-                      className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground"
+                      className="text-muted-foreground hover:bg-background hover:text-foreground shrink-0 rounded p-0.5"
                       onClick={(e) => {
                         e.stopPropagation();
                         void renameEntry(joinPath(path, ent.name, true, sep));
@@ -588,7 +600,7 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
                     <button
                       type="button"
                       title="删除"
-                      className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-background hover:text-destructive"
+                      className="text-muted-foreground hover:bg-background hover:text-destructive shrink-0 rounded p-0.5"
                       onClick={(e) => {
                         e.stopPropagation();
                         void deleteEntry(joinPath(path, ent.name, true, sep), ent.is_dir);
@@ -618,7 +630,7 @@ export function WebShellConsole({ row, onChanged }: { row: WebShellRow; onChange
           </Button>
         </div>
         {fileNote && <div className="text-xs text-amber-500">{fileNote}</div>}
-        <div className="text-[11px] text-muted-foreground">
+        <div className="text-muted-foreground text-[11px]">
           上传上限 {fmtBytes(uploadLimit)} / 下载上限 {fmtBytes(downloadLimit)}
           {rateLimited ? "（该协议 4 秒/请求，按 64KB 分块排队，大文件会很慢）" : ""}
         </div>

@@ -38,7 +38,7 @@ export default function AssetSyncPage() {
   return (
     <div className="p-4 md:p-6">
       <div className="mb-4">
-        <h1 className="font-semibold text-xl">{t("Asset sync")}</h1>
+        <h1 className="text-xl font-semibold">{t("Asset sync")}</h1>
         <p className="text-muted-foreground text-sm">{t("Sync assets into the store from external data sources")}</p>
       </div>
       <Tabs defaultValue="scopesentry">
@@ -79,7 +79,7 @@ function ScopeSentryPanel() {
         <SyncWorkbench />
       ) : (
         <Card>
-          <CardContent className="py-8 text-center text-muted-foreground text-sm">
+          <CardContent className="text-muted-foreground py-8 text-center text-sm">
             {t("Once the data source is ready, you can pick projects / tasks to sync.")}
           </CardContent>
         </Card>
@@ -159,12 +159,12 @@ function DataSourceCard({
         ) : (
           <>
             {!status.configured && (
-              <p className="text-amber-600 text-sm dark:text-amber-500">
+              <p className="text-sm text-amber-600 dark:text-amber-500">
                 {t("The data source is created but not configured; fill in the MCP URL and API key, then enable it.")}
               </p>
             )}
             {status.configured && !status.enabled && (
-              <p className="text-amber-600 text-sm dark:text-amber-500">
+              <p className="text-sm text-amber-600 dark:text-amber-500">
                 {t("The data source is configured but not enabled; it will be enabled automatically on save.")}
               </p>
             )}
@@ -276,7 +276,7 @@ function SyncWorkbench() {
     if (loading) {
       return (
         <TableRow>
-          <TableCell colSpan={4} className="py-8 text-center text-muted-foreground text-sm">
+          <TableCell colSpan={4} className="text-muted-foreground py-8 text-center text-sm">
             {t("Loading…")}
           </TableCell>
         </TableRow>
@@ -285,7 +285,7 @@ function SyncWorkbench() {
     if (rows.length === 0) {
       return (
         <TableRow>
-          <TableCell colSpan={4} className="py-8 text-center text-muted-foreground text-sm">
+          <TableCell colSpan={4} className="text-muted-foreground py-8 text-center text-sm">
             {t("No data")}
           </TableCell>
         </TableRow>
@@ -354,7 +354,7 @@ function SyncWorkbench() {
 
         {/* Asset types + options */}
         <div className="flex flex-wrap items-center gap-4">
-          <span className="font-medium text-sm">{t("Assets to sync:")}</span>
+          <span className="text-sm font-medium">{t("Assets to sync:")}</span>
           {ASSET_TYPES.map((t) => (
             <label key={t.key} htmlFor={`at-${t.key}`} className="flex items-center gap-1.5 text-sm">
               <Checkbox
@@ -380,7 +380,7 @@ function SyncWorkbench() {
         {/* Search + actions */}
         <div className="flex items-center gap-2">
           <div className="relative max-w-xs flex-1">
-            <SearchIcon className="absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <SearchIcon className="text-muted-foreground absolute top-1/2 left-2 size-4 -translate-y-1/2" />
             <Input
               className="pl-8"
               placeholder={dimension === "project" ? t("Search project names") : t("Search task names")}
@@ -465,7 +465,7 @@ function SyncResult({ result }: { result: Awaited<ReturnType<typeof api.ssSync>>
   const synced = result.synced ?? {};
   const labels: Record<string, string> = { subdomain: t("Subdomain"), service: t("Service"), app: t("App"), ip: "IP" };
   return (
-    <div className="space-y-2 rounded-md border bg-muted/40 p-3 text-sm">
+    <div className="bg-muted/40 space-y-2 rounded-md border p-3 text-sm">
       <div className="flex flex-wrap gap-3">
         {Object.entries(synced).map(([k, v]) => (
           <Badge key={k} variant="secondary">
@@ -486,7 +486,7 @@ function SyncResult({ result }: { result: Awaited<ReturnType<typeof api.ssSync>>
         </ul>
       )}
       {result.errors && result.errors.length > 0 && (
-        <ul className="list-inside list-disc text-destructive">
+        <ul className="text-destructive list-inside list-disc">
           {result.errors.slice(0, 20).map((em) => (
             <li key={em}>{em}</li>
           ))}

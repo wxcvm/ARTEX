@@ -1,6 +1,6 @@
+import { reportLibraryView, reportOffsetAfterDeletion } from "./report-library-state.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { reportLibraryView, reportOffsetAfterDeletion } from "./report-library-state.ts";
 
 const ready = { key: "all:0", revision: 0, status: "ready", items: ["report-1"] };
 

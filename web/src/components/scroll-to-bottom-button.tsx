@@ -226,7 +226,7 @@ export function ScrollToBottomButton({
       aria-label={t("Scroll to end")}
       title={t("Scroll to end")}
       className={cn(
-        "absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full bg-background/95 shadow-md backdrop-blur-sm hover:bg-muted",
+        "bg-background/95 hover:bg-muted absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full shadow-md backdrop-blur-sm",
         className,
       )}
     >

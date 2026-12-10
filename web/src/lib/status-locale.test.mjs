@@ -1,6 +1,7 @@
+import { statusLabel, statusMeta } from "./status.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { statusLabel, statusMeta } from "./status.ts";
+
 test("status presentation follows the locale without changing existing semantics", () => {
   assert.equal(statusLabel("task", "running"), "运行中");
   assert.equal(statusLabel("task", "running", "en"), "Running");

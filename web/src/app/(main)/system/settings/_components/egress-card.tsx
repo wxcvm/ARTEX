@@ -15,22 +15,20 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import {
+  activateEgressProxy,
+  createEgressProxy,
+  deleteEgressProxy,
   EGRESS_CHANGED_EVENT,
   type EgressCheck,
   type EgressProxyList,
   type EgressReport,
-  activateEgressProxy,
-  createEgressProxy,
-  deleteEgressProxy,
   listEgressProxies,
   maskProxy,
   notifyEgressChanged,
   readEgressSettings,
   saveEgressVisibility,
   testEgressProxy,
-  updateEgressProxy,
 } from "@/lib/egress";
 import { cn } from "@/lib/utils";
 
@@ -99,8 +97,8 @@ function Warnings({ warnings }: { warnings: string[] }) {
 }
 
 export function EgressCard({ globalProxy, loaded }: { globalProxy: string; loaded: boolean }) {
-  const [enabled, setEnabled] = React.useState(false);
-  const [savingEnabled, setSavingEnabled] = React.useState(false);
+  const [_enabled, setEnabled] = React.useState(false);
+  const [_savingEnabled, setSavingEnabled] = React.useState(false);
   const [testing, setTesting] = React.useState(false);
   const [report, setReport] = React.useState<EgressReport | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -118,7 +116,7 @@ export function EgressCard({ globalProxy, loaded }: { globalProxy: string; loade
     };
   }, []);
 
-  const toggleEnabled = (next: boolean) => {
+  const _toggleEnabled = (next: boolean) => {
     setSavingEnabled(true);
     saveEgressVisibility(next)
       .then((state) => {
@@ -127,7 +125,7 @@ export function EgressCard({ globalProxy, loaded }: { globalProxy: string; loade
         notifyEgressChanged();
         toast.success(state.enabled ? "已在顶栏显示出口 IP" : "已关闭顶栏出口 IP 显示");
       })
-      .catch((e) => toast.error("保存顶栏出口 IP 设置失败：" + (e as Error).message))
+      .catch((e) => toast.error(`保存顶栏出口 IP 设置失败：${(e as Error).message}`))
       .finally(() => setSavingEnabled(false));
   };
 
@@ -144,7 +142,7 @@ export function EgressCard({ globalProxy, loaded }: { globalProxy: string; loade
       .catch((e) => {
         setReport(null);
         setError((e as Error).message);
-        toast.error("出口探测失败：" + (e as Error).message);
+        toast.error(`出口探测失败：${(e as Error).message}`);
       })
       .finally(() => setTesting(false));
   };
@@ -328,7 +326,7 @@ function EgressProxyPicker({ globalProxy, onSwitched }: { globalProxy: string; o
                     ) : null}
                     {busy === item.id ? <Loader2Icon className="size-3 animate-spin" /> : null}
                   </span>
-                  <span className="mt-0.5 block truncate font-mono text-muted-foreground text-xs">
+                  <span className="text-muted-foreground mt-0.5 block truncate font-mono text-xs">
                     {item.url.trim() ? maskProxy(item.url) : "直连（不使用代理）"}
                     {item.note ? ` · ${item.note}` : ""}
                   </span>

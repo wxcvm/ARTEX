@@ -108,7 +108,7 @@ export function NoiseProfileCard() {
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-4">
-          <Label htmlFor="noise-profile" className="text-sm font-normal text-muted-foreground">
+          <Label htmlFor="noise-profile" className="text-muted-foreground text-sm font-normal">
             {t("Profile")}
           </Label>
           <Select
@@ -140,7 +140,7 @@ export function NoiseProfileCard() {
         )}
         {current && <p className="text-muted-foreground text-xs">{current.limits}</p>}
         <div className="flex items-center justify-between gap-4">
-          <span className="font-medium text-sm">
+          <span className="text-sm font-medium">
             {status && reading.state !== "ready" ? t("Last available host counters") : t("Hosts, current minute")}
           </span>
           <Button variant="outline" size="sm" onClick={refresh} disabled={loading || saving}>

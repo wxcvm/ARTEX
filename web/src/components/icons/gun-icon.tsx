@@ -17,36 +17,34 @@ import type { LucideIcon } from "lucide-react";
  *
  * 导出时断言成 LucideIcon，这样可以直接塞进 sidebar-items 的 icon 字段。
  */
-const GunIconImpl = React.forwardRef<SVGSVGElement, React.SVGProps<SVGSVGElement>>(
-  (props, ref) => (
-    <svg
-      ref={ref}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      {/* 枪管 */}
-      <path d="M2 10h18" />
-      {/* 枪口 */}
-      <path d="M20 9v2" />
-      {/* 机匣（枪身） */}
-      <path d="M8 10v4h9v-4" />
-      {/* 握把 */}
-      <path d="M12 14l-1.5 6" />
-      {/* 枪托 */}
-      <path d="M8 14l-4 3" />
-      {/* 瞄具 */}
-      <path d="M10 10V7" />
-    </svg>
-  ),
-);
+const GunIconImpl = React.forwardRef<SVGSVGElement, React.SVGProps<SVGSVGElement>>((props, ref) => (
+  <svg
+    ref={ref}
+    xmlns="http://www.w3.org/2000/svg"
+    width="24"
+    height="24"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    {...props}
+  >
+    {/* 枪管 */}
+    <path d="M2 10h18" />
+    {/* 枪口 */}
+    <path d="M20 9v2" />
+    {/* 机匣（枪身） */}
+    <path d="M8 10v4h9v-4" />
+    {/* 握把 */}
+    <path d="M12 14l-1.5 6" />
+    {/* 枪托 */}
+    <path d="M8 14l-4 3" />
+    {/* 瞄具 */}
+    <path d="M10 10V7" />
+  </svg>
+));
 GunIconImpl.displayName = "GunIcon";
 
 export const GunIcon = GunIconImpl as unknown as LucideIcon;

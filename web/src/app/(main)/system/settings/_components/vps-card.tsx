@@ -183,7 +183,8 @@ export function VPSCard() {
   };
 
   const remove = (v: VPSHost) => {
-    if (!window.confirm(`删除 VPS「${v.label || v.host}」？\n（只删平台里的登记与托管的私钥，不动那台机器上的东西）`)) return;
+    if (!window.confirm(`删除 VPS「${v.label || v.host}」？\n（只删平台里的登记与托管的私钥，不动那台机器上的东西）`))
+      return;
     setBusyID(v.id);
     api
       .vpsDelete(v.id)
@@ -203,9 +204,9 @@ export function VPSCard() {
           VPS（跳板 / 监听宿主）
         </CardTitle>
         <CardDescription>
-          agent 经 <b>vps_exec</b> 工具在选定 VPS 上执行命令（frps / 反弹监听 / 代理出口），
-          ssh 密钥平台托管、不进模型上下文。登记后 <b>worker / 渗透测试 / 内网横向</b> 自动可见。
-          回调 / 监听地址优先用 VPS IP。
+          agent 经 <b>vps_exec</b> 工具在选定 VPS 上执行命令（frps / 反弹监听 / 代理出口）， ssh
+          密钥平台托管、不进模型上下文。登记后 <b>worker / 渗透测试 / 内网横向</b> 自动可见。 回调 / 监听地址优先用 VPS
+          IP。
           {callbackHost && (
             <>
               <br />
@@ -262,23 +263,13 @@ export function VPSCard() {
                   ) : null}
                 </div>
                 <div className="ml-auto flex items-center gap-1.5">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={busyID === v.id}
-                    onClick={() => check(v)}
-                  >
+                  <Button size="sm" variant="outline" disabled={busyID === v.id} onClick={() => check(v)}>
                     <RefreshCwIcon /> 测试
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => openEdit(v)}>
                     编辑
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busyID === v.id}
-                    onClick={() => remove(v)}
-                  >
+                  <Button size="sm" variant="ghost" disabled={busyID === v.id} onClick={() => remove(v)}>
                     <TrashIcon /> 删除
                   </Button>
                 </div>
@@ -310,11 +301,7 @@ export function VPSCard() {
             <div className="grid gap-1.5">
               <Label>类型</Label>
               <div className="flex items-center gap-1.5">
-                <Button
-                  size="sm"
-                  variant={kind === "ssh" ? "default" : "outline"}
-                  onClick={() => switchKind("ssh")}
-                >
+                <Button size="sm" variant={kind === "ssh" ? "default" : "outline"} onClick={() => switchKind("ssh")}>
                   SSH 跳板
                 </Button>
                 <Button
@@ -343,12 +330,7 @@ export function VPSCard() {
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-2 grid gap-1.5">
                 <Label htmlFor="vps-host">主机（IP / 域名）</Label>
-                <Input
-                  id="vps-host"
-                  value={host}
-                  onChange={(e) => setHost(e.target.value)}
-                  placeholder="1.2.3.4"
-                />
+                <Input id="vps-host" value={host} onChange={(e) => setHost(e.target.value)} placeholder="1.2.3.4" />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="vps-port">端口</Label>
@@ -380,7 +362,9 @@ export function VPSCard() {
                 <div className="flex items-center gap-3 border-t pt-3">
                   <Switch id="vps-egress" checked={preferEgress} onCheckedChange={setPreferEgress} />
                   <div className="grid gap-0.5">
-                    <Label htmlFor="vps-egress" className="text-sm">出口优先</Label>
+                    <Label htmlFor="vps-egress" className="text-sm">
+                      出口优先
+                    </Label>
                     <span className="text-muted-foreground text-xs">
                       把它设为平台全局出口（打目标的流量都从它出去）；勾多台时按 id 取第一台
                     </span>
@@ -455,7 +439,9 @@ export function VPSCard() {
                 <div className="flex items-center gap-3 border-t pt-3">
                   <Switch id="vps-prefer" checked={preferCallback} onCheckedChange={setPreferCallback} />
                   <div className="grid gap-0.5">
-                    <Label htmlFor="vps-prefer" className="text-sm">回调优先</Label>
+                    <Label htmlFor="vps-prefer" className="text-sm">
+                      回调优先
+                    </Label>
                     <span className="text-muted-foreground text-xs">
                       反弹 shell / 隧道的回连地址优先用它的 IP（未勾选任何一台时，默认用第一台启用的）
                     </span>
@@ -468,10 +454,7 @@ export function VPSCard() {
             <Button variant="ghost" onClick={() => setOpen(false)}>
               取消
             </Button>
-            <Button
-              disabled={saving || !host.trim() || (kind === "socks5" && !socksUser.trim())}
-              onClick={save}
-            >
+            <Button disabled={saving || !host.trim() || (kind === "socks5" && !socksUser.trim())} onClick={save}>
               {saving ? "保存中…" : "保存"}
             </Button>
           </DialogFooter>

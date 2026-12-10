@@ -130,12 +130,12 @@ export function LayoutControls({
       <PopoverContent side={side} align="end" sideOffset={16} className="max-h-[calc(100svh-1rem)] overflow-y-auto">
         <div className="flex flex-col gap-5">
           <div className="space-y-1.5">
-            <h4 className="font-medium text-sm leading-none">{t("Preferences")}</h4>
+            <h4 className="text-sm leading-none font-medium">{t("Preferences")}</h4>
             <p className="text-muted-foreground text-xs">{t("Customize your dashboard layout preferences.")}</p>
           </div>
           <div className="space-y-3 **:data-[slot=toggle-group]:w-full **:data-[slot=toggle-group-item]:flex-1 **:data-[slot=toggle-group-item]:text-xs">
             <div className="space-y-1">
-              <Label className="font-medium text-xs">{t("Language")}</Label>
+              <Label className="text-xs font-medium">{t("Language")}</Label>
               <Select value={locale} onValueChange={(v: string) => v && setLocale(v as Locale)}>
                 <SelectTrigger size="sm" className="w-full text-xs" aria-label={t("Language")}>
                   <SelectValue placeholder={t("Language")} />
@@ -153,7 +153,7 @@ export function LayoutControls({
             </div>
 
             <div className="space-y-1">
-              <Label className="font-medium text-xs">{t("Theme Preset")}</Label>
+              <Label className="text-xs font-medium">{t("Theme Preset")}</Label>
               <Select value={themePreset} onValueChange={onThemePresetChange}>
                 <SelectTrigger size="sm" className="w-full text-xs">
                   <SelectValue placeholder={t("Preset")} />
@@ -178,7 +178,7 @@ export function LayoutControls({
             </div>
 
             <div className="space-y-1">
-              <Label className="font-medium text-xs">{t("Fonts")}</Label>
+              <Label className="text-xs font-medium">{t("Fonts")}</Label>
               <Select value={font} onValueChange={onFontChange}>
                 <SelectTrigger size="sm" className="w-full text-xs">
                   <SelectValue placeholder={t("Select font")} />
@@ -196,7 +196,7 @@ export function LayoutControls({
             </div>
 
             <div className="space-y-1">
-              <Label className="font-medium text-xs">{t("Theme Mode")}</Label>
+              <Label className="text-xs font-medium">{t("Theme Mode")}</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -218,7 +218,7 @@ export function LayoutControls({
             </div>
 
             <div className="space-y-1">
-              <Label className="font-medium text-xs">{t("Page Layout")}</Label>
+              <Label className="text-xs font-medium">{t("Page Layout")}</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -237,7 +237,7 @@ export function LayoutControls({
             </div>
 
             <div className="space-y-1">
-              <Label className="font-medium text-xs">{t("Navbar Behavior")}</Label>
+              <Label className="text-xs font-medium">{t("Navbar Behavior")}</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -256,7 +256,7 @@ export function LayoutControls({
             </div>
 
             <div className="space-y-1">
-              <Label className="font-medium text-xs">{t("Sidebar Style")}</Label>
+              <Label className="text-xs font-medium">{t("Sidebar Style")}</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -278,7 +278,7 @@ export function LayoutControls({
             </div>
 
             <div className="space-y-1">
-              <Label className="font-medium text-xs">{t("Sidebar Collapse Mode")}</Label>
+              <Label className="text-xs font-medium">{t("Sidebar Collapse Mode")}</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -301,7 +301,7 @@ export function LayoutControls({
             </Button>
           </div>
           {version && (
-            <p className="border-t pt-3 text-center font-medium text-muted-foreground text-xs tabular-nums">
+            <p className="text-muted-foreground border-t pt-3 text-center text-xs font-medium tabular-nums">
               {t("Version · {version}", { version })}
             </p>
           )}

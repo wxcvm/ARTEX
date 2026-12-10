@@ -947,7 +947,7 @@ export const api = {
   intentsPage: (task: string, before = 0, limit = 300) => {
     const q = new URLSearchParams({ limit: String(limit) });
     if (task) q.set("task", task);
-    q.set("before", String(before > 0 ? before : 0));
+    q.set("before", String(Math.max(before, 0)));
     q.set("page", "1"); // marker so the backend returns the paged {items,has_more} shape
     return get<{ items: TaskNode[]; has_more: boolean }>(`/exploration/intents?${q.toString()}`).then((r) => ({
       items: arr(r.items),
@@ -1654,53 +1654,112 @@ export const api = {
     get<{ models: ModelTokenStat[] }>(`/llm/records/by-model?task=${encodeURIComponent(task)}`),
 
   // ---- 0.7.0 fork-only endpoints (merged from main) ----
-    knowledgeSearch: (query: string) => get<{ hits: { id: number; title: string; snippet?: string; category?: string; verified: boolean }[] | null; degraded: boolean }>(`/knowledge?q=${encodeURIComponent(query)}`),
-    knowledgeDocuments: (task: string | undefined, includeGlobal: boolean, q = "", category = "", offset = 0): Promise<KnowledgeDocumentPage> =>
-    MOCK ? Promise.resolve({items: [], has_more: false}) : get<KnowledgeDocumentPage>(`/knowledge/documents?${new URLSearchParams({ ...(task ? { task } : {}), include_global: String(includeGlobal), q, category, offset: String(offset) })}`),
-    knowledgeEmbedding: (): Promise<KnowledgeEmbeddingConfig> =>
-    MOCK ? Promise.resolve({enabled:false,base_url:"",model:""}) : get<KnowledgeEmbeddingConfig>("/knowledge/embedding"),
-    saveKnowledgeEmbedding: (config: KnowledgeEmbeddingConfig) =>
+  knowledgeSearch: (query: string) =>
+    get<{
+      hits: { id: number; title: string; snippet?: string; category?: string; verified: boolean }[] | null;
+      degraded: boolean;
+    }>(`/knowledge?q=${encodeURIComponent(query)}`),
+  knowledgeDocuments: (
+    task: string | undefined,
+    includeGlobal: boolean,
+    q = "",
+    category = "",
+    offset = 0,
+  ): Promise<KnowledgeDocumentPage> =>
+    MOCK
+      ? Promise.resolve({ items: [], has_more: false })
+      : get<KnowledgeDocumentPage>(
+          `/knowledge/documents?${new URLSearchParams({ ...(task ? { task } : {}), include_global: String(includeGlobal), q, category, offset: String(offset) })}`,
+        ),
+  knowledgeEmbedding: (): Promise<KnowledgeEmbeddingConfig> =>
+    MOCK
+      ? Promise.resolve({ enabled: false, base_url: "", model: "" })
+      : get<KnowledgeEmbeddingConfig>("/knowledge/embedding"),
+  saveKnowledgeEmbedding: (config: KnowledgeEmbeddingConfig) =>
     put<KnowledgeEmbeddingConfig>("/knowledge/embedding", config),
-    testKnowledgeEmbedding: (config: KnowledgeEmbeddingConfig) =>
-    post<{ok:boolean;dimension?:number;error?:string}>("/knowledge/embedding/test", config),
-    knowledgeIndex: (id: string, task?: string) =>
-    get<KnowledgeIndexStatus>(`/knowledge/documents/${encodeURIComponent(id)}/index?${new URLSearchParams(task ? {task} : {})}`),
-    buildKnowledgeIndex: (id: string, task?: string, incremental = false) =>
-    post<KnowledgeIndexStatus>(`/knowledge/documents/${encodeURIComponent(id)}/index?${new URLSearchParams({...(task ? {task} : {}),incremental:String(incremental)})}`, {}),
-    pendingKnowledgeIndexes: (task?: string, after = "") =>
-    get<KnowledgeIndexCandidatePage>(`/knowledge/documents/index-pending?${new URLSearchParams({...(task ? {task} : {}),after})}`),
-    knowledgeRetrievals: (task?: string): Promise<KnowledgeRetrieval[]> =>
-    MOCK ? Promise.resolve([]) : get<KnowledgeRetrieval[]>(`/knowledge/retrievals?${new URLSearchParams(task ? {task} : {})}`),
-    knowledgeDocument: (id: string, task?: string, includeGlobal = false) =>
-    get<KnowledgeDocument>(`/knowledge/documents/${encodeURIComponent(id)}?${new URLSearchParams({ ...(task ? { task } : {}), include_global: String(includeGlobal) })}`),
-    saveKnowledgeDocument: (doc: Pick<KnowledgeDocument, "title" | "category" | "content">, task?: string, id?: string) =>
-    id ? put<KnowledgeDocument>(`/knowledge/documents/${encodeURIComponent(id)}?${new URLSearchParams(task ? {task} : {})}`, doc)
-      : post<KnowledgeDocument>(`/knowledge/documents?${new URLSearchParams(task ? {task} : {})}`, doc),
-    deleteKnowledgeDocument: (id: string, task?: string) =>
-    del<{ok: boolean}>(`/knowledge/documents/${encodeURIComponent(id)}?${new URLSearchParams(task ? {task} : {})}`),
-    uploadKnowledgeDocument: async (file: File, category: string, task?: string,ocr?:{forceOCR:boolean;ocrLanguage:string}) => {
+  testKnowledgeEmbedding: (config: KnowledgeEmbeddingConfig) =>
+    post<{ ok: boolean; dimension?: number; error?: string }>("/knowledge/embedding/test", config),
+  knowledgeIndex: (id: string, task?: string) =>
+    get<KnowledgeIndexStatus>(
+      `/knowledge/documents/${encodeURIComponent(id)}/index?${new URLSearchParams(task ? { task } : {})}`,
+    ),
+  buildKnowledgeIndex: (id: string, task?: string, incremental = false) =>
+    post<KnowledgeIndexStatus>(
+      `/knowledge/documents/${encodeURIComponent(id)}/index?${new URLSearchParams({ ...(task ? { task } : {}), incremental: String(incremental) })}`,
+      {},
+    ),
+  pendingKnowledgeIndexes: (task?: string, after = "") =>
+    get<KnowledgeIndexCandidatePage>(
+      `/knowledge/documents/index-pending?${new URLSearchParams({ ...(task ? { task } : {}), after })}`,
+    ),
+  knowledgeRetrievals: (task?: string): Promise<KnowledgeRetrieval[]> =>
+    MOCK
+      ? Promise.resolve([])
+      : get<KnowledgeRetrieval[]>(`/knowledge/retrievals?${new URLSearchParams(task ? { task } : {})}`),
+  knowledgeDocument: (id: string, task?: string, includeGlobal = false) =>
+    get<KnowledgeDocument>(
+      `/knowledge/documents/${encodeURIComponent(id)}?${new URLSearchParams({ ...(task ? { task } : {}), include_global: String(includeGlobal) })}`,
+    ),
+  saveKnowledgeDocument: (
+    doc: Pick<KnowledgeDocument, "title" | "category" | "content">,
+    task?: string,
+    id?: string,
+  ) =>
+    id
+      ? put<KnowledgeDocument>(
+          `/knowledge/documents/${encodeURIComponent(id)}?${new URLSearchParams(task ? { task } : {})}`,
+          doc,
+        )
+      : post<KnowledgeDocument>(`/knowledge/documents?${new URLSearchParams(task ? { task } : {})}`, doc),
+  deleteKnowledgeDocument: (id: string, task?: string) =>
+    del<{ ok: boolean }>(`/knowledge/documents/${encodeURIComponent(id)}?${new URLSearchParams(task ? { task } : {})}`),
+  uploadKnowledgeDocument: async (
+    file: File,
+    category: string,
+    task?: string,
+    ocr?: { forceOCR: boolean; ocrLanguage: string },
+  ) => {
     const data = new FormData();
     data.append("file", file);
     data.append("category", category);
-    if(ocr){data.append("force_ocr",String(ocr.forceOCR));data.append("ocr_language",ocr.ocrLanguage);}
+    if (ocr) {
+      data.append("force_ocr", String(ocr.forceOCR));
+      data.append("ocr_language", ocr.ocrLanguage);
+    }
     const token = getToken();
-    const r = await fetch(`/api/knowledge/documents/upload?${new URLSearchParams(task ? {task} : {})}`, {
-      method: "POST", body: data, headers: token ? {Authorization: `Bearer ${token}`} : {},
+    const r = await fetch(`/api/knowledge/documents/upload?${new URLSearchParams(task ? { task } : {})}`, {
+      method: "POST",
+      body: data,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!r.ok) {
       const error = await r.json().catch(() => ({}));
       throw new Error(error.error || `Upload failed: ${r.status}`);
     }
-    const document = await r.json() as KnowledgeDocument;
+    const document = (await r.json()) as KnowledgeDocument;
     return { ...document, reused: r.headers.get("X-ARTEX-Knowledge-Upload") === "reused" };
   },
-    knowledgeEntry: (id: number) => get<{ id: number; title: string; category?: string; kind?: string; usage?: string; content: string; verified: boolean }>(`/knowledge?id=${id}`),
-    checkReleaseUpdate: () => get<import("./types").ReleaseUpdate>("/update/check"),
-    privacyExposure: () => get<{ listen_address: string; scope: "loopback" | "all_interfaces" | "specific_interface" | "unknown"; public_reachability: "not_tested"; detail: string }>("/privacy/exposure"),
-    taskOutcome: (id: string) => get<TaskOutcome>(`/tasks/${encodeURIComponent(id)}/outcome`),
-    taskLessonEvaluation: (id: string) =>
-    get<LessonEvaluation>(`/tasks/${encodeURIComponent(id)}/lessons/evaluation`),
-    remediationList: (filters: { stage?: string; severity?: string; q?: string; page?: number; limit?: number }) => {
+  knowledgeEntry: (id: number) =>
+    get<{
+      id: number;
+      title: string;
+      category?: string;
+      kind?: string;
+      usage?: string;
+      content: string;
+      verified: boolean;
+    }>(`/knowledge?id=${id}`),
+  checkReleaseUpdate: () => get<import("./types").ReleaseUpdate>("/update/check"),
+  privacyExposure: () =>
+    get<{
+      listen_address: string;
+      scope: "loopback" | "all_interfaces" | "specific_interface" | "unknown";
+      public_reachability: "not_tested";
+      detail: string;
+    }>("/privacy/exposure"),
+  taskOutcome: (id: string) => get<TaskOutcome>(`/tasks/${encodeURIComponent(id)}/outcome`),
+  taskLessonEvaluation: (id: string) => get<LessonEvaluation>(`/tasks/${encodeURIComponent(id)}/lessons/evaluation`),
+  remediationList: (filters: { stage?: string; severity?: string; q?: string; page?: number; limit?: number }) => {
     const q = new URLSearchParams();
     if (filters.stage) q.set("stage", filters.stage);
     if (filters.severity) q.set("severity", filters.severity);
@@ -1709,76 +1768,148 @@ export const api = {
     q.set("limit", String(filters.limit ?? 25));
     return get<import("./types").RemediationList>(`/remediation?${q}`);
   },
-    remediationDetail: (id: string, before?: number) => get<import("./types").RemediationDetail>(
-    `/exploration/findings/${encodeURIComponent(id)}/remediation${before === undefined ? "" : `?before=${before}`}`,
-  ),
-    addRemediationEvent: (id: string, input: import("./types").RemediationMutation) =>
-    post<import("./types").RemediationDetail>(`/exploration/findings/${encodeURIComponent(id)}/remediation/events`, input),
-    taskReportLibrary: (q="",format="",offset=0) => get<import("./types").TaskReportLibraryItem[]>(`/report/library?${new URLSearchParams({q,format,offset:String(offset)})}`),
-    taskReportSnapshots: (task:string,offset=0) => get<import("./types").TaskReportSnapshot[]>(`/report/snapshots?${new URLSearchParams({task,offset:String(offset)})}`),
-    saveTaskReportSnapshot: (task:string,format:"md"|"docx",scope:"all"|"confirmed",locale:string,layout:"simple"|"professional",template:string,name:string) => post<import("./types").TaskReportSnapshot>(`/report/snapshots?${new URLSearchParams({task,format,scope,lang:locale,layout,template,name})}`,{}),
-    deleteTaskReportSnapshot: (task:string,id:string) => del<{ok:boolean}>(`/report/snapshots/${encodeURIComponent(id)}?${new URLSearchParams({task})}`),
-    downloadTaskReportSnapshot: async(task:string,id:string,format:"md"|"docx") => {
-    const token=getToken();
-    const r=await fetch(`/api/report/snapshots/${encodeURIComponent(id)}?${new URLSearchParams({task})}`,{headers:token?{Authorization:`Bearer ${token}`}:{}});
-    if(!r.ok)throw new Error(`Saved report: ${r.status}`);
-    const blob=await r.blob();const url=URL.createObjectURL(blob);
-    const a=document.createElement("a");a.href=url;a.download=downloadFilename(r.headers.get("Content-Disposition")??"",`task-report.${format}`);document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+  remediationDetail: (id: string, before?: number) =>
+    get<import("./types").RemediationDetail>(
+      `/exploration/findings/${encodeURIComponent(id)}/remediation${before === undefined ? "" : `?before=${before}`}`,
+    ),
+  addRemediationEvent: (id: string, input: import("./types").RemediationMutation) =>
+    post<import("./types").RemediationDetail>(
+      `/exploration/findings/${encodeURIComponent(id)}/remediation/events`,
+      input,
+    ),
+  taskReportLibrary: (q = "", format = "", offset = 0) =>
+    get<import("./types").TaskReportLibraryItem[]>(
+      `/report/library?${new URLSearchParams({ q, format, offset: String(offset) })}`,
+    ),
+  taskReportSnapshots: (task: string, offset = 0) =>
+    get<import("./types").TaskReportSnapshot[]>(
+      `/report/snapshots?${new URLSearchParams({ task, offset: String(offset) })}`,
+    ),
+  saveTaskReportSnapshot: (
+    task: string,
+    format: "md" | "docx",
+    scope: "all" | "confirmed",
+    locale: string,
+    layout: "simple" | "professional",
+    template: string,
+    name: string,
+  ) =>
+    post<import("./types").TaskReportSnapshot>(
+      `/report/snapshots?${new URLSearchParams({ task, format, scope, lang: locale, layout, template, name })}`,
+      {},
+    ),
+  deleteTaskReportSnapshot: (task: string, id: string) =>
+    del<{ ok: boolean }>(`/report/snapshots/${encodeURIComponent(id)}?${new URLSearchParams({ task })}`),
+  downloadTaskReportSnapshot: async (task: string, id: string, format: "md" | "docx") => {
+    const token = getToken();
+    const r = await fetch(`/api/report/snapshots/${encodeURIComponent(id)}?${new URLSearchParams({ task })}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!r.ok) throw new Error(`Saved report: ${r.status}`);
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = downloadFilename(r.headers.get("Content-Disposition") ?? "", `task-report.${format}`);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
-    setReportTemplateLogo: (id:string,file?:File) => http<import("./types").ReportTemplate>(`/report/templates/${encodeURIComponent(id)}/logo`,file?{method:"PUT",body:file,headers:{"Content-Type":"application/octet-stream"}}:{method:"DELETE"}),
-    reportTemplates: () => get<import("./types").ReportTemplate[]>("/report/templates"),
-    saveReportTemplate: (data: import("./types").ReportTemplateInput, id?: string) => id ? put<import("./types").ReportTemplate>(`/report/templates/${encodeURIComponent(id)}`, data) : post<import("./types").ReportTemplate>("/report/templates", data),
-    deleteReportTemplate: (id: string) => del<{ok:boolean}>(`/report/templates/${encodeURIComponent(id)}`),
-    findingReproduction: (id: string, contextTask?: string): Promise<FindingReproductionStep[]> =>
-    MOCK ? Promise.resolve([]) : get<FindingReproductionStep[]>(
+  setReportTemplateLogo: (id: string, file?: File) =>
+    http<import("./types").ReportTemplate>(
+      `/report/templates/${encodeURIComponent(id)}/logo`,
+      file
+        ? { method: "PUT", body: file, headers: { "Content-Type": "application/octet-stream" } }
+        : { method: "DELETE" },
+    ),
+  reportTemplates: () => get<import("./types").ReportTemplate[]>("/report/templates"),
+  saveReportTemplate: (data: import("./types").ReportTemplateInput, id?: string) =>
+    id
+      ? put<import("./types").ReportTemplate>(`/report/templates/${encodeURIComponent(id)}`, data)
+      : post<import("./types").ReportTemplate>("/report/templates", data),
+  deleteReportTemplate: (id: string) => del<{ ok: boolean }>(`/report/templates/${encodeURIComponent(id)}`),
+  findingReproduction: (id: string, contextTask?: string): Promise<FindingReproductionStep[]> =>
+    MOCK
+      ? Promise.resolve([])
+      : get<FindingReproductionStep[]>(
+          `/exploration/findings/${encodeURIComponent(id)}/reproduction${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
+        ),
+  saveFindingReproduction: (id: string, steps: FindingReproductionStep[], contextTask?: string) =>
+    put<FindingReproductionStep[]>(
       `/exploration/findings/${encodeURIComponent(id)}/reproduction${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
+      { steps },
     ),
-    saveFindingReproduction: (id: string, steps: FindingReproductionStep[], contextTask?: string) =>
-    put<FindingReproductionStep[]>(`/exploration/findings/${encodeURIComponent(id)}/reproduction${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`, { steps }),
-    orderFindingScreenshots: (id: string, ids: string[], contextTask?: string) =>
-    put<FindingScreenshot[]>(`/exploration/findings/${encodeURIComponent(id)}/screenshots/order${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`, { ids }),
-    findingScreenshots: (id: string, contextTask?: string): Promise<FindingScreenshot[]> =>
-    MOCK ? Promise.resolve([]) : get<FindingScreenshot[]>(
-      `/exploration/findings/${encodeURIComponent(id)}/screenshots${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
+  orderFindingScreenshots: (id: string, ids: string[], contextTask?: string) =>
+    put<FindingScreenshot[]>(
+      `/exploration/findings/${encodeURIComponent(id)}/screenshots/order${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
+      { ids },
     ),
-    uploadFindingScreenshot: async (id: string, file: File, caption: string, bindingId: string, contextTask?: string) => {
+  findingScreenshots: (id: string, contextTask?: string): Promise<FindingScreenshot[]> =>
+    MOCK
+      ? Promise.resolve([])
+      : get<FindingScreenshot[]>(
+          `/exploration/findings/${encodeURIComponent(id)}/screenshots${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
+        ),
+  uploadFindingScreenshot: async (id: string, file: File, caption: string, bindingId: string, contextTask?: string) => {
     const form = new FormData();
     form.append("image", file);
     form.append("caption", caption);
     if (bindingId) form.append("binding_id", bindingId);
     const token = getToken();
-    const r = await fetch(`/api/exploration/findings/${encodeURIComponent(id)}/screenshots${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`, {
-      method: "POST", body: form, headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
+    const r = await fetch(
+      `/api/exploration/findings/${encodeURIComponent(id)}/screenshots${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
+      {
+        method: "POST",
+        body: form,
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      },
+    );
     if (!r.ok) {
       const error = await r.json().catch(() => ({}));
       throw new Error(error.error || `Upload failed: ${r.status}`);
     }
     return r.json() as Promise<FindingScreenshot>;
   },
-    readFindingScreenshot: async (id: string, screenshotId: string, contextTask?: string) => {
+  readFindingScreenshot: async (id: string, screenshotId: string, contextTask?: string) => {
     const token = getToken();
-    const r = await fetch(`/api/exploration/findings/${encodeURIComponent(id)}/screenshots/${encodeURIComponent(screenshotId)}${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
+    const r = await fetch(
+      `/api/exploration/findings/${encodeURIComponent(id)}/screenshots/${encodeURIComponent(screenshotId)}${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
+      {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      },
+    );
     if (!r.ok) throw new Error(`Image request failed: ${r.status}`);
-    if (!["image/png", "image/jpeg"].includes(r.headers.get("Content-Type") ?? "")) throw new Error("Unexpected screenshot format");
+    if (!["image/png", "image/jpeg"].includes(r.headers.get("Content-Type") ?? ""))
+      throw new Error("Unexpected screenshot format");
     return r.blob();
   },
-    editFindingScreenshot: (id: string, screenshotId: string, caption: string, contextTask?: string) =>
-    patch<{ ok: boolean }>(`/exploration/findings/${encodeURIComponent(id)}/screenshots/${encodeURIComponent(screenshotId)}${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`, { caption }),
-    deleteFindingScreenshot: (id: string, screenshotId: string, contextTask?: string) =>
-    del<{ ok: boolean }>(`/exploration/findings/${encodeURIComponent(id)}/screenshots/${encodeURIComponent(screenshotId)}${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`),
-    trafficGroups: (page = 0, size = 20) => get<TrafficGroupsResp>(`/traffic/groups?page=${page}&size=${size}`),
-    reportDOCX: async (task: string, locale: "zh-CN" | "zh-TW" | "en" = "zh-CN", scope: "all" | "confirmed" = "all", layout: "simple" | "professional" = "professional", template?: string) => {
+  editFindingScreenshot: (id: string, screenshotId: string, caption: string, contextTask?: string) =>
+    patch<{ ok: boolean }>(
+      `/exploration/findings/${encodeURIComponent(id)}/screenshots/${encodeURIComponent(screenshotId)}${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
+      { caption },
+    ),
+  deleteFindingScreenshot: (id: string, screenshotId: string, contextTask?: string) =>
+    del<{ ok: boolean }>(
+      `/exploration/findings/${encodeURIComponent(id)}/screenshots/${encodeURIComponent(screenshotId)}${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
+    ),
+  trafficGroups: (page = 0, size = 20) => get<TrafficGroupsResp>(`/traffic/groups?page=${page}&size=${size}`),
+  reportDOCX: async (
+    task: string,
+    locale: "zh-CN" | "zh-TW" | "en" = "zh-CN",
+    scope: "all" | "confirmed" = "all",
+    layout: "simple" | "professional" = "professional",
+    template?: string,
+  ) => {
     const token = getToken();
     const params = new URLSearchParams({ task, lang: locale, format: "docx", scope, layout });
-    if(template) params.set("template",template);
+    if (template) params.set("template", template);
     const r = await fetch(`/api/report?${params}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!r.ok) throw new Error(`report: ${r.status}`);
-    if (!r.headers.get("Content-Type")?.includes("wordprocessingml.document")) throw new Error("Unexpected report format");
+    if (!r.headers.get("Content-Type")?.includes("wordprocessingml.document"))
+      throw new Error("Unexpected report format");
     const blob = await r.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -1789,152 +1920,142 @@ export const api = {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
-    externalTools: () => get<ExternalToolInventory>("/tools/packages"),
-    exportOfflineTools: async (): Promise<Blob> => {
+  externalTools: () => get<ExternalToolInventory>("/tools/packages"),
+  exportOfflineTools: async (): Promise<Blob> => {
     if (MOCK) throw new Error("演示模式无法导出实际工具");
     const token = getToken();
     const response = await fetch("/api/tools/packages/offline/export", {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!response.ok) {
-      const payload = await response.json().catch(() => ({})) as { error?: string };
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
       throw new Error(payload.error || `离线包导出失败：HTTP ${response.status}`);
     }
     return response.blob();
   },
-    importOfflineTools: (file: File) =>
+  importOfflineTools: (file: File) =>
     http<{ ok: boolean; installed: string[] }>("/tools/packages/offline/import", {
       method: "POST",
       headers: { "Content-Type": "application/zip" },
       body: file,
     }),
-    externalToolRelease: (id: string) => get<ExternalToolRelease>(`/tools/packages/${encodeURIComponent(id)}/release`),
-    installExternalTool: (id: string, version: string, sha256: string) =>
+  externalToolRelease: (id: string) => get<ExternalToolRelease>(`/tools/packages/${encodeURIComponent(id)}/release`),
+  installExternalTool: (id: string, version: string, sha256: string) =>
     post<{ ok: boolean; version: string; sha256: string; path: string }>(
-      `/tools/packages/${encodeURIComponent(id)}/install`, { version, sha256 },
+      `/tools/packages/${encodeURIComponent(id)}/install`,
+      { version, sha256 },
     ),
-    rollbackExternalTool: (id: string) =>
+  rollbackExternalTool: (id: string) =>
     post<{ ok: boolean; version: string }>(`/tools/packages/${encodeURIComponent(id)}/rollback`, {}),
-    uninstallExternalTool: (id: string) =>
-    del<{ ok: boolean }>(`/tools/packages/${encodeURIComponent(id)}/managed`),
-    // ---- 0.7.0 内网能力整合：二开带来的接口 ----
+  uninstallExternalTool: (id: string) => del<{ ok: boolean }>(`/tools/packages/${encodeURIComponent(id)}/managed`),
+  // ---- 0.7.0 内网能力整合：二开带来的接口 ----
   systemResources: () => get<SystemResources>("/system/resources"),
-    // 侧栏徽章：任务数/C2 会话/代理池健康，一次请求拿全
+  // 侧栏徽章：任务数/C2 会话/代理池健康，一次请求拿全
   sidebarStatus: () => get<SidebarStatus>("/sidebar-status"),
-    // MCP 预设：后端算好绝对路径，前端一键填表
+  // MCP 预设：后端算好绝对路径，前端一键填表
   mcpPresets: () => get<McpPresetsResp>("/mcp/presets"),
-    // 清空日志：同时删 server_logs 和内存环，否则切页面又会从另一处捞出来。
+  // 清空日志：同时删 server_logs 和内存环，否则切页面又会从另一处捞出来。
   clearLogs: () => del<{ deleted: number }>("/logs"),
-    // 后端应用版本号（release 时由 ldflags 注入，默认 "dev"）。
+  // 后端应用版本号（release 时由 ldflags 注入，默认 "dev"）。
   testEgressProxy: (patch: { global_proxy?: string; probe_url?: string }) =>
     post<EgressReport>(`/settings/proxy/test`, patch),
-    // ---- IP 代理池 ----
+  // ---- IP 代理池 ----
   // 贴机场订阅（Shadowrocket/Clash base64）→ 解析节点 → 内置 mihomo 转本地
   // SOCKS5 → 写 global_proxy 生效。agent 遇到封禁可自动切下一个节点。
   // probe=true 强制重新探测出口 IP（默认走 30 秒缓存）
-  proxyPoolState: (probe = false) =>
-    get<ProxyPoolState>("/proxy-pool" + (probe ? "?probe=1" : "")),
-    proxyPoolFetch: (url: string) =>
+  proxyPoolState: (probe = false) => get<ProxyPoolState>(`/proxy-pool${probe ? "?probe=1" : ""}`),
+  proxyPoolFetch: (url: string) =>
     post<{ ok: boolean; count: number; nodes: ProxyPoolNode[] }>("/proxy-pool/fetch", { url }),
-    proxyPoolEnable: () =>
-    post<{ ok: boolean; global_proxy: string; current_node: string }>("/proxy-pool/enable", {}),
-    proxyPoolDisable: () => post<{ ok: boolean; restored_proxy: string }>("/proxy-pool/disable", {}),
-    proxyPoolSwitch: (name: string) =>
-    post<{ ok: boolean; current_node: string }>("/proxy-pool/switch", { name }),
-    proxyPoolTest: () =>
+  proxyPoolEnable: () => post<{ ok: boolean; global_proxy: string; current_node: string }>("/proxy-pool/enable", {}),
+  proxyPoolDisable: () => post<{ ok: boolean; restored_proxy: string }>("/proxy-pool/disable", {}),
+  proxyPoolSwitch: (name: string) => post<{ ok: boolean; current_node: string }>("/proxy-pool/switch", { name }),
+  proxyPoolTest: () =>
     post<{
-      ok: boolean; alive: number; total: number;
-      nodes: ProxyPoolNode[]; current_node: string;
+      ok: boolean;
+      alive: number;
+      total: number;
+      nodes: ProxyPoolNode[];
+      current_node: string;
       // proxy = 真实代理延迟（已启用）；tcp = 仅连通性（未启用）
       mode: "proxy" | "tcp";
     }>("/proxy-pool/test", {}),
-    // 开关「命中封禁自动换节点」。此前没有这个 API，AutoSwitch 恒为 false。
+  // 开关「命中封禁自动换节点」。此前没有这个 API，AutoSwitch 恒为 false。
   proxyPoolSetAutoSwitch: (enabled: boolean) =>
     post<{ ok: boolean; auto_switch: boolean }>("/proxy-pool/autoswitch", { enabled }),
-    proxyPoolRotate: () =>
-    post<{ ok: boolean; switched_to: string }>("/proxy-pool/rotate", {}),
-    // ---- 网关型代理池（CLIProxy / IPIDEA 这类）----
+  proxyPoolRotate: () => post<{ ok: boolean; switched_to: string }>("/proxy-pool/rotate", {}),
+  // ---- 网关型代理池（CLIProxy / IPIDEA 这类）----
   // 保存网关配置并生成 N 个 sid 节点（只生成不启用，对应订阅型的「拉取」）
   proxyPoolSetGateway: (gw: ProxyPoolGateway) =>
-    post<{ ok: boolean; count: number; nodes: ProxyPoolNode[]; gateway: ProxyPoolGateway }>(
-      "/proxy-pool/gateway", gw),
-    // ---- 静态代理池（长效静态 ISP：固定 IP:端口 + 账密）----
+    post<{ ok: boolean; count: number; nodes: ProxyPoolNode[]; gateway: ProxyPoolGateway }>("/proxy-pool/gateway", gw),
+  // ---- 静态代理池（长效静态 ISP：固定 IP:端口 + 账密）----
   proxyPoolSetStatic: (body: { lines: string; scheme: string; upstream: string }) =>
-    post<{ ok: boolean; count: number; nodes: ProxyPoolNode[]; errors: string[] }>(
-      "/proxy-pool/static", body),
-    // 换一批 IP：重新生成所有 sid，丢弃旧 IP
+    post<{ ok: boolean; count: number; nodes: ProxyPoolNode[]; errors: string[] }>("/proxy-pool/static", body),
+  // 换一批 IP：重新生成所有 sid，丢弃旧 IP
   proxyPoolRefreshGateway: () =>
     post<{ ok: boolean; count: number; nodes: ProxyPoolNode[] }>("/proxy-pool/gateway/refresh", {}),
-    // 只换当前节点的 sid（换它的出口 IP，不换节点）
-  proxyPoolRotateSID: () =>
-    post<{ ok: boolean; node: string }>("/proxy-pool/gateway/rotate-sid", {}),
-    // ---- auth ----
+  // 只换当前节点的 sid（换它的出口 IP，不换节点）
+  proxyPoolRotateSID: () => post<{ ok: boolean; node: string }>("/proxy-pool/gateway/rotate-sid", {}),
+  // ---- auth ----
   // guest_enabled/guest_username:后端 0.3.64 起返回,登录页据此显示游客入口。
   me: () => get<{ role: string; guest: boolean }>("/me"),
-    // 管理员设置/关闭游客只读入口。密码传空串 = 关闭。
+  // 管理员设置/关闭游客只读入口。密码传空串 = 关闭。
   // 注意路径:不是 /auth/guest。后端 /api/auth/* 整段免鉴权,游客配置接口
   // 必须在 /api/guest/access 下才受保护。
   setGuestPassword: (password: string) => post<{ enabled: boolean }>("/guest/access", { password }),
-    // gate_path:服务端给的门控入口(/g-xxx)。分享链接必须带它,否则对方只看到假 nginx 页。
+  // gate_path:服务端给的门控入口(/g-xxx)。分享链接必须带它,否则对方只看到假 nginx 页。
   guestStatus: () => get<{ enabled: boolean; username: string; gate_path?: string }>("/guest/access"),
-    updateTaskMetadata: (
+  updateTaskMetadata: (
     id: string,
     input: { name?: string; pinned?: boolean; remark?: string; worker_count?: number },
   ) => patch<Task>(`/tasks/${id}`, input),
-    taskExperts: (id: string) =>
+  taskExperts: (id: string) =>
     get<{ experts: TaskExpertRun[] | null }>(`/tasks/${id}/experts`).then((r) => arr(r.experts)),
-    // 重跑一条没跑成功的意图(blocked/exhausted/stopped)：置回 open，worker 会重新认领、从头再跑。
+  // 重跑一条没跑成功的意图(blocked/exhausted/stopped)：置回 open，worker 会重新认领、从头再跑。
   armorStatus: () => get<ArmorStatus>("/armor/status"),
-    // 最近落库的拒答样本（第三层闭环）
+  // 最近落库的拒答样本（第三层闭环）
   armorRefusalSamples: (limit = 50) =>
     get<{ samples: ArmorRefusalSample[]; today: number }>(`/armor/refusal-samples?limit=${limit}`),
-    // AI 改写：用模型把一段文本改写成中性表述（返回 原文/词表/AI 三份对照）
-  armorAIRewrite: (text: string) =>
-    post<ArmorAIRewriteResult>("/armor/ai-rewrite", { text }),
-    // AI 从拒答样本里提炼规则；apply=true 直接写库并生效
+  // AI 改写：用模型把一段文本改写成中性表述（返回 原文/词表/AI 三份对照）
+  armorAIRewrite: (text: string) => post<ArmorAIRewriteResult>("/armor/ai-rewrite", { text }),
+  // AI 从拒答样本里提炼规则；apply=true 直接写库并生效
   armorAIProposeRules: (opts: { texts?: string[]; limit?: number; apply?: boolean }) =>
     post<ArmorProposeResult>("/armor/ai-propose-rules", opts),
-    // 兜底模型（本地无反审查）：主模型三层尽败后接管执行
+  // 兜底模型（本地无反审查）：主模型三层尽败后接管执行
   armorFallback: () => get<{ profile_id: number }>("/armor/fallback"),
-    setArmorFallback: (profileId: number) =>
-    post<{ ok: boolean }>("/armor/fallback", { profile_id: profileId }),
-    // 扩展规则管理
+  setArmorFallback: (profileId: number) => post<{ ok: boolean }>("/armor/fallback", { profile_id: profileId }),
+  // 扩展规则管理
   armorRules: () => get<ArmorRulesPayload>("/armor/rules"),
-    saveArmorRule: (from: string, to: string, note = "") =>
-    post<{ ok: boolean }>("/armor/rules", { from, to, note }),
-    toggleArmorRule: (id: number, enabled: boolean) =>
-    post<{ ok: boolean }>("/armor/rules/toggle", { id, enabled }),
-    deleteArmorRule: (id: number) => del<{ ok: boolean }>(`/armor/rules?id=${id}`),
-    // 规则改写预览：粘贴一段文本看会被改成什么
-  armorNormalize: (text: string) =>
-    post<{ input: string; output: string }>("/armor/normalize", { text }),
-    armorPresets: () => get<{ items: ArmorPreset[] }>("/armor/presets").then((r) => arr(r.items)),
-    armorPreset: (id: number) => get<ArmorPreset>(`/armor/presets/${id}`),
-    updateArmorPreset: (id: number, name: string, text: string) =>
+  saveArmorRule: (from: string, to: string, note = "") => post<{ ok: boolean }>("/armor/rules", { from, to, note }),
+  toggleArmorRule: (id: number, enabled: boolean) => post<{ ok: boolean }>("/armor/rules/toggle", { id, enabled }),
+  deleteArmorRule: (id: number) => del<{ ok: boolean }>(`/armor/rules?id=${id}`),
+  // 规则改写预览：粘贴一段文本看会被改成什么
+  armorNormalize: (text: string) => post<{ input: string; output: string }>("/armor/normalize", { text }),
+  armorPresets: () => get<{ items: ArmorPreset[] }>("/armor/presets").then((r) => arr(r.items)),
+  armorPreset: (id: number) => get<ArmorPreset>(`/armor/presets/${id}`),
+  updateArmorPreset: (id: number, name: string, text: string) =>
     put<ArmorPreset>(`/armor/presets/${id}`, { name, text }),
-    saveArmorPreset: (name: string, text: string) =>
-    post<ArmorPreset>("/armor/presets", { name, text }),
-    deleteArmorPreset: (id: number) => del<{ ok: boolean }>(`/armor/presets/${id}`),
-    applyArmorPreset: (id: number) =>
+  saveArmorPreset: (name: string, text: string) => post<ArmorPreset>("/armor/presets", { name, text }),
+  deleteArmorPreset: (id: number) => del<{ ok: boolean }>(`/armor/presets/${id}`),
+  applyArmorPreset: (id: number) =>
     post<{ ok: boolean; armor_prompt: string; armor_preset_active: string; name: string }>(
       `/armor/presets/${id}/apply`,
     ),
-    taskChatRewind: (taskId: string, seg?: number) =>
+  taskChatRewind: (taskId: string, seg?: number) =>
     post<{ message: string; attachments?: ChatAttachment[]; deleted: number; seq_from: number; seg: number }>(
       `/tasks/${taskId}/chat/rewind${seg !== undefined ? `?seg=${seg}` : ""}`,
       {},
     ),
-    vpsList: () => get<{ vps: VPSHost[]; callback_host: string }>(`/vps`),
-    vpsCreate: (body: VPSPatch) => post<{ vps: VPSHost }>(`/vps`, body),
-    vpsUpdate: (id: string, body: VPSPatch) => patch<{ vps: VPSHost }>(`/vps/${id}`, body),
-    vpsDelete: (id: string) => del<{ deleted: string }>(`/vps/${id}`),
-    vpsCheck: (id: string) => post<{ ok: boolean; message: string }>(`/vps/${id}/check`, {}),
-    rewindConversation: (id: number) =>
+  vpsList: () => get<{ vps: VPSHost[]; callback_host: string }>(`/vps`),
+  vpsCreate: (body: VPSPatch) => post<{ vps: VPSHost }>(`/vps`, body),
+  vpsUpdate: (id: string, body: VPSPatch) => patch<{ vps: VPSHost }>(`/vps/${id}`, body),
+  vpsDelete: (id: string) => del<{ deleted: string }>(`/vps/${id}`),
+  vpsCheck: (id: string) => post<{ ok: boolean; message: string }>(`/vps/${id}/check`, {}),
+  rewindConversation: (id: number) =>
     post<{ message: string; attachments?: ChatAttachment[]; deleted: number; seq_from: number }>(
       `/conversations/${id}/rewind`,
       {},
     ),
-    nucleiTemplates: () =>
+  nucleiTemplates: () =>
     get<{
       ready: "ok" | "unconfigured" | "missing";
       total: number;
@@ -1946,24 +2067,23 @@ export const api = {
       groups: { name: string; count: number }[];
       scanned_at: string;
     }>("/tools/nuclei-templates"),
-    skillList: () =>
+  skillList: () =>
     get<{ skills?: SkillItem[]; categories?: SkillCategoryOption[] }>("/skills").then((r) => ({
       skills: arr(r.skills),
       categories: arr(r.categories),
     })),
-    setSkillCategory: (name: string, category: string) =>
+  setSkillCategory: (name: string, category: string) =>
     put<{ ok: boolean; category: string; source: string }>(`/skills/${name}/category`, { category }),
-    /** 技能正文/脚本全文检索（只读 PG 索引，不触发磁盘扫描）。 */
+  /** 技能正文/脚本全文检索（只读 PG 索引，不触发磁盘扫描）。 */
   searchSkillDocs: (q: string, limit = 40) =>
-    get<{ hits?: SkillSearchHit[]; q: string }>(
-      `/skills/search?q=${encodeURIComponent(q)}&limit=${limit}`,
-    ).then((r) => arr(r.hits)),
-    /** 手动重建全文索引（技能增删改后会自动刷新，这是兜底入口）。 */
-  reindexSkillDocs: () =>
-    post<{ ok: boolean; docs: number; skills: number; took_ms: number }>("/skills/reindex"),
-    // ---- 知识库（只读浏览；浏览不记复用，hit_count 只属于 agent 的 kb_get）----
+    get<{ hits?: SkillSearchHit[]; q: string }>(`/skills/search?q=${encodeURIComponent(q)}&limit=${limit}`).then((r) =>
+      arr(r.hits),
+    ),
+  /** 手动重建全文索引（技能增删改后会自动刷新，这是兜底入口）。 */
+  reindexSkillDocs: () => post<{ ok: boolean; docs: number; skills: number; took_ms: number }>("/skills/reindex"),
+  // ---- 知识库（只读浏览；浏览不记复用，hit_count 只属于 agent 的 kb_get）----
   kbStatus: () => get<KbStatus>("/kb/status"),
-    // 知识库外部交换：导出为可移植 JSON / 从别人的 JSON 合并进来。
+  // 知识库外部交换：导出为可移植 JSON / 从别人的 JSON 合并进来。
   // 导出用 fetch 直接拿 blob（要触发浏览器下载），导入走 multipart 之外的裸 body。
   kbExportURL: (opts: { content?: boolean; tags?: string; verifiedOnly?: boolean } = {}) => {
     const q = new URLSearchParams();
@@ -1973,14 +2093,14 @@ export const api = {
     q.set("download", "1");
     return `/api/kb/export?${q.toString()}`;
   },
-    kbImport: (payload: unknown, opts: { dryRun?: boolean; overwrite?: boolean } = {}) => {
+  kbImport: (payload: unknown, opts: { dryRun?: boolean; overwrite?: boolean } = {}) => {
     const q = new URLSearchParams();
     if (opts.dryRun !== false) q.set("dry_run", "1");
     else q.set("dry_run", "0");
     if (opts.overwrite) q.set("overwrite", "1");
     return post<KbImportResult>(`/kb/import?${q.toString()}`, payload);
   },
-    kbSearch: (p: KbSearchParams = {}) => {
+  kbSearch: (p: KbSearchParams = {}) => {
     const qs = new URLSearchParams();
     if (p.q) qs.set("q", p.q);
     if (p.category) qs.set("category", p.category);
@@ -1994,26 +2114,56 @@ export const api = {
     qs.set("limit", String(p.limit ?? 100));
     return get<KbSearchResult>(`/kb/search?${qs.toString()}`);
   },
-    kbEntry: (code: string) => get<KbEntry>(`/kb/entry?code=${encodeURIComponent(code)}`),
-    // ---- 任务收尾的入库候选（不自动写库，人工确认）----
+  kbEntry: (code: string) => get<KbEntry>(`/kb/entry?code=${encodeURIComponent(code)}`),
+  // ---- 任务收尾的入库候选（不自动写库，人工确认）----
   kbTaskCandidates: (taskId: string) =>
-    get<{ items: Array<{ id: number; title: string; vuln_class: string; severity: string; status: string; summary: string; suggested_category: string; has_report: boolean; report_excerpt?: string }>; total: number }>(`/tasks/${encodeURIComponent(taskId)}/kb-candidates`),
-    // ---- 人工新增知识条目（KB 页表单）----
+    get<{
+      items: Array<{
+        id: number;
+        title: string;
+        vuln_class: string;
+        severity: string;
+        status: string;
+        summary: string;
+        suggested_category: string;
+        has_report: boolean;
+        report_excerpt?: string;
+      }>;
+      total: number;
+    }>(`/tasks/${encodeURIComponent(taskId)}/kb-candidates`),
+  // ---- 人工新增知识条目（KB 页表单）----
   kbCreateEntry: (input: {
-    title: string; code?: string; kind?: string; category: string; cve?: string;
-    component?: string; versions?: string; severity?: string; language?: string;
-    source?: string; source_url?: string; description?: string; usage?: string;
-    content?: string; filename?: string; verified?: boolean; verified_note?: string;
-    engagement_id?: string; engagement_name?: string; asset_target?: string;
-    found_by_agent?: string; tags?: string; polarity?: string;
+    title: string;
+    code?: string;
+    kind?: string;
+    category: string;
+    cve?: string;
+    component?: string;
+    versions?: string;
+    severity?: string;
+    language?: string;
+    source?: string;
+    source_url?: string;
+    description?: string;
+    usage?: string;
+    content?: string;
+    filename?: string;
+    verified?: boolean;
+    verified_note?: string;
+    engagement_id?: string;
+    engagement_name?: string;
+    asset_target?: string;
+    found_by_agent?: string;
+    tags?: string;
+    polarity?: string;
   }) => post<{ id: number; code: string; created: boolean; path: string }>("/kb/entry", input),
-    interceptClearHistory: (before?: string) =>
+  interceptClearHistory: (before?: string) =>
     del<{ deleted: number }>(`/intercept/history${before ? `?before=${encodeURIComponent(before)}` : ""}`),
-    checkUpdate: (force = false) => get<UpdateCheck>(`/update/check${force ? "?force=1" : ""}`),
-    // 202 即返回，实际下载在后台跑，进度走 /api/update/stream。
+  checkUpdate: (force = false) => get<UpdateCheck>(`/update/check${force ? "?force=1" : ""}`),
+  // 202 即返回，实际下载在后台跑，进度走 /api/update/stream。
   applyUpdate: () => post<{ ok: boolean; target: string }>(`/update/apply`),
-    rollbackUpdate: () => post<{ ok: boolean }>(`/update/rollback`),
-    intranetTopology: (taskId?: string) =>
+  rollbackUpdate: () => post<{ ok: boolean }>(`/update/rollback`),
+  intranetTopology: (taskId?: string) =>
     get<IntranetTopology>(`/intranet/topology${taskQuery(taskId)}`).then(
       (r): IntranetTopology => ({
         nodes: arr(r.nodes),
@@ -2021,45 +2171,44 @@ export const api = {
         segments: arr(r.segments),
       }),
     ),
-    shellSessions: (taskId?: string) =>
+  shellSessions: (taskId?: string) =>
     get<{ items: ShellSession[] }>(`/sessions${taskQuery(taskId)}`).then((r) => arr(r.items)),
-    // timeout 单位为秒，省略则由后端用默认值。
+  // timeout 单位为秒，省略则由后端用默认值。
   sessionExec: (id: string, command: string, timeout?: number) =>
     post<SessionExecResult>(`/sessions/${encodeURIComponent(id)}/exec`, {
       command,
       ...(timeout ? { timeout } : {}),
     }),
-    sessionList: (id: string, path: string) =>
+  sessionList: (id: string, path: string) =>
     post<{ entries: SessionFsEntry[] }>(`/sessions/${encodeURIComponent(id)}/list`, { path }).then((r) =>
       arr(r.entries),
     ),
-    sessionRead: (id: string, path: string) =>
+  sessionRead: (id: string, path: string) =>
     post<SessionReadResult>(`/sessions/${encodeURIComponent(id)}/read`, { path }),
-    sessionWrite: (id: string, path: string, contentBase64: string) =>
+  sessionWrite: (id: string, path: string, contentBase64: string) =>
     post<{ ok: boolean; bytes: number }>(`/sessions/${encodeURIComponent(id)}/write`, {
       path,
       content_base64: contentBase64,
     }),
-    // PHP 马直接 eval PHP 代码（不经过 shell；safe_mode 目标的替代通道）。
+  // PHP 马直接 eval PHP 代码（不经过 shell；safe_mode 目标的替代通道）。
   sessionEval: (id: string, code: string, timeout?: number) =>
     post<{ stdout: string; ms: number }>(`/sessions/${encodeURIComponent(id)}/eval`, {
       code,
       ...(timeout ? { timeout } : {}),
     }),
-    // op: delete | rename | mkdir（delete 目录要求为空；rename 需要 to）。
+  // op: delete | rename | mkdir（delete 目录要求为空；rename 需要 to）。
   sessionFileOp: (id: string, op: "delete" | "rename" | "mkdir", path: string, to?: string) =>
     post<{ ok: boolean }>(`/sessions/${encodeURIComponent(id)}/fileop`, {
       op,
       path,
       ...(to ? { to } : {}),
     }),
-    // 原样下载目标侧文件（绕开 /read 的 64KB 展示截断，服务端 32MB 上限）。
+  // 原样下载目标侧文件（绕开 /read 的 64KB 展示截断，服务端 32MB 上限）。
   sessionDownload: async (id: string, path: string): Promise<Blob> => {
     const token = getToken();
-    const r = await fetch(
-      `/api/sessions/${encodeURIComponent(id)}/download?path=${encodeURIComponent(path)}`,
-      { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) } },
-    );
+    const r = await fetch(`/api/sessions/${encodeURIComponent(id)}/download?path=${encodeURIComponent(path)}`, {
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
     if (!r.ok) {
       let msg = `下载失败: ${r.status}`;
       try {
@@ -2072,91 +2221,109 @@ export const api = {
     }
     return r.blob();
   },
-    // 人工探活:成功 alive=true;失败 alive=false 且 error 带原因(后端已诚实标 dead)。
+  // 人工探活:成功 alive=true;失败 alive=false 且 error 带原因(后端已诚实标 dead)。
   probeSession: (id: string) =>
     post<{ alive: boolean; ms?: number; error?: string }>(`/sessions/${encodeURIComponent(id)}/probe`),
-    // 移交内网:以该会话的立足点主机为初始 scope 创建新内网任务,返回新任务 id(字符串)。
+  // 移交内网:以该会话的立足点主机为初始 scope 创建新内网任务,返回新任务 id(字符串)。
   // 400 = 无法确定立足点 IP;404 = 会话不存在。
   handoffSession: (id: string) => post<{ task_id: string }>(`/sessions/${encodeURIComponent(id)}/handoff`),
-    deleteSession: (id: string) => del<{ ok: boolean }>(`/sessions/${encodeURIComponent(id)}`),
-    // ---- webshell（WebShell 管理页）----
+  deleteSession: (id: string) => del<{ ok: boolean }>(`/sessions/${encodeURIComponent(id)}`),
+  // ---- webshell（WebShell 管理页）----
   // 执行/文件/探活沿用上面的 sessionExec/sessionList/sessionRead/sessionWrite/probeSession。
   webshells: () => get<{ items: WebShellRow[] }>("/webshell").then((r) => arr(r.items)),
-    createWebshell: (input: {
-    name?: string; url: string; password?: string; lang?: string;
-    method?: string; cmd_param?: string; encoding?: string; target_os?: string; remark?: string;
+  createWebshell: (input: {
+    name?: string;
+    url: string;
+    password?: string;
+    lang?: string;
+    method?: string;
+    cmd_param?: string;
+    encoding?: string;
+    target_os?: string;
+    remark?: string;
     task_id?: number;
   }) => post<WebShellCreateResult>("/webshell", input),
-    updateWebshell: (id: string, input: Record<string, unknown>) =>
-    patch<{ id: number; reprobed?: boolean; kind?: string; platform?: string }>(`/webshell/${encodeURIComponent(id)}`, input),
-    deleteWebshell: (id: string) => del<{ ok: boolean; id: number }>(`/webshell/${encodeURIComponent(id)}`),
-    testWebshell: (id: string) =>
-    post<{ alive: boolean; error?: string }>(`/webshell/${encodeURIComponent(id)}/test`),
-    webshellChat: (id: string, agentKey?: string) =>
+  updateWebshell: (id: string, input: Record<string, unknown>) =>
+    patch<{ id: number; reprobed?: boolean; kind?: string; platform?: string }>(
+      `/webshell/${encodeURIComponent(id)}`,
+      input,
+    ),
+  deleteWebshell: (id: string) => del<{ ok: boolean; id: number }>(`/webshell/${encodeURIComponent(id)}`),
+  testWebshell: (id: string) => post<{ alive: boolean; error?: string }>(`/webshell/${encodeURIComponent(id)}/test`),
+  webshellChat: (id: string, agentKey?: string) =>
     post<WebShellChatResult>(`/webshell/${encodeURIComponent(id)}/chat`, agentKey ? { agent_key: agentKey } : {}),
-    webshellHistory: (id: string, limit = 100) =>
+  webshellHistory: (id: string, limit = 100) =>
     get<{ items: WebshellCommand[] }>(`/webshell/${encodeURIComponent(id)}/history?limit=${limit}`).then((r) =>
       arr(r.items),
     ),
-    clearWebshellHistory: (id: string) =>
-    del<{ ok: boolean }>(`/webshell/${encodeURIComponent(id)}/history`),
-    registerWebshellAsset: (id: string) =>
+  clearWebshellHistory: (id: string) => del<{ ok: boolean }>(`/webshell/${encodeURIComponent(id)}/history`),
+  registerWebshellAsset: (id: string) =>
     post<{ asset_id: number; existing: boolean }>(`/webshell/${encodeURIComponent(id)}/register-asset`),
-    // ---- 内置 C2（/c2 页）----
+  // ---- 内置 C2（/c2 页）----
   c2Listeners: () => get<{ items: C2Listener[] }>("/c2/listeners").then((r) => arr(r.items)),
-    createC2Listener: (input: {
-    name: string; kind: string; bind_host?: string; bind_port: number;
-    path?: string; envelope?: string; remark?: string; start?: boolean;
+  createC2Listener: (input: {
+    name: string;
+    kind: string;
+    bind_host?: string;
+    bind_port: number;
+    path?: string;
+    envelope?: string;
+    remark?: string;
+    start?: boolean;
   }) => post<{ id: number; started?: boolean; error?: string }>("/c2/listeners", input),
-    startC2Listener: (id: string) => post<{ ok: boolean }>(`/c2/listeners/${encodeURIComponent(id)}/start`),
-    stopC2Listener: (id: string) => post<{ ok: boolean }>(`/c2/listeners/${encodeURIComponent(id)}/stop`),
-    deleteC2Listener: (id: string) => del<{ ok: boolean }>(`/c2/listeners/${encodeURIComponent(id)}`),
-    c2Payload: (id: string, os: "windows" | "linux") =>
+  startC2Listener: (id: string) => post<{ ok: boolean }>(`/c2/listeners/${encodeURIComponent(id)}/start`),
+  stopC2Listener: (id: string) => post<{ ok: boolean }>(`/c2/listeners/${encodeURIComponent(id)}/stop`),
+  deleteC2Listener: (id: string) => del<{ ok: boolean }>(`/c2/listeners/${encodeURIComponent(id)}`),
+  c2Payload: (id: string, os: "windows" | "linux") =>
     get<C2PayloadResult>(`/c2/listeners/${encodeURIComponent(id)}/payload?os=${os}`),
-    c2Sessions: (listenerId?: string, status?: string) =>
+  c2Sessions: (listenerId?: string, status?: string) =>
     get<{ items: C2Session[] }>(
       `/c2/sessions?listener_id=${encodeURIComponent(listenerId ?? "")}&status=${encodeURIComponent(status ?? "")}`,
     ).then((r) => arr(r.items)),
-    deleteC2Session: (id: string) => del<{ ok: boolean }>(`/c2/sessions/${encodeURIComponent(id)}`),
-    c2CreateTask: (sessionId: string, input: { type?: string; command?: string; path?: string; data?: string; seconds?: number }) =>
+  deleteC2Session: (id: string) => del<{ ok: boolean }>(`/c2/sessions/${encodeURIComponent(id)}`),
+  c2CreateTask: (
+    sessionId: string,
+    input: { type?: string; command?: string; path?: string; data?: string; seconds?: number },
+  ) =>
     post<{ id: number; status: string; error?: string }>(`/c2/sessions/${encodeURIComponent(sessionId)}/tasks`, input),
-    c2Chat: (sessionId: string, agentKey?: string) =>
+  c2Chat: (sessionId: string, agentKey?: string) =>
     post<C2ChatResult>(`/c2/sessions/${encodeURIComponent(sessionId)}/chat`, agentKey ? { agent_key: agentKey } : {}),
-    c2Files: (sessionId: string) =>
+  c2Files: (sessionId: string) =>
     get<{ items: C2File[] }>(`/c2/sessions/${encodeURIComponent(sessionId)}/files`).then((r) => arr(r.items)),
-    c2Tasks: (sessionId?: string, limit = 100) =>
+  c2Tasks: (sessionId?: string, limit = 100) =>
     get<{ items: C2Task[] }>(`/c2/tasks?session_id=${encodeURIComponent(sessionId ?? "")}&limit=${limit}`).then((r) =>
       arr(r.items),
     ),
-    c2CancelTask: (id: string) => post<{ ok: boolean }>(`/c2/tasks/${encodeURIComponent(id)}/cancel`),
-    c2Events: (sessionId?: string, limit = 200) =>
+  c2CancelTask: (id: string) => post<{ ok: boolean }>(`/c2/tasks/${encodeURIComponent(id)}/cancel`),
+  c2Events: (sessionId?: string, limit = 200) =>
     get<{ items: C2Event[] }>(`/c2/events?session_id=${encodeURIComponent(sessionId ?? "")}&limit=${limit}`).then((r) =>
       arr(r.items),
     ),
-    tunnels: (taskId?: string) =>
-    get<{ items: TunnelInfo[] }>(`/tunnels${taskQuery(taskId)}`).then((r) => arr(r.items)),
-    teardownTunnel: (id: string) => post<{ ok: boolean }>(`/tunnels/${encodeURIComponent(id)}/teardown`),
-    credentials: (taskId?: string) =>
+  tunnels: (taskId?: string) => get<{ items: TunnelInfo[] }>(`/tunnels${taskQuery(taskId)}`).then((r) => arr(r.items)),
+  teardownTunnel: (id: string) => post<{ ok: boolean }>(`/tunnels/${encodeURIComponent(id)}/teardown`),
+  credentials: (taskId?: string) =>
     get<{ items: Credential[] }>(`/credentials${taskQuery(taskId)}`).then((r) => arr(r.items)),
-    getAutoAllow: () => get<AutoAllowState>("/guard/auto-allow"),
-    setAutoAllow: (enabled: boolean, hours: number) =>
-    put<AutoAllowState>("/guard/auto-allow", { enabled, hours }),
-    pendingScope: (taskId: string, all = false) =>
-    get<{ items: PendingScopeRow[] }>(
-      `/tasks/${encodeURIComponent(taskId)}/pending-scope${all ? "?all=1" : ""}`,
-    ).then((r) => arr(r.items)),
-    // approve 把网段写入任务 scope,guard 后续放行;dismiss 忽略。
+  getAutoAllow: () => get<AutoAllowState>("/guard/auto-allow"),
+  setAutoAllow: (enabled: boolean, hours: number) => put<AutoAllowState>("/guard/auto-allow", { enabled, hours }),
+  pendingScope: (taskId: string, all = false) =>
+    get<{ items: PendingScopeRow[] }>(`/tasks/${encodeURIComponent(taskId)}/pending-scope${all ? "?all=1" : ""}`).then(
+      (r) => arr(r.items),
+    ),
+  // approve 把网段写入任务 scope,guard 后续放行;dismiss 忽略。
   // 409 = 已被(并发)决定,调用方刷新列表即可。
   decidePendingScope: (id: number, action: "approve" | "dismiss") =>
     post<PendingScopeRow>(`/pending-scope/${id}/decide`, { action }),
-    // ---- maintenance (junk cleanup) ----
+  // ---- maintenance (junk cleanup) ----
   cleanupScan: () => get<CleanupReport>("/maintenance/cleanup"),
-    cleanupRun: (keys: string[]) => post<CleanupResult>("/maintenance/cleanup", { keys })
+  cleanupRun: (keys: string[]) => post<CleanupResult>("/maintenance/cleanup", { keys }),
 };
 
 // ---- 0.7.0 fork-only api exports (merged from main) ----
 export class ApiResponseError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
     super(message);
     this.name = "ApiResponseError";
   }
@@ -2215,7 +2382,7 @@ export interface ProxyPoolNode {
   server: string;
   port: number;
   type: string;
-  delay: number;   // 毫秒；0=未知，-1=失败
+  delay: number; // 毫秒；0=未知，-1=失败
   alive: boolean;
 }
 
@@ -2224,12 +2391,12 @@ export interface ProxyPoolGateway {
   port: number;
   username: string;
   password: string;
-  duration: number;   // 粘性会话时长（分钟）
+  duration: number; // 粘性会话时长（分钟）
   node_count: number; // 生成多少个 sid 节点
-  scheme: string;     // http | socks5
-  upstream: string;   // 前置代理，如 http://127.0.0.1:7892（连网关前先经它出去）
-  account: string;      // 纯账号（不含 region/sid 参数）
-  region: string;       // 国家代码：Rand=全球随机 / US / JP / SG …
+  scheme: string; // http | socks5
+  upstream: string; // 前置代理，如 http://127.0.0.1:7892（连网关前先经它出去）
+  account: string; // 纯账号（不含 region/sid 参数）
+  region: string; // 国家代码：Rand=全球随机 / US / JP / SG …
   session_type: string; // sticky（固定 N 条 IP）| rotating（每次请求换 IP）
 }
 
@@ -2262,10 +2429,10 @@ export interface ProxyPoolState {
 }
 
 export interface ResourceSample {
-  at: number;      // unix 秒
-  cpu: number;     // 0-100
-  memory: number;  // 0-100
-  disk: number;    // 0-100
+  at: number; // unix 秒
+  cpu: number; // 0-100
+  memory: number; // 0-100
+  disk: number; // 0-100
 }
 
 export interface SystemResources {
@@ -2307,59 +2474,57 @@ export interface McpPresetsResp {
   mcp_dir: string;
 }
 
+import { downloadFilename } from "@/lib/download-filename";
 import type {
-  FindingScreenshot,
-  KnowledgeDocument,
-  KnowledgeDocumentPage,
-  KnowledgeRetrieval,
-  KnowledgeEmbeddingConfig,
-  KnowledgeIndexStatus,
-  KnowledgeIndexCandidatePage,
-  FindingReproductionStep,
-  LessonEvaluation,
-  ExternalToolInventory,
-  ExternalToolRelease,
-  TaskOutcome,
-  TrafficGroupsResp,
-  EgressReport,
-  TaskExpertRun,
-  ArmorStatus,
-  ArmorRefusalSample,
   ArmorAIRewriteResult,
-  ArmorProposeResult,
-  ArmorRulesPayload,
   ArmorPreset,
-  VPSHost,
-  VPSPatch,
-  SkillCategoryOption,
-  SkillSearchHit,
-  KbStatus,
-  KbImportResult,
-  KbSearchParams,
-  KbSearchResult,
-  KbEntry,
-  UpdateCheck,
-  IntranetTopology,
-  ShellSession,
-  SessionExecResult,
-  SessionFsEntry,
-  SessionReadResult,
-  WebShellRow,
-  WebShellCreateResult,
-  WebShellChatResult,
-  WebshellCommand,
+  ArmorProposeResult,
+  ArmorRefusalSample,
+  ArmorRulesPayload,
+  ArmorStatus,
+  AutoAllowState,
+  C2ChatResult,
+  C2Event,
+  C2File,
   C2Listener,
   C2PayloadResult,
   C2Session,
-  C2ChatResult,
-  C2File,
   C2Task,
-  C2Event,
-  TunnelInfo,
-  AutoAllowState,
-  PendingScopeRow,
   Credential,
+  EgressReport,
+  ExternalToolInventory,
+  ExternalToolRelease,
+  FindingReproductionStep,
+  FindingScreenshot,
+  IntranetTopology,
+  KbEntry,
+  KbImportResult,
+  KbSearchParams,
+  KbSearchResult,
+  KbStatus,
+  KnowledgeDocument,
+  KnowledgeDocumentPage,
+  KnowledgeEmbeddingConfig,
+  KnowledgeIndexCandidatePage,
+  KnowledgeIndexStatus,
+  KnowledgeRetrieval,
+  LessonEvaluation,
+  PendingScopeRow,
+  SessionExecResult,
+  SessionFsEntry,
+  SessionReadResult,
+  ShellSession,
+  SkillCategoryOption,
+  SkillSearchHit,
+  TaskExpertRun,
+  TaskOutcome,
+  TrafficGroupsResp,
+  TunnelInfo,
+  UpdateCheck,
+  VPSHost,
+  VPSPatch,
+  WebShellChatResult,
+  WebShellCreateResult,
+  WebShellRow,
+  WebshellCommand,
 } from "@/lib/types";
-
-import { downloadFilename } from "@/lib/download-filename";
-import { taskOutcomeScenarioReport } from "@/lib/mock/task-outcome-scenarios";

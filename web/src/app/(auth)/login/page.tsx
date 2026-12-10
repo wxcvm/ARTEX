@@ -83,7 +83,7 @@ export default function LoginPage() {
       // Prerendered in the build-time locale; the reader's locale may differ for this brief state.
       <div
         role="status"
-        className="flex min-h-dvh items-center justify-center text-muted-foreground"
+        className="text-muted-foreground flex min-h-dvh items-center justify-center"
         suppressHydrationWarning
       >
         {t("Checking login state…")}
@@ -97,11 +97,11 @@ export default function LoginPage() {
   return (
     <div className="flex h-dvh">
       {/* Left panel */}
-      <div className="hidden flex-col items-center justify-center bg-primary p-12 text-center lg:flex lg:w-1/3">
+      <div className="bg-primary hidden flex-col items-center justify-center p-12 text-center lg:flex lg:w-1/3">
         <div className="relative flex items-center justify-center">
-          <div className="absolute size-80 rounded-full border border-primary-foreground/10" />
-          <div className="absolute size-60 rounded-full border border-primary-foreground/15" />
-          <div className="absolute size-40 rounded-full border border-primary-foreground/20" />
+          <div className="border-primary-foreground/10 absolute size-80 rounded-full border" />
+          <div className="border-primary-foreground/15 absolute size-60 rounded-full border" />
+          <div className="border-primary-foreground/20 absolute size-40 rounded-full border" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <picture className="contents">
             <source srcSet="/logo.webp" type="image/webp" />
@@ -111,11 +111,11 @@ export default function LoginPage() {
       </div>
 
       {/* Right panel */}
-      <div className="flex w-full items-center justify-center bg-background p-8 lg:w-2/3">
+      <div className="bg-background flex w-full items-center justify-center p-8 lg:w-2/3">
         <div className="w-full max-w-md space-y-10 py-24 lg:py-32">
           <div className="space-y-4 text-center">
             <h2 className="text-2xl font-medium tracking-tight">{t("Sign in")}</h2>
-            <p className="mx-auto max-w-xl text-muted-foreground">
+            <p className="text-muted-foreground mx-auto max-w-xl">
               {t("Welcome back — enter your password to continue using ARTEX")}
             </p>
           </div>
@@ -143,19 +143,19 @@ export default function LoginPage() {
                 onCheckedChange={(v) => dispatch({ type: "formChanged", patch: { agreed: v === true } })}
                 className="mt-0.5"
               />
-              <Label htmlFor="agree-terms" className="text-sm font-normal leading-relaxed text-muted-foreground">
+              <Label htmlFor="agree-terms" className="text-muted-foreground text-sm leading-relaxed font-normal">
                 {agreeBefore}
                 <button
                   type="button"
                   onClick={() => dispatch({ type: "termsChanged", patch: { open: true } })}
-                  className="mx-0.5 font-medium text-primary underline-offset-4 hover:underline"
+                  className="text-primary mx-0.5 font-medium underline-offset-4 hover:underline"
                 >
                   {t("Terms of Use")}
                 </button>
                 {agreeAfter}
               </Label>
             </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && <p className="text-destructive text-sm">{error}</p>}
             <Button type="submit" className="w-full" disabled={loading || !password || !agreed}>
               {loading ? t("Signing in...") : t("Sign in")}
             </Button>
@@ -166,12 +166,12 @@ export default function LoginPage() {
       <Dialog open={termsOpen} onOpenChange={(open) => dispatch({ type: "termsChanged", patch: { open } })}>
         <DialogContent className="gap-0 p-0 sm:max-w-2xl">
           <DialogHeader className="flex-row items-center gap-3 border-b px-6 py-4">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-lg">
               <ShieldCheck className="size-5" />
             </div>
             <div className="space-y-0.5">
               <DialogTitle className="text-base">{t("ARTEX Terms of Use and Disclaimer")}</DialogTitle>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-muted-foreground text-xs">
                 {t(
                   "Version v1.1 · Effective 2026-10-11 · Please read all the following terms in full before signing in",
                 )}
@@ -182,13 +182,13 @@ export default function LoginPage() {
           <div
             ref={termsBodyRef}
             onScroll={handleTermsScroll}
-            className="max-h-[60vh] space-y-5 overflow-y-auto px-6 py-5 text-sm leading-relaxed text-muted-foreground"
+            className="text-muted-foreground max-h-[60vh] space-y-5 overflow-y-auto px-6 py-5 text-sm leading-relaxed"
           >
-            <p className="rounded-lg border bg-muted/40 p-3 text-foreground/80">
+            <p className="bg-muted/40 text-foreground/80 rounded-lg border p-3">
               {t(
                 'This Terms of Use and Disclaimer (the "Statement") is the agreement between you and the ARTEX project authors and contributors regarding your use of this software. Please read it carefully and fully understand each provision before use, especially the disclaimer, liability-limitation, and prohibition clauses highlighted in bold or color blocks.',
               )}
-              <span className="font-medium text-foreground">
+              <span className="text-foreground font-medium">
                 {" "}
                 {t(
                   "Once you download, install, access, or use this software in any way, you are deemed to have read, understood, and agreed to be bound by all of this Statement.",
@@ -197,8 +197,8 @@ export default function LoginPage() {
             </p>
 
             <section className="space-y-1.5">
-              <h4 className="flex items-center gap-2 font-medium text-foreground">
-                <span className="flex size-5 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
+              <h4 className="text-foreground flex items-center gap-2 font-medium">
+                <span className="bg-muted text-muted-foreground flex size-5 items-center justify-center rounded-md text-xs font-semibold">
                   1
                 </span>
                 {t("Article 1 · Definitions and Open-Source License")}
@@ -211,8 +211,8 @@ export default function LoginPage() {
             </section>
 
             <section className="space-y-1.5">
-              <h4 className="flex items-center gap-2 font-medium text-foreground">
-                <span className="flex size-5 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
+              <h4 className="text-foreground flex items-center gap-2 font-medium">
+                <span className="bg-muted text-muted-foreground flex size-5 items-center justify-center rounded-md text-xs font-semibold">
                   2
                 </span>
                 {t("Article 2 · Permitted Scope of Use")}
@@ -225,14 +225,14 @@ export default function LoginPage() {
             </section>
 
             <section className="space-y-2">
-              <h4 className="flex items-center gap-2 font-medium text-destructive">
-                <span className="flex size-5 items-center justify-center rounded-md bg-destructive/10 text-xs font-semibold text-destructive">
+              <h4 className="text-destructive flex items-center gap-2 font-medium">
+                <span className="bg-destructive/10 text-destructive flex size-5 items-center justify-center rounded-md text-xs font-semibold">
                   3
                 </span>
                 <AlertTriangle className="size-4" />
                 {t("Article 3 · Prohibited Conduct")}
               </h4>
-              <ul className="ml-7 list-decimal space-y-1.5 rounded-lg border border-destructive/20 bg-destructive/5 p-3 pl-8 text-foreground/80 marker:text-destructive/70">
+              <ul className="border-destructive/20 bg-destructive/5 text-foreground/80 marker:text-destructive/70 ml-7 list-decimal space-y-1.5 rounded-lg border p-3 pl-8">
                 <li>
                   {t(
                     "Strictly forbidden: scanning, probing, exploiting, or attacking any system whose owner has not explicitly authorized you to test it, or exceeding the authorized scope or a program's rules of engagement once granted;",
@@ -257,8 +257,8 @@ export default function LoginPage() {
             </section>
 
             <section className="space-y-1.5">
-              <h4 className="flex items-center gap-2 font-medium text-foreground">
-                <span className="flex size-5 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
+              <h4 className="text-foreground flex items-center gap-2 font-medium">
+                <span className="bg-muted text-muted-foreground flex size-5 items-center justify-center rounded-md text-xs font-semibold">
                   4
                 </span>
                 {t("Article 4 · Intellectual Property")}
@@ -271,8 +271,8 @@ export default function LoginPage() {
             </section>
 
             <section className="space-y-1.5">
-              <h4 className="flex items-center gap-2 font-medium text-foreground">
-                <span className="flex size-5 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
+              <h4 className="text-foreground flex items-center gap-2 font-medium">
+                <span className="bg-muted text-muted-foreground flex size-5 items-center justify-center rounded-md text-xs font-semibold">
                   5
                 </span>
                 {t("Article 5 · Data and Privacy")}
@@ -285,8 +285,8 @@ export default function LoginPage() {
             </section>
 
             <section className="space-y-1.5">
-              <h4 className="flex items-center gap-2 font-medium text-foreground">
-                <span className="flex size-5 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
+              <h4 className="text-foreground flex items-center gap-2 font-medium">
+                <span className="bg-muted text-muted-foreground flex size-5 items-center justify-center rounded-md text-xs font-semibold">
                   6
                 </span>
                 {t("Article 6 · Compliance and Legal Liability")}
@@ -295,7 +295,7 @@ export default function LoginPage() {
                 {t(
                   "You must comply on your own with all laws and regulations of your country or region on cybersecurity, data security and personal-information protection, computer crime, and the like (for example, laws on unauthorized access to computer systems, on personal-data protection, and on the responsibilities of security researchers and penetration testers in your jurisdiction).",
                 )}
-                <span className="font-medium text-foreground">
+                <span className="text-foreground font-medium">
                   {" "}
                   {t(
                     "All legal liability and consequences arising from your violation of the above laws and regulations or of this Statement are borne by you alone and have nothing to do with this software's authors and contributors.",
@@ -305,8 +305,8 @@ export default function LoginPage() {
             </section>
 
             <section className="space-y-1.5">
-              <h4 className="flex items-center gap-2 font-medium text-foreground">
-                <span className="flex size-5 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
+              <h4 className="text-foreground flex items-center gap-2 font-medium">
+                <span className="bg-muted text-muted-foreground flex size-5 items-center justify-center rounded-md text-xs font-semibold">
                   7
                 </span>
                 {t("Article 7 · Disclaimer and Limitation of Liability")}
@@ -319,8 +319,8 @@ export default function LoginPage() {
             </section>
 
             <section className="space-y-1.5">
-              <h4 className="flex items-center gap-2 font-medium text-foreground">
-                <span className="flex size-5 items-center justify-center rounded-md bg-muted text-xs font-semibold text-muted-foreground">
+              <h4 className="text-foreground flex items-center gap-2 font-medium">
+                <span className="bg-muted text-muted-foreground flex size-5 items-center justify-center rounded-md text-xs font-semibold">
                   8
                 </span>
                 {t("Article 8 · Changes to the Terms and Final Interpretation")}
@@ -334,7 +334,7 @@ export default function LoginPage() {
           </div>
 
           <DialogFooter className="mx-0 mb-0 flex-col items-stretch gap-2 rounded-b-xl px-6 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-muted-foreground">
+            <p className="text-muted-foreground text-xs">
               {readToEnd ? t("You have read all the terms") : t("Scroll the terms to the bottom to confirm")}
             </p>
             <DialogClose asChild>

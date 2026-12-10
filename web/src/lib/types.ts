@@ -2102,12 +2102,13 @@ export interface RemediationDetail {
 
 type RemediationVersioned = { expected_version: number; note: string };
 
-export type RemediationMutation = RemediationVersioned & (
-  | { action: "review" | "return" | "reopen" }
-  | { action: "accept"; expected_evidence_version: number }
-  | { action: "submit"; expected_evidence_version: number; reference: string }
-  | { action: "update_plan"; plan: string; owner: string; due_date: string }
-);
+export type RemediationMutation = RemediationVersioned &
+  (
+    | { action: "review" | "return" | "reopen" }
+    | { action: "accept"; expected_evidence_version: number }
+    | { action: "submit"; expected_evidence_version: number; reference: string }
+    | { action: "update_plan"; plan: string; owner: string; due_date: string }
+  );
 
 export interface TrafficMatchSnippet {
   before: string;
@@ -2222,7 +2223,7 @@ export interface KnowledgeIndexStatus {
 }
 
 export interface KnowledgeIndexCandidatePage {
-  items: {id:string;title:string}[];
+  items: { id: string; title: string }[];
   next: string;
   model: string;
 }
@@ -2234,7 +2235,7 @@ export interface ReleaseUpdate {
   has_update: boolean;
   release_url: string;
   published_at: string;
-  assets: {name:string;size:number;url:string}[];
+  assets: { name: string; size: number; url: string }[];
   /** official = api.github.com answered directly; mirror = community mirror answered after the official API failed. */
   source?: string;
   /** Explains fallback/failed hops, shown under the latest version. */
@@ -2247,9 +2248,18 @@ export interface ReportSection {
   position: "before" | "after";
 }
 
-export interface ReportPerson { name: string; role: string; contact: string }
+export interface ReportPerson {
+  name: string;
+  role: string;
+  contact: string;
+}
 
-export interface ReportMetadata { project: string; version: string; personnel?: ReportPerson[] | null; standards?: string[] | null }
+export interface ReportMetadata {
+  project: string;
+  version: string;
+  personnel?: ReportPerson[] | null;
+  standards?: string[] | null;
+}
 
 export interface ReportTemplateInput {
   name: string;
@@ -2272,19 +2282,19 @@ export interface ReportTemplate extends ReportTemplateInput {
 }
 
 export interface TaskReportSnapshot {
-  id:string;
-  name:string;
-  format:"md"|"docx";
-  scope:"all"|"confirmed";
-  locale:string;
-  template_name:string;
-  size:number;
-  created_at:string;
+  id: string;
+  name: string;
+  format: "md" | "docx";
+  scope: "all" | "confirmed";
+  locale: string;
+  template_name: string;
+  size: number;
+  created_at: string;
 }
 
 export interface TaskReportLibraryItem extends TaskReportSnapshot {
-  task_id:string;
-  task_name:string;
+  task_id: string;
+  task_name: string;
 }
 
 // ---- 0.7.0 内网能力整合：随二开移植进来的类型定义 ----
@@ -2802,9 +2812,9 @@ export interface ArmorStatus {
   extra_rules: number;
   total_rules: number;
   detected: number; // 嗅到拒答的次数
-  rescued: number;  // 重试后救回来的次数
-  gave_up: number;  // 重试用尽仍拒答的次数
-  fallback_hit: number;   // 兜底模型被启用的次数
+  rescued: number; // 重试后救回来的次数
+  gave_up: number; // 重试用尽仍拒答的次数
+  fallback_hit: number; // 兜底模型被启用的次数
   fallback_saved: number; // 兜底模型救回来的次数
 }
 

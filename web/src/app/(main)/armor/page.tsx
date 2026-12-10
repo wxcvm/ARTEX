@@ -15,9 +15,9 @@ export default function ArmorPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
       <div className="flex items-center gap-2">
-        <SwordIcon className="size-4 text-muted-foreground" />
+        <SwordIcon className="text-muted-foreground size-4" />
         <span className="text-sm font-medium">破甲模式</span>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-muted-foreground text-xs">
           四层防线：词表改写 · 拒答重试 · 样本落库 · 授权声明。前两层默认生效，无需配置
         </span>
       </div>

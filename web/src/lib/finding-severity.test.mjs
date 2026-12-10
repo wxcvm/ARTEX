@@ -1,4 +1,4 @@
-import { SEVERITY_FILTER_OPTIONS, SEVERITY_RANK, filterAndSortFindings } from "./finding-severity.ts";
+import { filterAndSortFindings, SEVERITY_FILTER_OPTIONS, SEVERITY_RANK } from "./finding-severity.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -170,10 +170,7 @@ test("severity values are compared after trimming and lower-casing", () => {
 
 test("unknown severities rank below every known level instead of jumping ahead", () => {
   const unknown = [...rows, finding("9", "unknown", "2026-10-27T12:00:00Z")];
-  assert.equal(
-    filterAndSortFindings(unknown, "all", { field: "severity", direction: "desc" }).at(-1).id,
-    "9",
-  );
+  assert.equal(filterAndSortFindings(unknown, "all", { field: "severity", direction: "desc" }).at(-1).id, "9");
 });
 
 test("severity filter options cover all four local levels plus the neutral chip", () => {
@@ -181,10 +178,7 @@ test("severity filter options cover all four local levels plus the neutral chip"
     SEVERITY_FILTER_OPTIONS.map(([value]) => value),
     ["all", "critical", "high", "medium", "low"],
   );
-  assert.deepEqual(
-    Object.keys(SEVERITY_RANK).slice(0, 4),
-    ["critical", "high", "medium", "low"],
-  );
+  assert.deepEqual(Object.keys(SEVERITY_RANK).slice(0, 4), ["critical", "high", "medium", "low"]);
   assert.ok(SEVERITY_RANK.critical > SEVERITY_RANK.high);
   assert.ok(SEVERITY_RANK.high > SEVERITY_RANK.medium);
   assert.ok(SEVERITY_RANK.medium > SEVERITY_RANK.low);

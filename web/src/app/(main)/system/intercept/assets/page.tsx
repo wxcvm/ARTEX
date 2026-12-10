@@ -67,9 +67,9 @@ function KindBadge({ kind }: { kind: AssetInterceptKind }) {
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{label}</Label>
+      <Label className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{label}</Label>
       {children}
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-muted-foreground text-[11px]">{hint}</p>}
     </div>
   );
 }
@@ -165,8 +165,8 @@ export default function AssetInterceptPage() {
       <div className="flex items-center gap-2.5">
         <BanIcon className="h-5 w-5 shrink-0" />
         <div>
-          <h1 className="text-lg font-semibold leading-tight">{t("Asset interception")}</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
+          <h1 className="text-lg leading-tight font-semibold">{t("Asset interception")}</h1>
+          <p className="text-muted-foreground mt-0.5 text-sm">
             {t(
               "Global asset blocklist: matching domains / IPs / URLs / networks are intercepted; no operations run against them",
             )}
@@ -175,7 +175,7 @@ export default function AssetInterceptPage() {
       </div>
 
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">
+        <p className="text-muted-foreground text-xs">
           {t(
             "Supports exact and fuzzy matching for domains / IPs / URLs, plus CIDR networks; ships with built-in fuzzy blocks for government (.gov / .gov.cn) and education (.edu / .edu.cn) sites",
           )}
@@ -189,11 +189,11 @@ export default function AssetInterceptPage() {
       <Card>
         <CardContent className="p-0">
           {loading ? (
-            <p className="p-6 text-sm text-muted-foreground">{t("Loading…")}</p>
+            <p className="text-muted-foreground p-6 text-sm">{t("Loading…")}</p>
           ) : rules.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-              <BanIcon className="h-8 w-8 text-muted-foreground/40" />
-              <p className="text-sm text-muted-foreground">{t("No asset interception rules yet")}</p>
+              <BanIcon className="text-muted-foreground/40 h-8 w-8" />
+              <p className="text-muted-foreground text-sm">{t("No asset interception rules yet")}</p>
               <Button size="sm" variant="outline" onClick={() => dispatch({ type: "newRuleOpened" })}>
                 <PlusIcon className="h-4 w-4" />
                 {t("Create the first rule")}
@@ -217,11 +217,11 @@ export default function AssetInterceptPage() {
                       <KindBadge kind={rule.kind} />
                     </TableCell>
                     <TableCell className="max-w-[280px]">
-                      <code className="block truncate rounded bg-muted px-1.5 py-0.5 text-xs font-mono">
+                      <code className="bg-muted block truncate rounded px-1.5 py-0.5 font-mono text-xs">
                         {rule.pattern}
                       </code>
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
+                    <TableCell className="text-muted-foreground text-sm">
                       <div className="flex items-center gap-1.5">
                         {rule.builtin && (
                           <Badge variant="secondary" className="shrink-0 px-1 py-0 text-[10px]">
@@ -247,7 +247,7 @@ export default function AssetInterceptPage() {
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="h-7 w-7 text-destructive hover:text-destructive"
+                          className="text-destructive hover:text-destructive h-7 w-7"
                           onClick={() => handleDelete(rule)}
                         >
                           <Trash2Icon className="h-3.5 w-3.5" />
@@ -272,7 +272,7 @@ export default function AssetInterceptPage() {
             </SheetDescription>
           </SheetHeader>
 
-          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-5">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
             <Field label={t("Match type")}>
               <Select
                 value={form.kind}
@@ -284,7 +284,7 @@ export default function AssetInterceptPage() {
                 <SelectContent>
                   {KIND_GROUPS.map((g) => (
                     <React.Fragment key={g}>
-                      <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <div className="text-muted-foreground px-2 py-1 text-[10px] font-semibold tracking-wider uppercase">
                         {t(g)}
                       </div>
                       {KIND_OPTIONS.filter((o) => o.group === g).map((o) => (
@@ -339,7 +339,7 @@ export default function AssetInterceptPage() {
             </div>
           </div>
 
-          <SheetFooter className="border-t px-6 py-4 flex-row justify-end gap-2">
+          <SheetFooter className="flex-row justify-end gap-2 border-t px-6 py-4">
             <Button variant="outline" onClick={() => dispatch({ type: "editorOpenChanged", open: false })}>
               {t("Cancel")}
             </Button>

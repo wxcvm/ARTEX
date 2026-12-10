@@ -178,7 +178,7 @@ function ToolEditor({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
         {trafficGated && (
-          <div className="border-amber-500/40 bg-amber-500/10 text-muted-foreground rounded-md border px-3 py-2 text-xs">
+          <div className="text-muted-foreground rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs">
             {(() => {
               const [before, after] = t("This tool depends on {capture}.").split("{capture}");
               return (
@@ -246,9 +246,9 @@ function ToolEditor({
           {rows.length === 0 && <span className="text-muted-foreground text-xs">{t("(no parameters)")}</span>}
           {rows.map((r, i) => (
             <div
-              key={(r.parentKey ?? "") + "." + r.name}
+              key={`${r.parentKey ?? ""}.${r.name}`}
               className={
-                r.parentKey ? "border-l-2 border-muted ml-3 pl-3 grid gap-2 py-2" : "grid gap-2 rounded-md border p-3"
+                r.parentKey ? "border-muted ml-3 grid gap-2 border-l-2 py-2 pl-3" : "grid gap-2 rounded-md border p-3"
               }
             >
               <div className="flex flex-wrap items-center gap-2">
@@ -407,7 +407,7 @@ export default function ToolsPage() {
           </p>
         </div>
         <div className="relative w-64">
-          <SearchIcon className="text-muted-foreground absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2" />
+          <SearchIcon className="text-muted-foreground absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
           <Input
             className="h-8 pl-8 text-sm"
             placeholder={t("Search tool name, description, agent…")}
@@ -796,7 +796,7 @@ function CustomToolDialog({
                 <div className="grid gap-1.5">
                   <Label className="text-xs">{t("Proxy URL (empty = direct)")}</Label>
                   <Input
-                    className="font-mono text-xs w-56"
+                    className="w-56 font-mono text-xs"
                     value={ex.proxy}
                     onChange={(e) => setExField({ proxy: e.target.value })}
                   />
@@ -896,7 +896,7 @@ function CustomToolDialog({
               {testResult && (
                 <pre
                   className={
-                    "max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-2 font-mono text-xs " +
+                    "bg-muted max-h-64 overflow-auto rounded p-2 font-mono text-xs break-words whitespace-pre-wrap" +
                     (testResult.is_error ? "text-destructive" : "")
                   }
                 >

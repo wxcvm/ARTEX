@@ -47,7 +47,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   <source srcSet="/logo.webp" type="image/webp" />
                   <img src="/logo.png" alt="ARTEX" width={40} height={40} className="shrink-0" />
                 </picture>
-                <span className="font-semibold text-base">{APP_CONFIG.name}</span>
+                <span className="text-base font-semibold">{APP_CONFIG.name}</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

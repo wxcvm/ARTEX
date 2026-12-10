@@ -77,7 +77,7 @@ interface NavCollapsibleItemProps {
 
 function CollapsedIconFallback({ title }: { title: string }) {
   return (
-    <span className="flex size-4 shrink-0 items-center justify-center rounded-xs font-medium text-[10px] outline">
+    <span className="flex size-4 shrink-0 items-center justify-center rounded-xs text-[10px] font-medium outline">
       {title.slice(0, 1)}
     </span>
   );
@@ -176,7 +176,7 @@ export function NavMain({ items }: NavMainProps) {
             <SidebarGroup>
               <SidebarGroupLabel
                 asChild
-                className="cursor-pointer hover:text-sidebar-foreground group-data-[collapsible=icon]:pointer-events-none"
+                className="hover:text-sidebar-foreground cursor-pointer group-data-[collapsible=icon]:pointer-events-none"
               >
                 <CollapsibleTrigger>
                   {group.label}
@@ -237,7 +237,7 @@ function InterceptPendingBadge() {
   }, []);
   if (count === 0) return null;
   return (
-    <SidebarMenuBadge className="flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold leading-none text-white shadow-sm ring-1 ring-amber-400/40">
+    <SidebarMenuBadge className="flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] leading-none font-semibold text-white shadow-sm ring-1 ring-amber-400/40">
       {count > 99 ? "99+" : count}
     </SidebarMenuBadge>
   );

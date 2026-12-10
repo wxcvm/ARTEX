@@ -164,7 +164,7 @@ export function ReplayPanel({
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="font-medium text-sm">{t("Headers")}</span>
+          <span className="text-sm font-medium">{t("Headers")}</span>
           <Button
             size="sm"
             variant="outline"
@@ -212,9 +212,9 @@ export function ReplayPanel({
       </div>
 
       <div className="space-y-2">
-        <span className="font-medium text-sm">{t("Body")}</span>
+        <span className="text-sm font-medium">{t("Body")}</span>
         {form.binary ? (
-          <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-amber-700 text-xs dark:text-amber-400">
+          <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400">
             {t("The recorded body is binary (it contains NUL bytes). Replaying a binary body is not supported.")}
           </p>
         ) : (
@@ -226,7 +226,7 @@ export function ReplayPanel({
               onChange={(e) => update({ body: e.target.value })}
             />
             {form.bodyPreviewOnly && (
-              <p className="text-amber-700 text-xs dark:text-amber-400">
+              <p className="text-xs text-amber-700 dark:text-amber-400">
                 {t(
                   "The recorded body was too large to keep inline; only its preview is loaded, so replay is disabled for this exchange.",
                 )}
@@ -268,7 +268,7 @@ export function ReplayPanel({
             {result.truncated && <Badge variant="outline">{t("truncated")}</Badge>}
           </div>
           {!result.recorded && (
-            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-amber-700 text-xs dark:text-amber-400">
+            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400">
               {t("Passthrough host: the response is shown here but was not recorded.")}
             </div>
           )}
@@ -284,7 +284,7 @@ export function ReplayPanel({
                 {sortedHeaders.map((h) => (
                   <TableRow key={h.position}>
                     <TableCell className="align-top font-mono text-xs">{h.name}</TableCell>
-                    <TableCell className="whitespace-normal break-all font-mono text-xs">{h.value}</TableCell>
+                    <TableCell className="font-mono text-xs break-all whitespace-normal">{h.value}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

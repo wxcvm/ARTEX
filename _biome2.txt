@@ -1,0 +1,317 @@
+src\app\(main)\proxy-pool\page.tsx:178:5 lint/nursery/noFloatingPromises ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    177 │   React.useEffect(() => {
+  > 178 │     reload();
+        │     ^^^^^^^^^
+    179 │     // 有进程在跑时 5 秒刷一次，否则 20 秒 —— 避免无谓轮询
+    180 │     const iv = setInterval(() => reload(true), st?.mihomo_running ? 5000 : 20000);
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+src\app\(main)\system\cve\page.tsx:297:42 lint/nursery/noFloatingPromises ━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    295 │                 onChange={(e) => setQ(e.target.value)}
+    296 │                 onKeyDown={(e) => {
+  > 297 │                   if (e.key === "Enter") runSearch();
+        │                                          ^^^^^^^^^^^^
+    298 │                 }}
+    299 │               />
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+src\app\(main)\system\cve\page.tsx:307:40 lint/nursery/noFloatingPromises ━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    305 │               onChange={(e) => setVendor(e.target.value)}
+    306 │               onKeyDown={(e) => {
+  > 307 │                 if (e.key === "Enter") runSearch();
+        │                                        ^^^^^^^^^^^^
+    308 │               }}
+    309 │             />
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+src\app\(main)\system\cve\page.tsx:316:40 lint/nursery/noFloatingPromises ━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    314 │               onChange={(e) => setYear(e.target.value)}
+    315 │               onKeyDown={(e) => {
+  > 316 │                 if (e.key === "Enter") runSearch();
+        │                                        ^^^^^^^^^^^^
+    317 │               }}
+    318 │             />
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+src\app\(main)\system\kb\_components\cve-panel.tsx:120:38 lint/nursery/noFloatingPromises ━━━━━━━━━━
+
+  × A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    118 │             onChange={(e) => setQ(e.target.value)}
+    119 │             onKeyDown={(e) => {
+  > 120 │               if (e.key === "Enter") runSearch();
+        │                                      ^^^^^^^^^^^^
+    121 │             }}
+    122 │             placeholder="产品名 / 组件 / 漏洞类型，如 PAN-OS、Struts2、command injection"
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+src\app\(main)\system\kb\_components\cve-panel.tsx:130:36 lint/nursery/noFloatingPromises ━━━━━━━━━━
+
+  × A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    128 │           onChange={(e) => setVendor(e.target.value)}
+    129 │           onKeyDown={(e) => {
+  > 130 │             if (e.key === "Enter") runSearch();
+        │                                    ^^^^^^^^^^^^
+    131 │           }}
+    132 │           placeholder="厂商（可选）"
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+src\app\(main)\system\kb\_components\cve-panel.tsx:139:36 lint/nursery/noFloatingPromises ━━━━━━━━━━
+
+  × A "floating" Promise was found, meaning it is not properly handled and could lead to ignored errors or unexpected behavior.
+  
+    137 │           onChange={(e) => setYear(e.target.value)}
+    138 │           onKeyDown={(e) => {
+  > 139 │             if (e.key === "Enter") runSearch();
+        │                                    ^^^^^^^^^^^^
+    140 │           }}
+    141 │           placeholder="年份（可选）"
+  
+  i This happens when a Promise is not awaited, lacks a `.catch` or `.then` rejection handler, or is not explicitly ignored using the `void` operator.
+  
+  i This rule belongs to the nursery group, which means it is not yet stable and may change in the future. Visit https://biomejs.dev/linter/#nursery for more information.
+  
+
+src\app\(main)\system\settings\_components\egress-card.tsx:211:27 lint/correctness/useHookAtTopLevel ━━━━━━━━━━
+
+  × This hook is being called from within a function or method that is not a hook or component.
+  
+    210 │ function _EgressProxyPicker({ globalProxy, onSwitched }: { globalProxy: string; onSwitched?: () => void }) {
+  > 211 │   const [list, setList] = React.useState<EgressProxyList | null>(null);
+        │                           ^^^^^^^^^^^^^^
+    212 │   const [busy, setBusy] = React.useState<string>("");
+    213 │   const [err, setErr] = React.useState("");
+  
+  i Move the hook call into the top level of a hook or component in order to use it.
+  
+  i See https://react.dev/reference/rules/rules-of-hooks
+  
+
+src\app\(main)\system\settings\_components\egress-card.tsx:212:27 lint/correctness/useHookAtTopLevel ━━━━━━━━━━
+
+  × This hook is being called from within a function or method that is not a hook or component.
+  
+    210 │ function _EgressProxyPicker({ globalProxy, onSwitched }: { globalProxy: string; onSwitched?: () => void }) {
+    211 │   const [list, setList] = React.useState<EgressProxyList | null>(null);
+  > 212 │   const [busy, setBusy] = React.useState<string>("");
+        │                           ^^^^^^^^^^^^^^
+    213 │   const [err, setErr] = React.useState("");
+    214 │   const [adding, setAdding] = React.useState(false);
+  
+  i Move the hook call into the top level of a hook or component in order to use it.
+  
+  i See https://react.dev/reference/rules/rules-of-hooks
+  
+
+src\app\(main)\system\settings\_components\egress-card.tsx:213:25 lint/correctness/useHookAtTopLevel ━━━━━━━━━━
+
+  × This hook is being called from within a function or method that is not a hook or component.
+  
+    211 │   const [list, setList] = React.useState<EgressProxyList | null>(null);
+    212 │   const [busy, setBusy] = React.useState<string>("");
+  > 213 │   const [err, setErr] = React.useState("");
+        │                         ^^^^^^^^^^^^^^
+    214 │   const [adding, setAdding] = React.useState(false);
+    215 │   const [draft, setDraft] = React.useState({ name: "", url: "", note: "" });
+  
+  i Move the hook call into the top level of a hook or component in order to use it.
+  
+  i See https://react.dev/reference/rules/rules-of-hooks
+  
+
+src\app\(main)\system\settings\_components\egress-card.tsx:214:31 lint/correctness/useHookAtTopLevel ━━━━━━━━━━
+
+  × This hook is being called from within a function or method that is not a hook or component.
+  
+    212 │   const [busy, setBusy] = React.useState<string>("");
+    213 │   const [err, setErr] = React.useState("");
+  > 214 │   const [adding, setAdding] = React.useState(false);
+        │                               ^^^^^^^^^^^^^^
+    215 │   const [draft, setDraft] = React.useState({ name: "", url: "", note: "" });
+    216 │ 
+  
+  i Move the hook call into the top level of a hook or component in order to use it.
+  
+  i See https://react.dev/reference/rules/rules-of-hooks
+  
+
+src\app\(main)\system\settings\_components\egress-card.tsx:215:29 lint/correctness/useHookAtTopLevel ━━━━━━━━━━
+
+  × This hook is being called from within a function or method that is not a hook or component.
+  
+    213 │   const [err, setErr] = React.useState("");
+    214 │   const [adding, setAdding] = React.useState(false);
+  > 215 │   const [draft, setDraft] = React.useState({ name: "", url: "", note: "" });
+        │                             ^^^^^^^^^^^^^^
+    216 │ 
+    217 │   const reload = React.useCallback(async () => {
+  
+  i Move the hook call into the top level of a hook or component in order to use it.
+  
+  i See https://react.dev/reference/rules/rules-of-hooks
+  
+
+src\app\(main)\system\settings\_components\egress-card.tsx:217:18 lint/correctness/useHookAtTopLevel ━━━━━━━━━━
+
+  × This hook is being called from within a function or method that is not a hook or component.
+  
+    215 │   const [draft, setDraft] = React.useState({ name: "", url: "", note: "" });
+    216 │ 
+  > 217 │   const reload = React.useCallback(async () => {
+        │                  ^^^^^^^^^^^^^^^^^
+    218 │     try {
+    219 │       setList(await listEgressProxies());
+  
+  i Move the hook call into the top level of a hook or component in order to use it.
+  
+  i See https://react.dev/reference/rules/rules-of-hooks
+  
+
+src\app\(main)\system\settings\_components\egress-card.tsx:226:3 lint/correctness/useHookAtTopLevel ━━━━━━━━━━
+
+  × This hook is being called from within a function or method that is not a hook or component.
+  
+    224 │   }, []);
+    225 │ 
+  > 226 │   React.useEffect(() => {
+        │   ^^^^^^^^^^^^^^^
+    227 │     void reload();
+    228 │   }, [reload]);
+  
+  i Move the hook call into the top level of a hook or component in order to use it.
+  
+  i See https://react.dev/reference/rules/rules-of-hooks
+  
+
+src\app\(main)\system\settings\_components\egress-card.tsx:231:3 lint/correctness/useHookAtTopLevel ━━━━━━━━━━
+
+  × This hook is being called from within a function or method that is not a hook or component.
+  
+    230 │   // 别处（顶栏）切了出口也同步刷新
+  > 231 │   React.useEffect(() => {
+        │   ^^^^^^^^^^^^^^^
+    232 │     const onChanged = () => void reload();
+    233 │     window.addEventListener(EGRESS_CHANGED_EVENT, onChanged);
+  
+  i Move the hook call into the top level of a hook or component in order to use it.
+  
+  i See https://react.dev/reference/rules/rules-of-hooks
+  
+
+src\app\(main)\webshell\_components\webshell-console.tsx:548:21 lint/a11y/useSemanticElements ━━━━━━━━━━
+
+  × The elements with this role can be changed to the following elements:
+    <button>
+  
+    546 │                   <div
+    547 │                     key={ent.name}
+  > 548 │                     role="button"
+        │                     ^^^^^^^^^^^^^
+    549 │                     tabIndex={0}
+    550 │                     className="hover:bg-accent/50 flex cursor-pointer items-center gap-2 border-b px-3 py-1.5 text-left text-xs last:border-b-0"
+  
+  i For examples and more information, see WAI-ARIA Roles
+  
+  i Replace with one of these elements:
+  
+  - <button>
+  
+
+src\lib\download-filename.ts:27:9 lint/suspicious/noControlCharactersInRegex ━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected control character in a regular expression.
+  
+    26 │ function usableFilename(value: string): string {
+  > 27 │   if (/[\x00-\x1f\x7f]/.test(value)) return "";
+       │         ^^^^
+    28 │   // Headers supply a suggested name, not a destination path (RFC 6266 §4.3).
+    29 │   const name = value.split(/[\\/]/).pop()?.trim() ?? "";
+  
+  i Control characters are unusual and potentially incorrect inputs, so they are disallowed.
+  
+
+src\lib\download-filename.ts:27:14 lint/suspicious/noControlCharactersInRegex ━━━━━━━━━━━━━━━━━━━━━━
+
+  × Unexpected control character in a regular expression.
+  
+    26 │ function usableFilename(value: string): string {
+  > 27 │   if (/[\x00-\x1f\x7f]/.test(value)) return "";
+       │              ^^^^
+    28 │   // Headers supply a suggested name, not a destination path (RFC 6266 §4.3).
+    29 │   const name = value.split(/[\\/]/).pop()?.trim() ?? "";
+  
+  i Control characters are unusual and potentially incorrect inputs, so they are disallowed.
+  
+
+src\lib\finding-report-export.ts:59:28 lint/suspicious/noControlCharactersInRegex ━━━━━━━━━━━━━━━━━━
+
+  × Unexpected control character in a regular expression.
+  
+    57 │     (finding.name || finding.vulnclass || "finding")
+    58 │       .normalize("NFKC")
+  > 59 │       .replace(/[\\/:*?"<>|\x00-\x1f]/g, "-")
+       │                            ^^^^
+    60 │       .replace(/\s+/g, " ")
+    61 │       .trim()
+  
+  i Control characters are unusual and potentially incorrect inputs, so they are disallowed.
+  
+
+src\lib\finding-report-export.ts:59:33 lint/suspicious/noControlCharactersInRegex ━━━━━━━━━━━━━━━━━━
+
+  × Unexpected control character in a regular expression.
+  
+    57 │     (finding.name || finding.vulnclass || "finding")
+    58 │       .normalize("NFKC")
+  > 59 │       .replace(/[\\/:*?"<>|\x00-\x1f]/g, "-")
+       │                                 ^^^^
+    60 │       .replace(/\s+/g, " ")
+    61 │       .trim()
+  
+  i Control characters are unusual and potentially incorrect inputs, so they are disallowed.
+  
+
+Checked 413 files in 753ms. No fixes applied.
+Found 20 errors.
+ci ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+  
+

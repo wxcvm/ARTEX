@@ -1,6 +1,17 @@
-import type { RemediationAction, RemediationEvent, RemediationItem, RemediationMutation, RemediationStage } from "./types";
+import type {
+  RemediationAction,
+  RemediationEvent,
+  RemediationItem,
+  RemediationMutation,
+  RemediationStage,
+} from "./types";
 
-export const remediationStages = ["pending_review", "pending_fix", "pending_acceptance", "accepted"] as const satisfies readonly RemediationStage[];
+export const remediationStages = [
+  "pending_review",
+  "pending_fix",
+  "pending_acceptance",
+  "accepted",
+] as const satisfies readonly RemediationStage[];
 
 export const remediationLimits = { q: 200, note: 2000, reference: 200, plan: 3000, owner: 120 } as const;
 
@@ -13,11 +24,14 @@ export function remediationDraft(item?: RemediationItem): RemediationDraft {
 export function remediationActions(item: RemediationItem): RemediationAction[] {
   if (item.read_only) return [];
   switch (item.stage) {
-    case "pending_review": return ["review"];
-    case "pending_fix": return ["update_plan", "submit"];
+    case "pending_review":
+      return ["review"];
+    case "pending_fix":
+      return ["update_plan", "submit"];
     case "pending_acceptance":
       return item.submitted_evidence_version === item.evidence_version ? ["accept", "return"] : ["return"];
-    case "accepted": return ["reopen"];
+    case "accepted":
+      return ["reopen"];
   }
 }
 
@@ -64,7 +78,7 @@ export function remediationMutation(
 }
 
 export function mergeRemediationEvents(current: RemediationEvent[], next: RemediationEvent[]): RemediationEvent[] {
-  const bySequence = new Map(current.map(event => [event.id, event]));
+  const bySequence = new Map(current.map((event) => [event.id, event]));
   for (const event of next) if (!bySequence.has(event.id)) bySequence.set(event.id, event);
   return [...bySequence.values()].sort((a, b) => b.id - a.id);
 }

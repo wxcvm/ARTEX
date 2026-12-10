@@ -143,7 +143,7 @@ export function SessionsTab({
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden py-0">
         <div className="min-h-0 flex-1 overflow-auto">
           <Table>
-            <TableHeader className="sticky top-0 z-10 bg-card">
+            <TableHeader className="bg-card sticky top-0 z-10">
               <TableRow>
                 <TableHead className="w-[70px]">ID</TableHead>
                 <TableHead className="w-[90px]">任务</TableHead>
@@ -159,12 +159,12 @@ export function SessionsTab({
               {loading && visible.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="py-12 text-center">
-                    <Loader2Icon className="mx-auto h-5 w-5 animate-spin text-muted-foreground" />
+                    <Loader2Icon className="text-muted-foreground mx-auto h-5 w-5 animate-spin" />
                   </TableCell>
                 </TableRow>
               ) : visible.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="py-12 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={8} className="text-muted-foreground py-12 text-center text-sm">
                     {hostFilter ? "该主机下暂无会话" : "暂无会话"}
                   </TableCell>
                 </TableRow>
@@ -174,8 +174,8 @@ export function SessionsTab({
                   const href = safeHref(s.url);
                   return (
                     <TableRow key={s.id}>
-                      <TableCell className="font-mono text-xs text-muted-foreground">#{s.id}</TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground">
+                      <TableCell className="text-muted-foreground font-mono text-xs">#{s.id}</TableCell>
+                      <TableCell className="text-muted-foreground font-mono text-xs">
                         {s.created_by_task ? `#${s.created_by_task}` : "—"}
                       </TableCell>
                       <TableCell>
@@ -212,13 +212,13 @@ export function SessionsTab({
                           <span className="truncate font-mono text-xs" title={s.host_asset_id}>
                             {s.host_asset_id || "—"}
                           </span>
-                          {s.platform && <span className="text-[10px] text-muted-foreground">{s.platform}</span>}
+                          {s.platform && <span className="text-muted-foreground text-[10px]">{s.platform}</span>}
                         </div>
                       </TableCell>
                       <TableCell>
                         <StatusBadge status={s.status} />
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground tabular-nums">
+                      <TableCell className="text-muted-foreground text-xs tabular-nums">
                         {fmtTime(s.last_beat)}
                       </TableCell>
                       <TableCell>
@@ -257,7 +257,7 @@ export function SessionsTab({
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="size-7 text-muted-foreground hover:text-red-600"
+                            className="text-muted-foreground size-7 hover:text-red-600"
                             title="删除会话"
                             onClick={() => setPendingDelete(s)}
                           >

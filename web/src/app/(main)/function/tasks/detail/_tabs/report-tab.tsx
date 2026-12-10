@@ -52,7 +52,7 @@ export function ReportTab({ taskId }: { taskId: string }) {
   let content: React.ReactNode;
   if (loading) {
     content = (
-      <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-16 text-muted-foreground text-sm">
+      <div className="text-muted-foreground flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-16 text-sm">
         <FileTextIcon className="size-8 opacity-40" />
         {t("Loading…")}
       </div>
@@ -65,7 +65,7 @@ export function ReportTab({ taskId }: { taskId: string }) {
     );
   } else {
     content = (
-      <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-16 text-muted-foreground text-sm">
+      <div className="text-muted-foreground flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-16 text-sm">
         <FileTextIcon className="size-8 opacity-40" />
         {t("No report yet")}
       </div>

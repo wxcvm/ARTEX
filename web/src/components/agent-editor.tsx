@@ -418,7 +418,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                     <button
                       type="button"
                       onClick={() => dispatch({ type: "variableInserted", name: v.name })}
-                      className="hover:bg-muted inline-flex items-center gap-1 rounded-md border bg-muted/40 px-2 py-1 font-mono text-xs"
+                      className="hover:bg-muted bg-muted/40 inline-flex items-center gap-1 rounded-md border px-2 py-1 font-mono text-xs"
                     >
                       {`{{.${v.name}}}`}
                       <Badge variant="secondary" className="px-1 py-0 text-[10px]">
@@ -458,7 +458,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                     {t("All {var} have been replaced by the backend with sample values.", { var: "{{.Var}}" })}
                   </DialogDescription>
                 </DialogHeader>
-                <div className="max-h-[60vh] overflow-auto rounded-md border bg-muted/30 p-3">
+                <div className="bg-muted/30 max-h-[60vh] overflow-auto rounded-md border p-3">
                   <Markdown text={preview} />
                 </div>
               </DialogContent>
@@ -478,15 +478,15 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
               {versions.map((ver, i) => (
                 <li
                   key={ver.version}
-                  className="flex items-center gap-2 rounded-md px-1 py-0.5 text-xs hover:bg-muted/50"
+                  className="hover:bg-muted/50 flex items-center gap-2 rounded-md px-1 py-0.5 text-xs"
                 >
-                  <span className="font-mono shrink-0">v{ver.version}</span>
+                  <span className="shrink-0 font-mono">v{ver.version}</span>
                   {i === 0 && (
-                    <Badge variant="secondary" className="px-1.5 py-0 shrink-0">
+                    <Badge variant="secondary" className="shrink-0 px-1.5 py-0">
                       {t("Current")}
                     </Badge>
                   )}
-                  <span className="text-muted-foreground truncate flex-1">{ver.note}</span>
+                  <span className="text-muted-foreground flex-1 truncate">{ver.note}</span>
                   {ver.ts && (
                     <span className="text-muted-foreground/60 shrink-0 tabular-nums">
                       {new Date(ver.ts).toLocaleDateString(intlLocale, {
@@ -549,16 +549,16 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                 <DialogDescription>
                   {viewVer?.note || t("(no note)")}
                   {viewVer?.ts && (
-                    <span className="ml-2 text-muted-foreground/60">
+                    <span className="text-muted-foreground/60 ml-2">
                       {new Date(viewVer.ts).toLocaleString(intlLocale)}
                     </span>
                   )}
                 </DialogDescription>
               </DialogHeader>
-              <pre className="bg-muted max-h-[55vh] overflow-auto whitespace-pre-wrap rounded-md p-3 font-mono text-xs">
+              <pre className="bg-muted max-h-[55vh] overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap">
                 {viewVer?.template_text || t("(empty)")}
               </pre>
-              <div className="flex gap-2 justify-end">
+              <div className="flex justify-end gap-2">
                 {viewVer && viewVer.version !== versions[0]?.version && (
                   <Button
                     variant="outline"
@@ -680,7 +680,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                 <Label className="text-muted-foreground text-xs">
                   {t("Built-in default (read-only, for reference)")}
                 </Label>
-                <pre className="text-muted-foreground max-h-40 overflow-y-auto rounded-md border bg-muted/30 p-2 text-xs whitespace-pre-wrap">
+                <pre className="text-muted-foreground bg-muted/30 max-h-40 overflow-y-auto rounded-md border p-2 text-xs whitespace-pre-wrap">
                   {wrapupDefault}
                 </pre>
               </div>
@@ -744,7 +744,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
                   <Label className="text-muted-foreground text-xs">
                     {t("Built-in default (read-only, for reference)")}
                   </Label>
-                  <pre className="text-muted-foreground max-h-40 overflow-y-auto rounded-md border bg-muted/30 p-2 text-xs whitespace-pre-wrap">
+                  <pre className="text-muted-foreground bg-muted/30 max-h-40 overflow-y-auto rounded-md border p-2 text-xs whitespace-pre-wrap">
                     {ttWrapupDefault}
                   </pre>
                 </div>
@@ -882,18 +882,18 @@ function computeDiff(oldText: string, newText: string): DiffLine[] {
 function DiffView({ oldText, newText }: { oldText: string; newText: string }) {
   const lines = React.useMemo(() => computeDiff(oldText, newText), [oldText, newText]);
   return (
-    <pre className="max-h-[60vh] overflow-auto rounded-md border bg-muted/30 p-2 font-mono text-xs leading-5">
+    <pre className="bg-muted/30 max-h-[60vh] overflow-auto rounded-md border p-2 font-mono text-xs leading-5">
       {lines.map((l, idx) => (
         <div
           key={idx}
           className={cn(
-            "whitespace-pre-wrap px-1",
+            "px-1 whitespace-pre-wrap",
             l.type === "del" && "bg-red-500/15 text-red-700 dark:text-red-400",
             l.type === "add" && "bg-green-500/15 text-green-700 dark:text-green-400",
             l.type === "same" && "text-muted-foreground",
           )}
         >
-          <span className="select-none mr-1 opacity-50">{l.type === "del" ? "-" : l.type === "add" ? "+" : " "}</span>
+          <span className="mr-1 opacity-50 select-none">{l.type === "del" ? "-" : l.type === "add" ? "+" : " "}</span>
           {l.text}
         </div>
       ))}

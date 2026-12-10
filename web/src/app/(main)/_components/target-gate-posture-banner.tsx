@@ -56,7 +56,7 @@ export function TargetGatePostureBanner() {
   return (
     <div
       role="alert"
-      className="flex shrink-0 flex-wrap items-center justify-center gap-x-2 border-amber-500/40 border-b bg-amber-500/10 px-4 py-1 text-amber-900 text-xs dark:text-amber-200"
+      className="flex shrink-0 flex-wrap items-center justify-center gap-x-2 border-b border-amber-500/40 bg-amber-500/10 px-4 py-1 text-xs text-amber-900 dark:text-amber-200"
     >
       <span>
         {posture.kind === "unavailable"

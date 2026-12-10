@@ -168,7 +168,7 @@ function MatchCell({ row, showReason = true }: { row: InterceptApprovalRow; show
         <span className="truncate">{row.rule_name || t("Rule not recorded or deleted")}</span>
       )}
       {showReason ? (
-        <p className="truncate text-muted-foreground text-xs" title={reason}>
+        <p className="text-muted-foreground truncate text-xs" title={reason}>
           {reason || t("No reason recorded")}
         </p>
       ) : null}
@@ -188,14 +188,14 @@ function CodeBlock({ label, text, truncated = false }: { label: string; text: st
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={label}>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-medium text-muted-foreground text-xs">{label}</h3>
+        <h3 className="text-muted-foreground text-xs font-medium">{label}</h3>
         {text ? (
           <Button variant="ghost" size="icon-xs" aria-label={t("Copy {label}", { label })} onClick={() => void copy()}>
             <CopyIcon />
           </Button>
         ) : null}
       </div>
-      <pre className="max-h-80 min-w-0 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/60 p-3 font-mono text-xs leading-6 [overflow-wrap:anywhere]">
+      <pre className="bg-muted/60 max-h-80 min-w-0 overflow-auto rounded-lg p-3 font-mono text-xs leading-6 [overflow-wrap:anywhere] break-words whitespace-pre-wrap">
         {text || t("Not recorded")}
       </pre>
       {truncated ? (
@@ -231,7 +231,7 @@ function ModelReviewContext({ input }: { input: InterceptReviewInput }) {
   return (
     <section className="flex min-w-0 flex-col gap-4" aria-label={t("Model review context")}>
       <div className="flex flex-col gap-2">
-        <h3 className="font-medium text-sm">{t("Model review context")}</h3>
+        <h3 className="text-sm font-medium">{t("Model review context")}</h3>
         <p className="text-muted-foreground text-xs">
           {t(
             "Below is the snapshot of the input actually sent to the review model for this decision. The background only helps it understand the current action; the verdict follows the review policy.",
@@ -307,13 +307,13 @@ function ModelReviewContext({ input }: { input: InterceptReviewInput }) {
         </p>
       ) : (
         <div className="flex min-w-0 flex-col gap-3">
-          <h4 className="font-medium text-muted-foreground text-xs">
+          <h4 className="text-muted-foreground text-xs font-medium">
             {t("Past calls provided to the model at the time (legacy)")}
           </h4>
           {input.history?.length ? (
             input.history.map((entry) => (
               <div key={entry.tool_use_id} className="flex min-w-0 flex-col gap-2 rounded-lg border p-3">
-                <p className="break-words font-medium text-xs">
+                <p className="text-xs font-medium break-words">
                   {entry.tool} ·{" "}
                   {entry.status === "succeeded" ? t("Succeeded") : t("Failed (may have partial side effects)")}
                 </p>
@@ -461,7 +461,7 @@ export function ApprovalDetail({
 
   return (
     <div className="flex min-w-0 flex-col gap-4 p-3 sm:p-5">
-      <div className="grid min-w-0 gap-5 rounded-xl border bg-muted/20 p-4 lg:grid-cols-2">
+      <div className="bg-muted/20 grid min-w-0 gap-5 rounded-xl border p-4 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3">
           <CodeBlock
             label={t("{agent} · tool request", { agent: current.agent_name || current.conv_agent_key || t("Agent") })}
@@ -485,14 +485,14 @@ export function ApprovalDetail({
           </p>
         </div>
         <div className="flex min-w-0 flex-col gap-4 lg:border-l lg:pl-5">
-          <h3 className="font-medium text-muted-foreground text-xs">
+          <h3 className="text-muted-foreground text-xs font-medium">
             {current.status === "pending" ? t("Review status") : t("Approval decision")}
           </h3>
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={current.status} />
             <MatchCell row={current} showReason={false} />
           </div>
-          <p className="whitespace-pre-wrap break-words text-sm leading-7 [overflow-wrap:anywhere]">
+          <p className="text-sm leading-7 [overflow-wrap:anywhere] break-words whitespace-pre-wrap">
             {current.reason?.replace(/^\[model\]\s*/, "") || t("No approval reason recorded")}
           </p>
           {audit?.decision_reason ? <p className="text-sm">{audit.decision_reason}</p> : null}
@@ -616,7 +616,7 @@ export function ApprovalDetail({
                         />
                       ) : null}
                       <section className="flex min-w-0 flex-col gap-3">
-                        <h3 className="font-medium text-muted-foreground text-xs">
+                        <h3 className="text-muted-foreground text-xs font-medium">
                           {t("Visible conversation context")}
                         </h3>
                         <p className="text-muted-foreground text-xs">
@@ -680,7 +680,7 @@ export function ApprovalDetail({
                   </AlertDescription>
                 </Alert>
               ) : null}
-              <dl className="grid gap-2 text-muted-foreground text-xs [overflow-wrap:anywhere]">
+              <dl className="text-muted-foreground grid gap-2 text-xs [overflow-wrap:anywhere]">
                 <div>{t("Tool call ID: {value}", { value: audit.tool_use_id || t("Not recorded") })}</div>
                 <div>{t("Arguments digest SHA-256: {value}", { value: audit.input_digest })}</div>
                 <div>
@@ -824,7 +824,7 @@ function ApprovalTable({
                     {open ? <ChevronDownIcon /> : <ChevronRightIcon />}
                   </Button>
                 </TableCell>
-                <TableCell className="hidden text-muted-foreground sm:table-cell">{row.id}</TableCell>
+                <TableCell className="text-muted-foreground hidden sm:table-cell">{row.id}</TableCell>
                 <TableCell>
                   <div className="flex min-w-0 flex-col items-start gap-1">
                     <code className="block max-w-full truncate text-xs">{row.tool_name}</code>
@@ -836,7 +836,7 @@ function ApprovalTable({
                     <span className="truncate" title={originLabel(row)}>
                       <ApprovalOrigin row={row} />
                     </span>
-                    <span className="truncate text-muted-foreground text-xs">
+                    <span className="text-muted-foreground truncate text-xs">
                       {row.agent_name || row.conv_agent_key}
                     </span>
                   </div>
@@ -845,7 +845,7 @@ function ApprovalTable({
                   <MatchCell row={row} />
                 </TableCell>
                 <TableCell className="hidden xl:table-cell">
-                  <code className="block truncate text-muted-foreground text-xs">{JSON.stringify(row.tool_input)}</code>
+                  <code className="text-muted-foreground block truncate text-xs">{JSON.stringify(row.tool_input)}</code>
                 </TableCell>
                 <TableCell>
                   <StatusBadge status={row.status} />
@@ -853,16 +853,16 @@ function ApprovalTable({
                 <TableCell className="hidden lg:table-cell">
                   <DecidedByBadge row={row} />
                 </TableCell>
-                <TableCell className="hidden text-muted-foreground text-xs lg:table-cell">
+                <TableCell className="text-muted-foreground hidden text-xs lg:table-cell">
                   {formatShortDateTime(row.created_at, { empty: "—" })}
                 </TableCell>
-                <TableCell className="hidden text-muted-foreground text-xs xl:table-cell">
+                <TableCell className="text-muted-foreground hidden text-xs xl:table-cell">
                   {formatShortDateTime(row.decided_at, { empty: "—" })}
                 </TableCell>
               </TableRow>
               {open ? (
                 <TableRow className="hover:bg-transparent has-aria-expanded:bg-transparent">
-                  <TableCell colSpan={columns} className="whitespace-normal p-0">
+                  <TableCell colSpan={columns} className="p-0 whitespace-normal">
                     <section id={panelID} aria-label={t("Approval details #{id}", { id: row.id })}>
                       <ApprovalDetail row={row} busy={busy} decide={decide} revision={revision} />
                     </section>
@@ -1058,8 +1058,8 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
     <div className="flex min-w-0 flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <ClipboardListIcon className="size-5 text-muted-foreground" />
-          <h1 className="font-semibold text-xl">{title}</h1>
+          <ClipboardListIcon className="text-muted-foreground size-5" />
+          <h1 className="text-xl font-semibold">{title}</h1>
           {pending.length ? <Badge variant="secondary">{t("{count} pending", { count: pending.length })}</Badge> : null}
         </div>
         <Button variant="outline" size="sm" onClick={() => void load(true)} disabled={loading || refreshing}>
@@ -1183,7 +1183,7 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
       ) : null}
       {pending.length ? (
         <section className="overflow-hidden rounded-xl border">
-          <div className="flex items-center gap-2 border-b bg-muted/40 px-4 py-3 font-medium text-sm">
+          <div className="bg-muted/40 flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
             <ShieldAlertIcon className="size-4" />
             {t("Pending ({count})", { count: pending.length })}
             <span className="text-muted-foreground text-xs">{t("expand to allow or deny")}</span>
@@ -1256,7 +1256,7 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
         </AlertDialogContent>
       </AlertDialog>
       <section className="overflow-hidden rounded-xl border">
-        <div className="border-b px-4 py-3 font-medium text-sm">
+        <div className="border-b px-4 py-3 text-sm font-medium">
           {filtered ? t("Filtered results ({total})", { total }) : t("All records ({total})", { total })}
         </div>
         {loading ? (

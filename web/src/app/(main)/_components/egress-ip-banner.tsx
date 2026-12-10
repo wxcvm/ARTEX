@@ -20,14 +20,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-
 import {
+  activateEgressProxy,
   EGRESS_CHANGED_EVENT,
   type EgressCheck,
   type EgressProxyList,
   type EgressReport,
   listEgressProxies,
-  activateEgressProxy,
   maskProxy,
   readEgressSettings,
   saveEgressVisibility,
@@ -173,7 +172,19 @@ export function EgressIpProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = React.useMemo(
-    () => ({ enabled, isLoading, report, error, savedProxy, probedAt, probeEgress, setEnabled, proxies, loadProxies, switchTo }),
+    () => ({
+      enabled,
+      isLoading,
+      report,
+      error,
+      savedProxy,
+      probedAt,
+      probeEgress,
+      setEnabled,
+      proxies,
+      loadProxies,
+      switchTo,
+    }),
     [enabled, error, isLoading, loadProxies, probedAt, probeEgress, proxies, report, savedProxy, setEnabled, switchTo],
   );
 
@@ -196,8 +207,8 @@ function checkValue(check: EgressCheck | undefined): string {
 function DetailRow({ label, value, muted }: { label: string; value: React.ReactNode; muted?: boolean }) {
   return (
     <div className="flex items-start justify-between gap-2">
-      <span className="shrink-0 text-muted-foreground">{label}</span>
-      <span className={cn("min-w-0 break-words text-right font-mono", muted && "text-muted-foreground")}>{value}</span>
+      <span className="text-muted-foreground shrink-0">{label}</span>
+      <span className={cn("min-w-0 text-right font-mono break-words", muted && "text-muted-foreground")}>{value}</span>
     </div>
   );
 }
@@ -218,7 +229,7 @@ function EgressDetails({
   const warnings = report?.warnings ?? [];
   return (
     <div className="flex flex-col gap-1.5 text-xs">
-      <p className="font-medium text-foreground">出口 IP 探测</p>
+      <p className="text-foreground font-medium">出口 IP 探测</p>
       {error ? <DetailRow label="错误" value={error} muted /> : null}
       <DetailRow
         label="① 直连"
@@ -248,7 +259,7 @@ function EgressDetails({
       ) : null}
       {report?.agent_proxy ? <DetailRow label="agent 实际出口" value={report.agent_proxy} muted /> : null}
       {warnings.length ? (
-        <ul className="mt-1 list-disc space-y-1 pl-4 text-muted-foreground">
+        <ul className="text-muted-foreground mt-1 list-disc space-y-1 pl-4">
           {warnings.map((warning) => (
             <li key={warning}>{warning}</li>
           ))}
@@ -264,7 +275,19 @@ function EgressDetails({
 
 // floating=true 时脱离顶栏，改为固定悬浮在右下角（全局常驻，任务会话页也看得到）。
 export function EgressIpNavbar({ floating = false }: { floating?: boolean } = {}) {
-  const { enabled, isLoading, report, error, savedProxy, probedAt, probeEgress, setEnabled, proxies, loadProxies, switchTo } = useEgressIp();
+  const {
+    enabled,
+    isLoading,
+    report,
+    error,
+    savedProxy,
+    probedAt,
+    probeEgress,
+    setEnabled,
+    proxies,
+    loadProxies,
+    switchTo,
+  } = useEgressIp();
   if (!enabled) return null;
 
   const direct = report?.checks.find((check) => check.key === "direct");
@@ -323,69 +346,73 @@ export function EgressIpNavbar({ floating = false }: { floating?: boolean } = {}
       className={cn(
         "flex min-w-0 items-center gap-2 text-sm",
         floating
-          ? "fixed bottom-3 right-3 z-50 rounded-lg border bg-background/95 px-2 py-1.5 shadow-lg backdrop-blur"
+          ? "bg-background/95 fixed right-3 bottom-3 z-50 rounded-lg border px-2 py-1.5 shadow-lg backdrop-blur"
           : "justify-center",
       )}
       role="status"
       aria-live="polite"
     >
-        <DropdownMenu onOpenChange={(open) => { if (open) void loadProxies(); }}>
-          <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                title={hint || (error ? `出口探测失败：${error}` : "点击切换出口，悬停看详情")}
-                className={cn(
-                  "flex min-w-0 items-center gap-2 rounded-md border px-2 py-1.5 transition-colors",
-                  tone,
-                  "hover:brightness-110",
-                )}
-              >
-                <Globe2Icon className="size-4 shrink-0" aria-hidden="true" />
-                {mode === "loading" ? (
-                  <span className="flex items-center gap-1">
-                    <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
-                    出口探测中…
-                  </span>
-                ) : ip ? (
-                  <span className="min-w-0 truncate">
-                    <span className="opacity-80">{label} </span>
-                    <span className="font-mono font-medium tabular-nums">{ip}</span>
-                  </span>
-                ) : (
-                  <span>出口未知</span>
-                )}
-              </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="center" className="w-72">
-            <DropdownMenuLabel className="text-xs">切换出口</DropdownMenuLabel>
-            {(proxies?.items ?? []).length === 0 ? (
-              <DropdownMenuItem disabled className="text-xs">
-                还没有出口，去「系统 → 设置 → 出口 IP」添加
-              </DropdownMenuItem>
-            ) : (
-              (proxies?.items ?? []).map((item) => {
-                const isActive = proxies?.active_id === item.id;
-                return (
-                  <DropdownMenuItem
-                    key={item.id}
-                    onSelect={() => void switchTo(item.id)}
-                    className="flex flex-col items-start gap-0.5"
-                  >
-                    <span className="flex w-full items-center gap-1.5">
-                      <span className="truncate text-sm">{item.name}</span>
-                      {isActive ? (
-                        <span className="shrink-0 rounded bg-emerald-500/15 px-1 text-[10px] text-emerald-600 dark:text-emerald-400">
-                          使用中
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="truncate font-mono text-[11px] opacity-70">
-                      {item.url.trim() ? maskProxy(item.url) : "直连（不使用代理）"}
-                    </span>
-                  </DropdownMenuItem>
-                );
-              })
+      <DropdownMenu
+        onOpenChange={(open) => {
+          if (open) void loadProxies();
+        }}
+      >
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            title={hint || (error ? `出口探测失败：${error}` : "点击切换出口，悬停看详情")}
+            className={cn(
+              "flex min-w-0 items-center gap-2 rounded-md border px-2 py-1.5 transition-colors",
+              tone,
+              "hover:brightness-110",
             )}
+          >
+            <Globe2Icon className="size-4 shrink-0" aria-hidden="true" />
+            {mode === "loading" ? (
+              <span className="flex items-center gap-1">
+                <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
+                出口探测中…
+              </span>
+            ) : ip ? (
+              <span className="min-w-0 truncate">
+                <span className="opacity-80">{label} </span>
+                <span className="font-mono font-medium tabular-nums">{ip}</span>
+              </span>
+            ) : (
+              <span>出口未知</span>
+            )}
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="center" className="w-72">
+          <DropdownMenuLabel className="text-xs">切换出口</DropdownMenuLabel>
+          {(proxies?.items ?? []).length === 0 ? (
+            <DropdownMenuItem disabled className="text-xs">
+              还没有出口，去「系统 → 设置 → 出口 IP」添加
+            </DropdownMenuItem>
+          ) : (
+            (proxies?.items ?? []).map((item) => {
+              const isActive = proxies?.active_id === item.id;
+              return (
+                <DropdownMenuItem
+                  key={item.id}
+                  onSelect={() => void switchTo(item.id)}
+                  className="flex flex-col items-start gap-0.5"
+                >
+                  <span className="flex w-full items-center gap-1.5">
+                    <span className="truncate text-sm">{item.name}</span>
+                    {isActive ? (
+                      <span className="shrink-0 rounded bg-emerald-500/15 px-1 text-[10px] text-emerald-600 dark:text-emerald-400">
+                        使用中
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="truncate font-mono text-[11px] opacity-70">
+                    {item.url.trim() ? maskProxy(item.url) : "直连（不使用代理）"}
+                  </span>
+                </DropdownMenuItem>
+              );
+            })
+          )}
           <DropdownMenuSeparator />
           <div className="px-2 py-1.5">
             <EgressDetails report={report} error={error} savedProxy={savedProxy} probedAt={probedAt} />

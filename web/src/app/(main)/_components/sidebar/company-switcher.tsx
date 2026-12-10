@@ -87,13 +87,13 @@ export function CompanySwitcher() {
                   </AvatarFallback>
                 </Avatar>
               ) : (
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-accent">
+                <div className="bg-sidebar-accent flex size-8 shrink-0 items-center justify-center rounded-md">
                   <LayersIcon className="size-4" />
                 </div>
               )}
               <div className="grid flex-1 text-left leading-tight">
-                <span className="truncate font-medium text-sm">{companyName || t("All companies")}</span>
-                <span className="truncate text-muted-foreground text-xs">
+                <span className="truncate text-sm font-medium">{companyName || t("All companies")}</span>
+                <span className="text-muted-foreground truncate text-xs">
                   {companyId === null
                     ? t("Every target in view")
                     : active

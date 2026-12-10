@@ -27,25 +27,15 @@ function tone(pct: number): { bar: string; text: string } {
 function fmtBytes(n: number): string {
   if (!n || n <= 0) return "-";
   const gb = n / 1024 / 1024 / 1024;
-  if (gb >= 1) return gb.toFixed(gb >= 10 ? 0 : 1) + " GB";
-  return (n / 1024 / 1024).toFixed(0) + " MB";
+  if (gb >= 1) return `${gb.toFixed(gb >= 10 ? 0 : 1)} GB`;
+  return `${(n / 1024 / 1024).toFixed(0)} MB`;
 }
 
-function Metric({
-  icon,
-  label,
-  pct,
-  detail,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  pct: number;
-  detail: string;
-}) {
+function Metric({ icon, label, pct, detail }: { icon: React.ReactNode; label: string; pct: number; detail: string }) {
   const t = tone(pct);
   const v = Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0;
   return (
-    <div className="flex items-center gap-2" title={`${label} ${v.toFixed(0)}%${detail ? " · " + detail : ""}`}>
+    <div className="flex items-center gap-2" title={`${label} ${v.toFixed(0)}%${detail ? ` · ${detail}` : ""}`}>
       <span className="text-muted-foreground flex items-center gap-1 text-xs whitespace-nowrap">
         {icon}
         {label}
@@ -102,17 +92,13 @@ export function TaskResourceBar({ className }: { className?: string }) {
         icon={<CpuIcon className="size-3.5" aria-hidden="true" />}
         label="CPU"
         pct={cpu}
-        detail={res.cpu?.cores ? res.cpu.cores + " 核" : ""}
+        detail={res.cpu?.cores ? `${res.cpu.cores} 核` : ""}
       />
       <Metric
         icon={<MemoryStickIcon className="size-3.5" aria-hidden="true" />}
         label="内存"
         pct={mem}
-        detail={
-          res.memory?.total
-            ? `${fmtBytes(res.memory.used)} / ${fmtBytes(res.memory.total)}`
-            : ""
-        }
+        detail={res.memory?.total ? `${fmtBytes(res.memory.used)} / ${fmtBytes(res.memory.total)}` : ""}
       />
       <Metric
         icon={<HardDriveIcon className="size-3.5" aria-hidden="true" />}

@@ -109,14 +109,14 @@ function Terminal({ session }: { session: ShellSession }) {
           <div key={e.seq} className="mb-3 last:mb-0">
             <div className="text-emerald-400">$ {e.cmd}</div>
             {e.error ? (
-              <pre className="text-red-400 break-all whitespace-pre-wrap">请求失败：{e.error}</pre>
+              <pre className="break-all whitespace-pre-wrap text-red-400">请求失败：{e.error}</pre>
             ) : (
               <>
                 {e.execError && (
-                  <pre className="text-red-400 break-all whitespace-pre-wrap">执行错误：{e.execError}</pre>
+                  <pre className="break-all whitespace-pre-wrap text-red-400">执行错误：{e.execError}</pre>
                 )}
-                {e.stdout && <pre className="text-neutral-200 break-all whitespace-pre-wrap">{e.stdout}</pre>}
-                {e.stderr && <pre className="text-red-400 break-all whitespace-pre-wrap">{e.stderr}</pre>}
+                {e.stdout && <pre className="break-all whitespace-pre-wrap text-neutral-200">{e.stdout}</pre>}
+                {e.stderr && <pre className="break-all whitespace-pre-wrap text-red-400">{e.stderr}</pre>}
                 {!e.execError && !e.stdout && !e.stderr && <div className="text-neutral-600">（无输出）</div>}
                 <div className={cn("text-[10px]", e.timedOut ? "text-amber-400" : "text-neutral-600")}>
                   {e.timedOut ? `超时（>${e.ms ?? 0}ms，可能被截断）` : `${e.ms ?? 0}ms`}
@@ -259,12 +259,12 @@ function FileManager({ session }: { session: ShellSession }) {
         </form>
         <div className="min-h-0 flex-1 overflow-auto">
           {entries === null ? (
-            <div className="py-10 text-center text-xs text-muted-foreground">输入路径后点「列目录」。</div>
+            <div className="text-muted-foreground py-10 text-center text-xs">输入路径后点「列目录」。</div>
           ) : entries.length === 0 ? (
-            <div className="py-10 text-center text-xs text-muted-foreground">空目录</div>
+            <div className="text-muted-foreground py-10 text-center text-xs">空目录</div>
           ) : (
             <Table>
-              <TableHeader className="sticky top-0 z-10 bg-card">
+              <TableHeader className="bg-card sticky top-0 z-10">
                 <TableRow>
                   <TableHead>名称</TableHead>
                   <TableHead className="w-[90px] text-right">大小</TableHead>
@@ -282,14 +282,14 @@ function FileManager({ session }: { session: ShellSession }) {
                         {en.is_dir ? (
                           <FolderIcon className="size-3.5 shrink-0 text-amber-500" />
                         ) : (
-                          <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                          <FileIcon className="text-muted-foreground size-3.5 shrink-0" />
                         )}
                         <span className="truncate font-mono text-xs" title={en.name}>
                           {en.name}
                         </span>
                       </span>
                     </TableCell>
-                    <TableCell className="text-right font-mono text-xs text-muted-foreground tabular-nums">
+                    <TableCell className="text-muted-foreground text-right font-mono text-xs tabular-nums">
                       {en.is_dir ? "—" : fmtBytes(en.size)}
                     </TableCell>
                   </TableRow>
@@ -399,7 +399,7 @@ export function SessionWorkbench({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="ml-auto h-7 gap-1 text-muted-foreground hover:text-red-600"
+                  className="text-muted-foreground ml-auto h-7 gap-1 hover:text-red-600"
                   onClick={() => setConfirming(true)}
                 >
                   <Trash2Icon className="size-3.5" />

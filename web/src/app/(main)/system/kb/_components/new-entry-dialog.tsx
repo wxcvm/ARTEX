@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -90,39 +91,74 @@ export function NewEntryDialog({ open, onOpenChange, categories, kinds, catLabel
         <div className="grid max-h-[70vh] gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
           <div className="space-y-1.5 sm:col-span-2">
             <Label className="text-xs">标题 *</Label>
-            <Input value={f.title} onChange={(e) => up("title", e.target.value)} placeholder="如：XX 平台 /api/order 未授权读取" />
+            <Input
+              value={f.title}
+              onChange={(e) => up("title", e.target.value)}
+              placeholder="如：XX 平台 /api/order 未授权读取"
+            />
           </div>
 
           <div className="space-y-1.5">
             <Label className="text-xs">归类 *</Label>
-            <NativeSelect size="sm" className="w-full" value={f.category} onChange={(e) => up("category", e.target.value)}>
+            <NativeSelect
+              size="sm"
+              className="w-full"
+              value={f.category}
+              onChange={(e) => up("category", e.target.value)}
+            >
               <NativeSelectOption value="">请选择</NativeSelectOption>
-              {categories.filter((c) => c !== "other").map((c) => (
-                <NativeSelectOption key={c} value={c}>{catLabel(c)}</NativeSelectOption>
-              ))}
+              {categories
+                .filter((c) => c !== "other")
+                .map((c) => (
+                  <NativeSelectOption key={c} value={c}>
+                    {catLabel(c)}
+                  </NativeSelectOption>
+                ))}
             </NativeSelect>
           </div>
 
           <div className="space-y-1.5">
             <Label className="text-xs">类型</Label>
             <NativeSelect size="sm" className="w-full" value={f.kind} onChange={(e) => up("kind", e.target.value)}>
-              {kinds.map((k) => <NativeSelectOption key={k} value={k}>{k}</NativeSelectOption>)}
+              {kinds.map((k) => (
+                <NativeSelectOption key={k} value={k}>
+                  {k}
+                </NativeSelectOption>
+              ))}
             </NativeSelect>
           </div>
 
           <div className="space-y-1.5">
             <Label className="text-xs">严重级</Label>
-            <NativeSelect size="sm" className="w-full" value={f.severity} onChange={(e) => up("severity", e.target.value)}>
+            <NativeSelect
+              size="sm"
+              className="w-full"
+              value={f.severity}
+              onChange={(e) => up("severity", e.target.value)}
+            >
               <NativeSelectOption value="">未标</NativeSelectOption>
-              {SEVERITIES.map((s) => <NativeSelectOption key={s} value={s}>{s}</NativeSelectOption>)}
+              {SEVERITIES.map((s) => (
+                <NativeSelectOption key={s} value={s}>
+                  {s}
+                </NativeSelectOption>
+              ))}
             </NativeSelect>
           </div>
 
           <div className="space-y-1.5">
             <Label className="text-xs">语言（决定落盘文件名）</Label>
-            <NativeSelect size="sm" className="w-full" value={f.language} onChange={(e) => up("language", e.target.value)}>
+            <NativeSelect
+              size="sm"
+              className="w-full"
+              value={f.language}
+              onChange={(e) => up("language", e.target.value)}
+            >
               <NativeSelectOption value="">不指定</NativeSelectOption>
-              {LANGUAGES.map((l) => <NativeSelectOption key={l} value={l}>{l}</NativeSelectOption>)}
+              {LANGUAGES.map((l) => (
+                <NativeSelectOption key={l} value={l}>
+                  {l}
+                </NativeSelectOption>
+              ))}
             </NativeSelect>
           </div>
 
@@ -153,12 +189,22 @@ export function NewEntryDialog({ open, onOpenChange, categories, kinds, catLabel
 
           <div className="space-y-1.5 sm:col-span-2">
             <Label className="text-xs">用法（复用者最需要的一段）</Label>
-            <Textarea rows={2} value={f.usage} onChange={(e) => up("usage", e.target.value)} placeholder="命令 / 请求包 / 参数说明" />
+            <Textarea
+              rows={2}
+              value={f.usage}
+              onChange={(e) => up("usage", e.target.value)}
+              placeholder="命令 / 请求包 / 参数说明"
+            />
           </div>
 
           <div className="space-y-1.5 sm:col-span-2">
             <Label className="text-xs">正文（脚本 / 原始请求 / Markdown）</Label>
-            <Textarea rows={8} className="font-mono text-xs" value={f.content} onChange={(e) => up("content", e.target.value)} />
+            <Textarea
+              rows={8}
+              className="font-mono text-xs"
+              value={f.content}
+              onChange={(e) => up("content", e.target.value)}
+            />
           </div>
 
           <div className="space-y-1.5">
@@ -168,7 +214,11 @@ export function NewEntryDialog({ open, onOpenChange, categories, kinds, catLabel
 
           <div className="space-y-1.5">
             <Label className="text-xs">资产目标</Label>
-            <Input value={f.asset_target} onChange={(e) => up("asset_target", e.target.value)} placeholder="example.com / 1.2.3.4" />
+            <Input
+              value={f.asset_target}
+              onChange={(e) => up("asset_target", e.target.value)}
+              placeholder="example.com / 1.2.3.4"
+            />
           </div>
 
           <div className="space-y-1.5">
@@ -179,7 +229,11 @@ export function NewEntryDialog({ open, onOpenChange, categories, kinds, catLabel
           <div className="space-y-1.5">
             <Label className="text-xs">来源</Label>
             <NativeSelect size="sm" className="w-full" value={f.source} onChange={(e) => up("source", e.target.value)}>
-              {SOURCES.map((s) => <NativeSelectOption key={s} value={s}>{s}</NativeSelectOption>)}
+              {SOURCES.map((s) => (
+                <NativeSelectOption key={s} value={s}>
+                  {s}
+                </NativeSelectOption>
+              ))}
             </NativeSelect>
           </div>
 
@@ -190,25 +244,45 @@ export function NewEntryDialog({ open, onOpenChange, categories, kinds, catLabel
 
           <div className="space-y-1.5">
             <Label className="text-xs">分档</Label>
-            <NativeSelect size="sm" className="w-full" value={f.polarity} onChange={(e) => up("polarity", e.target.value)}>
-              {POLARITIES.map((p) => <NativeSelectOption key={p.v} value={p.v}>{p.t}</NativeSelectOption>)}
+            <NativeSelect
+              size="sm"
+              className="w-full"
+              value={f.polarity}
+              onChange={(e) => up("polarity", e.target.value)}
+            >
+              {POLARITIES.map((p) => (
+                <NativeSelectOption key={p.v} value={p.v}>
+                  {p.t}
+                </NativeSelectOption>
+              ))}
             </NativeSelect>
           </div>
 
           <div className="flex items-center gap-2 pt-5">
             <Checkbox id="kb-verified" checked={f.verified} onCheckedChange={(v) => up("verified", v === true)} />
-            <Label htmlFor="kb-verified" className="text-xs">已实测验证</Label>
+            <Label htmlFor="kb-verified" className="text-xs">
+              已实测验证
+            </Label>
           </div>
 
           <div className="space-y-1.5 sm:col-span-2">
             <Label className="text-xs">验证证据（勾了已验证必填）</Label>
-            <Textarea rows={2} value={f.verified_note} onChange={(e) => up("verified_note", e.target.value)} placeholder="哪台目标、什么回显 / 结果" />
+            <Textarea
+              rows={2}
+              value={f.verified_note}
+              onChange={(e) => up("verified_note", e.target.value)}
+              placeholder="哪台目标、什么回显 / 结果"
+            />
           </div>
         </div>
 
         <DialogFooter>
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>取消</Button>
-          <Button size="sm" onClick={submit} disabled={saving}>{saving ? "保存中…" : "保存"}</Button>
+          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+            取消
+          </Button>
+          <Button size="sm" onClick={submit} disabled={saving}>
+            {saving ? "保存中…" : "保存"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

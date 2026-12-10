@@ -99,7 +99,7 @@ function TopologyLegend({
         {data ? (
           <span className="text-muted-foreground">
             主机 <span className="text-foreground font-semibold tabular-nums">{nodeCount}</span> · 存活链路{" "}
-            <span className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{aliveEdges}</span>
+            <span className="font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">{aliveEdges}</span>
           </span>
         ) : (
           <span className="text-muted-foreground">{loading ? "加载中…" : "暂无拓扑数据"}</span>

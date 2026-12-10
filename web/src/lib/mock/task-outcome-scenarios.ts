@@ -3,7 +3,18 @@ import type { Finding, Task, TaskOutcome, TaskStatus } from "../types";
 // Deterministic, read-only browser fixtures. Only the NEXT_PUBLIC_MOCK client
 // calls these helpers; production task IDs and query parameters are unchanged.
 // Open /function/tasks/detail?id=9101 (through 9111), then Overview or Report.
-const cases: Record<string, { status: TaskStatus; total?: number; paused?: boolean; queued?: boolean; outcomeError?: string; reportError?: string; outcomeStatus?: string }> = {
+const cases: Record<
+  string,
+  {
+    status: TaskStatus;
+    total?: number;
+    paused?: boolean;
+    queued?: boolean;
+    outcomeError?: string;
+    reportError?: string;
+    outcomeStatus?: string;
+  }
+> = {
   "9101": { status: "running" },
   "9102": { status: "paused", paused: true },
   "9103": { status: "queued", queued: true },
@@ -80,7 +91,12 @@ export function taskOutcomeScenarioReport(id: string): string | null {
   const fixture = taskOutcomeScenario(id);
   if (!fixture) return null;
   if (fixture.reportError) throw new Error(fixture.reportError);
-  if (fixture.task.status !== "done" || fixture.task.paused || fixture.task.queued || fixture.outcome.status !== "done") {
+  if (
+    fixture.task.status !== "done" ||
+    fixture.task.paused ||
+    fixture.task.queued ||
+    fixture.outcome.status !== "done"
+  ) {
     return "";
   }
   return `# Result-state validation report\n\nTask status: ${fixture.task.status}\n\nRecorded findings: ${fixture.outcome.findings.total}\n\nThis is a deterministic mock artifact, not an assessment of a target.`;

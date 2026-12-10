@@ -58,7 +58,7 @@ function mergeActivities(current: Activity[], incoming: Activity[], segment: num
 
 function LoadingActivity() {
   return (
-    <div className="flex items-center gap-2 text-muted-foreground text-sm">
+    <div className="text-muted-foreground flex items-center gap-2 text-sm">
       <Loader2Icon className="size-4 animate-spin" />
       正在加载主 Agent 对话…
     </div>
@@ -161,25 +161,25 @@ export function FindingAgentChatDrawer({ finding }: FindingAgentChatDrawerProps)
         `/api/exploration/activity/stream?task=${encodeURIComponent(taskId)}&since=${snapshotRef.current}`,
       );
       {
+        if (!isCurrent()) return;
+        const es = new EventSource(url);
+        eventSourceRef.current = es;
+        es.onmessage = (event) => {
           if (!isCurrent()) return;
-          const es = new EventSource(url);
-          eventSourceRef.current = es;
-          es.onmessage = (event) => {
-            if (!isCurrent()) return;
-            let activity: Activity;
-            try {
-              activity = JSON.parse(event.data) as Activity;
-            } catch {
-              return; // 坏帧丢掉；历史刷新会补齐
-            }
-            setActivities((current) => mergeActivities(current, [activity], segment));
-          };
-          es.onerror = () => {
-            if (es.readyState === EventSource.CLOSED && isCurrent() && eventSourceRef.current === es) {
-              eventSourceRef.current = null;
-              retryTimer = setTimeout(() => openStream(segment), RECONNECT_MS);
-            }
-          };
+          let activity: Activity;
+          try {
+            activity = JSON.parse(event.data) as Activity;
+          } catch {
+            return; // 坏帧丢掉；历史刷新会补齐
+          }
+          setActivities((current) => mergeActivities(current, [activity], segment));
+        };
+        es.onerror = () => {
+          if (es.readyState === EventSource.CLOSED && isCurrent() && eventSourceRef.current === es) {
+            eventSourceRef.current = null;
+            retryTimer = setTimeout(() => openStream(segment), RECONNECT_MS);
+          }
+        };
       }
     };
 
@@ -363,7 +363,7 @@ export function FindingAgentChatDrawer({ finding }: FindingAgentChatDrawerProps)
           <SheetDescription className="flex min-w-0 items-center gap-1">
             所属任务：
             {taskId ? (
-              <Link className="truncate text-primary hover:underline" href={`/function/tasks/detail?id=${taskId}`}>
+              <Link className="text-primary truncate hover:underline" href={`/function/tasks/detail?id=${taskId}`}>
                 {finding.task_description ?? `#${taskId}`}
               </Link>
             ) : (
@@ -394,7 +394,7 @@ export function FindingAgentChatDrawer({ finding }: FindingAgentChatDrawerProps)
           </div>
         </ScrollArea>
 
-        <SheetFooter className="border-t bg-background p-3">
+        <SheetFooter className="bg-background border-t p-3">
           <div className="flex w-full items-end gap-2">
             <Textarea
               value={input}
@@ -434,7 +434,7 @@ export function FindingAgentChatDrawer({ finding }: FindingAgentChatDrawerProps)
               </Button>
             )}
           </div>
-          <p className="w-full text-[11px] text-muted-foreground">{footerStatus}</p>
+          <p className="text-muted-foreground w-full text-[11px]">{footerStatus}</p>
         </SheetFooter>
       </SheetContent>
     </Sheet>

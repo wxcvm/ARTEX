@@ -1,14 +1,26 @@
+import { downloadFilename } from "./download-filename.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { downloadFilename } from "./download-filename.ts";
 
 const cases = [
-  ["UTF-8 wins over legacy", `attachment; filename="fallback.md"; filename*=UTF-8''%E6%BC%8F%E6%B4%9E%E6%8A%A5%E5%91%8A.md`, "漏洞报告.md"],
-  ["extended first and mixed case", `attachment; FILENAME*=utf-8'zh'%E6%8A%A5%E5%91%8A%20final.md; filename="fallback.md"`, "报告 final.md"],
+  [
+    "UTF-8 wins over legacy",
+    `attachment; filename="fallback.md"; filename*=UTF-8''%E6%BC%8F%E6%B4%9E%E6%8A%A5%E5%91%8A.md`,
+    "漏洞报告.md",
+  ],
+  [
+    "extended first and mixed case",
+    `attachment; FILENAME*=utf-8'zh'%E6%8A%A5%E5%91%8A%20final.md; filename="fallback.md"`,
+    "报告 final.md",
+  ],
   ["spaces", `attachment; filename="report final.md"`, "report final.md"],
   ["quoted semicolon", `attachment; filename="report; final.md"`, "report; final.md"],
   ["escaped quotes", String.raw`attachment; filename="report \"final\".md"`, 'report "final".md'],
-  ["quoted parameter is not another parameter", `attachment; other="x; filename*=UTF-8''wrong.md"; filename="right.md"`, "right.md"],
+  [
+    "quoted parameter is not another parameter",
+    `attachment; other="x; filename*=UTF-8''wrong.md"; filename="right.md"`,
+    "right.md",
+  ],
   ["bad escape falls back", `attachment; filename="legacy.md"; filename*=UTF-8''bad%ZZ.md`, "legacy.md"],
   ["bad UTF-8 falls back", `attachment; filename="legacy.md"; filename*=UTF-8''bad%C3%28.md`, "legacy.md"],
   ["unsupported charset falls back", `attachment; filename="legacy.md"; filename*=ISO-8859-1''%E9.md`, "legacy.md"],

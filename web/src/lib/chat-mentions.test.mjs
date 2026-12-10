@@ -30,7 +30,6 @@ test("tokens roundtrip labels and removing one reference preserves its neighbors
   assert.equal(selectedMentions(next)[0].token, second);
 });
 
-
 test("reference labels localize without changing the canonical mention token", async () => {
   const { mentionDisplayLabel, mentionToken, selectedMentions } = await import("./chat-mentions.ts");
   const item = { kind: "finding", id: 42, label: "Original evidence", description: "" };

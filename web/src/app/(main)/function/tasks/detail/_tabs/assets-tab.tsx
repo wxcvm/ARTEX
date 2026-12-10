@@ -99,7 +99,7 @@ function MethodBadge({ method }: { method: string }) {
   return (
     <span
       className={cn(
-        "inline-block rounded px-1.5 py-0.5 font-mono font-semibold text-[10px] leading-none",
+        "inline-block rounded px-1.5 py-0.5 font-mono text-[10px] leading-none font-semibold",
         METHOD_COLOR[normalized] ?? "bg-muted text-muted-foreground",
       )}
     >
@@ -185,7 +185,7 @@ function AssetCard({
   } else {
     tableRows = (
       <TableRow>
-        <TableCell colSpan={cols.length} className="py-10 text-center text-muted-foreground text-sm">
+        <TableCell colSpan={cols.length} className="text-muted-foreground py-10 text-center text-sm">
           {t("No test assets in this category yet")}
         </TableCell>
       </TableRow>
@@ -193,9 +193,9 @@ function AssetCard({
   }
   return (
     <Card className="flex min-h-0 flex-1 flex-col py-0">
-      <CardContent className="scrollbar-thin scrollbar-track-transparent min-h-0 flex-1 overflow-auto p-0">
+      <CardContent className="min-h-0 flex-1 scrollbar-thin scrollbar-track-transparent overflow-auto p-0">
         <Table>
-          <TableHeader className="sticky top-0 z-10 bg-card">
+          <TableHeader className="bg-card sticky top-0 z-10">
             <TableRow>
               {cols.map((column) => (
                 <TableHead key={column}>{column}</TableHead>
@@ -206,7 +206,7 @@ function AssetCard({
         </Table>
       </CardContent>
       {total > 0 ? (
-        <CardFooter className="gap-2 px-3 py-1.5 text-muted-foreground text-xs">
+        <CardFooter className="text-muted-foreground gap-2 px-3 py-1.5 text-xs">
           <Select
             value={String(size)}
             onValueChange={(value) => {
@@ -462,7 +462,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-medium text-sm">{t("Test assets")}</h2>
+          <h2 className="text-sm font-medium">{t("Test assets")}</h2>
           <p className="text-muted-foreground text-xs">
             {t("This task is linked to {count} assets in total", { count: totalAll })}
           </p>
@@ -496,7 +496,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
           <AssetCard cols={[t("Domain"), t("ICP record"), t("Source"), t("Actions")]} {...commonCardProps}>
             {rows.map((asset) => (
               <TableRow key={asset.id}>
-                <TableCell className="font-medium font-mono text-xs">{asset.domain}</TableCell>
+                <TableCell className="font-mono text-xs font-medium">{asset.domain}</TableCell>
                 <TableCell className="text-xs">{asset.icp || "—"}</TableCell>
                 <TableCell>
                   <SourceCell asset={asset} />
@@ -514,7 +514,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
           >
             {rows.map((asset) => (
               <TableRow key={asset.id}>
-                <TableCell className="font-medium font-mono text-xs">{asset.ip}</TableCell>
+                <TableCell className="font-mono text-xs font-medium">{asset.ip}</TableCell>
                 <TableCell className="font-mono text-xs">{asset.c_segment || "—"}</TableCell>
                 <TableCell>
                   <Chips items={asset.bound_domains ?? []} mono />
@@ -543,7 +543,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
           >
             {rows.map((asset) => (
               <TableRow key={asset.id}>
-                <TableCell className="font-medium font-mono text-xs">{asset.domain}</TableCell>
+                <TableCell className="font-mono text-xs font-medium">{asset.domain}</TableCell>
                 <TableCell className="font-mono text-xs">{asset.root_domain || "—"}</TableCell>
                 <TableCell className="text-xs">{asset.record_type || "—"}</TableCell>
                 <TableCell className="max-w-xs truncate font-mono text-xs">
@@ -565,7 +565,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
           >
             {rows.map((asset) => (
               <TableRow key={asset.id}>
-                <TableCell className="max-w-48 truncate font-medium text-xs">{asset.app_name || "—"}</TableCell>
+                <TableCell className="max-w-48 truncate text-xs font-medium">{asset.app_name || "—"}</TableCell>
                 <TableCell className="max-w-xs truncate font-mono text-xs" title={asset.url}>
                   {asset.url || "—"}
                 </TableCell>
@@ -611,7 +611,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
                     {asset.status_code != null ? (
                       <span
                         className={cn(
-                          "font-mono font-semibold text-xs tabular-nums",
+                          "font-mono text-xs font-semibold tabular-nums",
                           httpStatusTone(asset.status_code),
                         )}
                       >
@@ -639,7 +639,7 @@ export function AssetsTab({ taskId }: { taskId: string }) {
                             key={`${asset.id}-${item.type ?? ""}-${item.username ?? ""}-${JSON.stringify(item)}`}
                             className="inline-flex items-center gap-1 text-[11px]"
                           >
-                            <KeyRoundIcon className="size-3 text-muted-foreground" />
+                            <KeyRoundIcon className="text-muted-foreground size-3" />
                             <span className="font-mono">{item.type || item.username || t("Auth")}</span>
                           </span>
                         );

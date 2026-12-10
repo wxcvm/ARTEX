@@ -29,7 +29,8 @@ function object(value: unknown): Record<string, unknown> | null {
 }
 
 function isHttpRequest(request: Record<string, unknown> | null): boolean {
-  if (!request || typeof request.method !== "string" || !request.method.trim() || typeof request.url !== "string") return false;
+  if (!request || typeof request.method !== "string" || !request.method.trim() || typeof request.url !== "string")
+    return false;
   try {
     const url = new URL(request.url);
     return (url.protocol === "http:" || url.protocol === "https:") && Boolean(url.hostname);
@@ -54,9 +55,11 @@ function hasDuplicateHeaders(value: unknown): boolean {
 
 function hasCaptureTime(value: unknown): boolean {
   // Require a time and an explicit timezone; do not infer the browser's zone.
-  return typeof value === "string" &&
+  return (
+    typeof value === "string" &&
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i.test(value) &&
-    Number.isFinite(Date.parse(value));
+    Number.isFinite(Date.parse(value))
+  );
 }
 
 export function inspectHar(value: unknown): HarInspection {
@@ -69,18 +72,32 @@ export function inspectHar(value: unknown): HarInspection {
   let invalidPages = 0;
   for (const item of pages) {
     const id = object(item)?.id;
-    if (typeof id !== "string" || !id.trim()) { invalidPages++; continue; }
+    if (typeof id !== "string" || !id.trim()) {
+      invalidPages++;
+      continue;
+    }
     pageCounts.set(id, (pageCounts.get(id) ?? 0) + 1);
   }
   const result: HarInspection = {
-    entries: entries.length, httpEntries: 0, invalidEntries: 0,
-    observedStatus: 0, unobservedStatus: 0, invalidStatus: 0,
-    responseTextPresent: 0, responseTextNotEmbedded: 0, encodedResponseText: 0,
-    requestPostDataNotEmbedded: 0, entriesWithDuplicateHeaders: 0,
-    captureTimePresent: 0, captureTimeUnknown: 0,
-    declaredPages: pages.length, invalidPages,
-    entriesWithKnownPage: 0, entriesWithUnknownPage: 0,
-    entriesWithAmbiguousPage: 0, entriesWithoutPage: 0,
+    entries: entries.length,
+    httpEntries: 0,
+    invalidEntries: 0,
+    observedStatus: 0,
+    unobservedStatus: 0,
+    invalidStatus: 0,
+    responseTextPresent: 0,
+    responseTextNotEmbedded: 0,
+    encodedResponseText: 0,
+    requestPostDataNotEmbedded: 0,
+    entriesWithDuplicateHeaders: 0,
+    captureTimePresent: 0,
+    captureTimeUnknown: 0,
+    declaredPages: pages.length,
+    invalidPages,
+    entriesWithKnownPage: 0,
+    entriesWithUnknownPage: 0,
+    entriesWithAmbiguousPage: 0,
+    entriesWithoutPage: 0,
   };
 
   for (const item of entries) {
@@ -103,7 +120,8 @@ export function inspectHar(value: unknown): HarInspection {
     const response = object(entry?.response);
     const status = response?.status;
     if (status == null || status === 0) result.unobservedStatus++;
-    else if (typeof status === "number" && Number.isInteger(status) && status >= 100 && status <= 599) result.observedStatus++;
+    else if (typeof status === "number" && Number.isInteger(status) && status >= 100 && status <= 599)
+      result.observedStatus++;
     else result.invalidStatus++;
 
     const content = object(response?.content);
@@ -115,8 +133,10 @@ export function inspectHar(value: unknown): HarInspection {
     } else {
       result.responseTextNotEmbedded++;
     }
-    if (request?.postData != null && typeof object(request.postData)?.text !== "string") result.requestPostDataNotEmbedded++;
-    if (hasDuplicateHeaders(request?.headers) || hasDuplicateHeaders(response?.headers)) result.entriesWithDuplicateHeaders++;
+    if (request?.postData != null && typeof object(request.postData)?.text !== "string")
+      result.requestPostDataNotEmbedded++;
+    if (hasDuplicateHeaders(request?.headers) || hasDuplicateHeaders(response?.headers))
+      result.entriesWithDuplicateHeaders++;
     if (hasCaptureTime(entry?.startedDateTime)) result.captureTimePresent++;
     else result.captureTimeUnknown++;
   }

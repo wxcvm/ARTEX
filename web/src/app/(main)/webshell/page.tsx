@@ -7,6 +7,8 @@
 
 import * as React from "react";
 
+import Link from "next/link";
+
 import {
   BotIcon,
   ChevronRightIcon,
@@ -19,7 +21,6 @@ import {
   SquareTerminalIcon,
   Trash2Icon,
 } from "lucide-react";
-import Link from "next/link";
 import { toast } from "sonner";
 
 import {
@@ -36,8 +37,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import type { WebShellRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -119,7 +120,7 @@ export default function WebShellPage() {
       const key = r.created_by_task ? String(r.created_by_task) : "0";
       const label = r.created_by_task ? r.task_name || `任务 #${r.created_by_task}` : "未关联任务（全局）";
       if (!map.has(key)) map.set(key, { key, label, rows: [] });
-      map.get(key)!.rows.push(r);
+      map.get(key)?.rows.push(r);
     }
     return [...map.values()].sort((a, b) => {
       if (a.key === "0") return 1;
@@ -213,9 +214,9 @@ export default function WebShellPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
       <div className="flex items-center gap-2">
-        <SquareTerminalIcon className="size-4 text-muted-foreground" />
+        <SquareTerminalIcon className="text-muted-foreground size-4" />
         <span className="text-sm font-medium">Shell 管理</span>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-muted-foreground text-xs">
           人工登记的一句话马，登记后可用终端/文件操作，也可开一个绑定它的 AI 会话
         </span>
         <div className="ml-auto flex items-center gap-2">
@@ -248,10 +249,10 @@ export default function WebShellPage() {
       <div className="flex min-h-0 flex-1 gap-3">
         <Card className="flex w-80 shrink-0 flex-col overflow-hidden">
           <CardHeader className="gap-2 py-2.5">
-            <CardTitle className="text-xs text-muted-foreground">台账（{filtered.length}）</CardTitle>
+            <CardTitle className="text-muted-foreground text-xs">台账（{filtered.length}）</CardTitle>
             <div className="flex items-center gap-1.5">
               <div className="relative min-w-0 flex-1">
-                <SearchIcon className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
                 <Input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
@@ -274,13 +275,13 @@ export default function WebShellPage() {
           <CardContent className="min-h-0 flex-1 p-0">
             <ScrollArea className="h-full [&_[data-slot=scroll-area-viewport]>div]:block!">
               {loading ? (
-                <div className="p-3 text-xs text-muted-foreground">加载中…</div>
+                <div className="text-muted-foreground p-3 text-xs">加载中…</div>
               ) : rows.length === 0 ? (
-                <div className="p-3 text-xs text-muted-foreground">
+                <div className="text-muted-foreground p-3 text-xs">
                   还没有登记的马。点「新建 WebShell」，填 URL 与连接口令即可（会先探针验证再登记）。
                 </div>
               ) : filtered.length === 0 ? (
-                <div className="p-3 text-xs text-muted-foreground">没有匹配的马（换个关键词或状态）。</div>
+                <div className="text-muted-foreground p-3 text-xs">没有匹配的马（换个关键词或状态）。</div>
               ) : (
                 <div className="flex flex-col">
                   {groups.map((g) => (
@@ -288,7 +289,7 @@ export default function WebShellPage() {
                       <button
                         type="button"
                         onClick={() => toggleGroup(g.key)}
-                        className="flex w-full items-center gap-1 border-b bg-muted/40 px-3 py-1.5 text-left text-[11px] text-muted-foreground hover:bg-muted/60"
+                        className="bg-muted/40 text-muted-foreground hover:bg-muted/60 flex w-full items-center gap-1 border-b px-3 py-1.5 text-left text-[11px]"
                       >
                         <ChevronRightIcon
                           className={cn(
@@ -296,7 +297,7 @@ export default function WebShellPage() {
                             !collapsedGroups.has(g.key) && "rotate-90",
                           )}
                         />
-                        <span className="min-w-0 flex-1 truncate font-medium text-foreground/80">{g.label}</span>
+                        <span className="text-foreground/80 min-w-0 flex-1 truncate font-medium">{g.label}</span>
                         <span className="shrink-0">{g.rows.length}</span>
                       </button>
                       {!collapsedGroups.has(g.key) &&
@@ -315,10 +316,10 @@ export default function WebShellPage() {
                               <span className="min-w-0 flex-1 truncate text-sm font-medium">
                                 {row.name || `#${row.id}`}
                               </span>
-                              <span className="shrink-0 text-[10px] text-muted-foreground">#{row.id}</span>
+                              <span className="text-muted-foreground shrink-0 text-[10px]">#{row.id}</span>
                             </div>
-                            <div className="truncate pl-3.5 text-xs text-muted-foreground">{row.url}</div>
-                            <div className="flex flex-wrap items-center gap-1 pl-3.5 pt-0.5">
+                            <div className="text-muted-foreground truncate pl-3.5 text-xs">{row.url}</div>
+                            <div className="flex flex-wrap items-center gap-1 pt-0.5 pl-3.5">
                               <Badge variant="outline" className="h-4 px-1 text-[10px] font-normal">
                                 {row.lang === "phpxor" ? "php-xor（裸 body）" : row.lang || row.kind}
                               </Badge>
@@ -339,7 +340,7 @@ export default function WebShellPage() {
                                   shell 禁用
                                 </Badge>
                               )}
-                              <span className="min-w-0 max-w-full truncate text-[10px] text-muted-foreground">
+                              <span className="text-muted-foreground max-w-full min-w-0 truncate text-[10px]">
                                 {fmtWhen(row.last_beat) ? `最后成功 ${fmtWhen(row.last_beat)}` : ""}
                               </span>
                             </div>
@@ -358,7 +359,7 @@ export default function WebShellPage() {
             <>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="min-w-0 truncate text-sm font-medium">{selected.name || `#${selected.id}`}</span>
-                <span className="min-w-0 truncate text-xs text-muted-foreground">{selected.url}</span>
+                <span className="text-muted-foreground min-w-0 truncate text-xs">{selected.url}</span>
                 <div className="ml-auto flex items-center gap-1.5">
                   <Button
                     size="sm"
@@ -393,12 +394,12 @@ export default function WebShellPage() {
                   </Button>
                 </div>
               </div>
-              {selected.remark && <div className="text-xs text-muted-foreground">备注：{selected.remark}</div>}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              {selected.remark && <div className="text-muted-foreground text-xs">备注：{selected.remark}</div>}
+              <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                 {selected.created_by_task ? (
                   <Link
                     href={`/function/tasks/detail?id=${selected.created_by_task}`}
-                    className="text-foreground underline underline-offset-2 hover:text-primary"
+                    className="text-foreground hover:text-primary underline underline-offset-2"
                   >
                     任务 #{selected.created_by_task}
                     {selected.task_goal ? ` · ${selected.task_goal}` : ""}
@@ -408,13 +409,16 @@ export default function WebShellPage() {
                 )}
                 <span>|</span>
                 {Number(selected.host_asset_id) > 0 ? (
-                  <Link href="/function/assets" className="text-foreground underline underline-offset-2 hover:text-primary">
+                  <Link
+                    href="/function/assets"
+                    className="text-foreground hover:text-primary underline underline-offset-2"
+                  >
                     资产 #{selected.host_asset_id}
                   </Link>
                 ) : (
                   <button
                     type="button"
-                    className="text-foreground underline underline-offset-2 hover:text-primary disabled:opacity-50"
+                    className="text-foreground hover:text-primary underline underline-offset-2 disabled:opacity-50"
                     disabled={assetBusy}
                     onClick={() => void registerAsset(selected)}
                   >
@@ -428,7 +432,7 @@ export default function WebShellPage() {
             </>
           ) : (
             <Card className="flex min-h-0 flex-1 items-center justify-center">
-              <div className="p-6 text-center text-sm text-muted-foreground">
+              <div className="text-muted-foreground p-6 text-center text-sm">
                 左侧选一条马开始操作；没有就点「新建 WebShell」。
               </div>
             </Card>

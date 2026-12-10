@@ -11,21 +11,19 @@ let refreshPromise: Promise<boolean> | null = null;
 // localStorage;返回 false 表示 refresh 也失效(应清登录态回 /login)。
 // fetchImpl 可注入以便 node:test 单测。
 export function refreshAccessToken(fetchImpl: FetchLike = fetch): Promise<boolean> {
-  if (!refreshPromise) {
-    refreshPromise = (async () => {
-      try {
-        const r = await fetchImpl("/api/auth/refresh", { method: "POST" });
-        if (!r.ok) return false;
-        const data = (await r.json()) as { token?: unknown };
-        if (typeof data.token !== "string" || !data.token) return false;
-        localStorage.setItem("artex_token", data.token);
-        return true;
-      } catch {
-        return false;
-      }
-    })().finally(() => {
-      refreshPromise = null;
-    });
-  }
+  refreshPromise ??= (async () => {
+    try {
+      const r = await fetchImpl("/api/auth/refresh", { method: "POST" });
+      if (!r.ok) return false;
+      const data = (await r.json()) as { token?: unknown };
+      if (typeof data.token !== "string" || !data.token) return false;
+      localStorage.setItem("artex_token", data.token);
+      return true;
+    } catch {
+      return false;
+    }
+  })().finally(() => {
+    refreshPromise = null;
+  });
   return refreshPromise;
 }

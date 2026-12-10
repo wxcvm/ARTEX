@@ -164,7 +164,7 @@ function TaskTemplateManager({
               <ScrollArea className="mt-2 max-h-44 lg:max-h-none lg:flex-1">
                 <div className="flex flex-col gap-1 pr-2">
                   {templates.length === 0 && (
-                    <p className="px-2 py-6 text-center text-muted-foreground text-sm">{t("No templates yet")}</p>
+                    <p className="text-muted-foreground px-2 py-6 text-center text-sm">{t("No templates yet")}</p>
                   )}
                   {templates.map((template) => (
                     <button
@@ -176,8 +176,8 @@ function TaskTemplateManager({
                       )}
                       onClick={() => dispatch({ type: "templateSelected", template })}
                     >
-                      <span className="block truncate font-medium text-sm">{template.name}</span>
-                      <span className="block truncate text-muted-foreground text-xs">{template.description}</span>
+                      <span className="block truncate text-sm font-medium">{template.name}</span>
+                      <span className="text-muted-foreground block truncate text-xs">{template.description}</span>
                     </button>
                   ))}
                 </div>
@@ -450,9 +450,9 @@ export function TaskTemplateControls({
                 <ComboboxItem key={template.id} value={template}>
                   <LibraryIcon />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-sm">{template.name}</p>
+                    <p className="truncate text-sm font-medium">{template.name}</p>
                     {template.description && (
-                      <p className="truncate text-muted-foreground text-xs">{template.description}</p>
+                      <p className="text-muted-foreground truncate text-xs">{template.description}</p>
                     )}
                   </div>
                 </ComboboxItem>

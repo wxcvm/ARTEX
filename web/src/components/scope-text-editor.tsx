@@ -52,7 +52,7 @@ export function ScopeTextEditor({
         onChange={(event) => onValueChange(event.target.value)}
       />
       {parsed.rules.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 text-muted-foreground text-xs">
+        <div className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs">
           <span>{t("{count} recognized", { count: parsed.rules.length })}</span>
           {Object.entries(SCOPE_KIND_LABELS).map(([kind, kindLabel]) => {
             const count = counts.get(kind as CompanyScopeKind) ?? 0;

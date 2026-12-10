@@ -176,16 +176,16 @@ function Composer({
           {atts.map((a) => (
             <div
               key={a.path}
-              className="flex items-center gap-1.5 rounded-md border bg-muted/50 px-2 py-1 text-xs"
+              className="bg-muted/50 flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs"
               title={a.path}
             >
-              <PaperclipIcon className="size-3 shrink-0 text-primary" />
+              <PaperclipIcon className="text-primary size-3 shrink-0" />
               <span className="max-w-[160px] truncate">{a.name}</span>
               <span className="text-muted-foreground">{formatBytes(a.size)}</span>
               {onRemoveAttachment && (
                 <button
                   type="button"
-                  className="ml-0.5 text-muted-foreground hover:text-foreground"
+                  className="text-muted-foreground hover:text-foreground ml-0.5"
                   onClick={() => onRemoveAttachment(a.path)}
                   title={t("Remove")}
                 >
@@ -287,7 +287,7 @@ function LLMProfileRow({
   return (
     <div className="flex min-w-0 shrink-0 items-center gap-1 px-1 pt-0.5 pb-1">
       <ZapIcon className="text-muted-foreground/50 size-3 shrink-0" />
-      <span className="truncate text-muted-foreground/70 text-xs" title={label}>
+      <span className="text-muted-foreground/70 truncate text-xs" title={label}>
         {label}
       </span>
       <Popover open={open} onOpenChange={disabled ? undefined : setOpen}>
@@ -295,7 +295,7 @@ function LLMProfileRow({
           <button
             type="button"
             disabled={disabled}
-            className="flex shrink-0 items-center gap-0.5 text-primary text-xs hover:underline disabled:pointer-events-none disabled:opacity-40"
+            className="text-primary flex shrink-0 items-center gap-0.5 text-xs hover:underline disabled:pointer-events-none disabled:opacity-40"
           >
             {t("Change")}
             <ChevronDownIcon className="size-3" />
@@ -311,7 +311,7 @@ function LLMProfileRow({
               setOpen(false);
             }}
             className={cn(
-              "flex w-full flex-col rounded px-2 py-1.5 text-left hover:bg-accent",
+              "hover:bg-accent flex w-full flex-col rounded px-2 py-1.5 text-left",
               selected == null && "bg-accent",
             )}
           >
@@ -333,7 +333,7 @@ function LLMProfileRow({
                 setOpen(false);
               }}
               className={cn(
-                "flex w-full flex-col rounded px-2 py-1.5 text-left hover:bg-accent",
+                "hover:bg-accent flex w-full flex-col rounded px-2 py-1.5 text-left",
                 selected === Number(p.id) && "bg-accent",
               )}
             >
@@ -756,7 +756,7 @@ function ChatView({
       {/* header: which agent + live + token meta */}
       <div className="flex min-w-0 flex-wrap items-center gap-2 border-b px-4 py-2.5">
         <Bot className="text-muted-foreground size-4 shrink-0" />
-        <span className="min-w-0 max-w-48 truncate text-sm font-medium">{agent?.name ?? conv.agent_key}</span>
+        <span className="max-w-48 min-w-0 truncate text-sm font-medium">{agent?.name ?? conv.agent_key}</span>
         <span className="text-muted-foreground hidden shrink-0 font-mono text-xs sm:inline">{conv.agent_key}</span>
         {agent && !agent.builtin && (
           <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[10px]">
@@ -768,7 +768,7 @@ function ChatView({
         )}
         {running && <LiveBadge />}
         <SideQuestionButton side={side} />
-        <div className="text-muted-foreground ml-auto flex min-w-0 max-w-full items-center justify-end gap-x-3 gap-y-1 text-xs max-sm:w-full max-sm:flex-wrap">
+        <div className="text-muted-foreground ml-auto flex max-w-full min-w-0 items-center justify-end gap-x-3 gap-y-1 text-xs max-sm:w-full max-sm:flex-wrap">
           {tokenTotal.turns > 0 && (
             <span title={t("Agent loop turns (model calls)")} className="tabular-nums">
               {t("{count} turns", { count: tokenTotal.turns })}
@@ -791,7 +791,7 @@ function ChatView({
       {/* messages */}
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <ScrollArea type="auto" className="min-h-0 min-w-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">
-          <div className="min-w-0 max-w-full px-4 py-3" ref={contentRef}>
+          <div className="max-w-full min-w-0 px-4 py-3" ref={contentRef}>
             {messages.length === 0 && !running ? (
               <div className="text-muted-foreground py-10 text-center text-sm">
                 {t('Start a conversation with "{name}"', { name: agent?.name ?? conv.agent_key })}
@@ -1037,7 +1037,7 @@ function AgentGroupHeader({
       aria-expanded={!collapsed}
       title={collapsed ? t('Expand "{name}"', { name: group.name }) : t('Collapse "{name}"', { name: group.name })}
       className={cn(
-        "sticky top-0 z-10 flex min-w-0 items-center gap-1.5 rounded-md bg-card px-1.5 py-1 text-left font-medium text-[11px] transition-colors hover:bg-accent/50",
+        "bg-card hover:bg-accent/50 sticky top-0 z-10 flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[11px] font-medium transition-colors",
         collapsed && hasActive ? "text-foreground" : "text-muted-foreground",
       )}
     >
@@ -1046,7 +1046,7 @@ function AgentGroupHeader({
       <span className="min-w-0 flex-1 truncate">{group.name}</span>
       {collapsed && hasActive && (
         <span
-          className="size-1.5 shrink-0 rounded-full bg-primary"
+          className="bg-primary size-1.5 shrink-0 rounded-full"
           title={t("The current conversation is in this group")}
         />
       )}
@@ -1507,7 +1507,7 @@ export default function ChatPage() {
               onConvUpdated={reloadConvs}
             />
           ) : sourceRequested ? (
-            <div role="status" className="p-6 text-sm text-muted-foreground">
+            <div role="status" className="text-muted-foreground p-6 text-sm">
               {convsLoaded ? t("The conversation has been deleted") : t("Loading the conversation…")}
             </div>
           ) : (

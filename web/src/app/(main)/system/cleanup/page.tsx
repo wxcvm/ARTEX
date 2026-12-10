@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { toast } from "sonner";
+
 import { CheckCircle2Icon, RefreshCwIcon, Trash2Icon } from "lucide-react";
+import { toast } from "sonner";
 
 import {
   AlertDialog,
@@ -53,16 +54,16 @@ export default function CleanupPage() {
       const r = await api.cleanupScan();
       setReport(r);
       // 任务流量默认不勾：那是每个任务的抓包证据，进来就全选等于一点删光。
-        // 孤儿任务流量（任务已从库删）可以默认勾，那是纯残留；
-        // 有主的（task_traffic:<id>）必须用户看着大小自己挑。
-        setSelected(
-          new Set(
-            (r.items ?? [])
-              .filter((it) => it.count > 0)
-              .filter((it) => !it.key.startsWith("task_traffic:"))
-              .map((it) => it.key),
-          ),
-        );
+      // 孤儿任务流量（任务已从库删）可以默认勾，那是纯残留；
+      // 有主的（task_traffic:<id>）必须用户看着大小自己挑。
+      setSelected(
+        new Set(
+          (r.items ?? [])
+            .filter((it) => it.count > 0)
+            .filter((it) => !it.key.startsWith("task_traffic:"))
+            .map((it) => it.key),
+        ),
+      );
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "扫描失败");
     } finally {
@@ -110,12 +111,12 @@ export default function CleanupPage() {
       if (key.includes("#")) {
         // 勾的是子项 → 取消父项的整类勾选
         for (const k of Array.from(next)) {
-          if (!k.includes("#") && key.startsWith(k + "#")) next.delete(k);
+          if (!k.includes("#") && key.startsWith(`${k}#`)) next.delete(k);
         }
       } else {
         // 勾的是父项 → 清掉它所有子项
         for (const k of Array.from(next)) {
-          if (k.startsWith(key + "#")) next.delete(k);
+          if (k.startsWith(`${key}#`)) next.delete(k);
         }
       }
       return next;
@@ -167,7 +168,7 @@ export default function CleanupPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
+      <div className="bg-muted/30 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2 text-sm">
         <label className="flex cursor-pointer items-center gap-2 font-medium">
           <Checkbox checked={allSelected} disabled={pending.length === 0 || running} onCheckedChange={toggleAll} />
           全选
@@ -186,7 +187,10 @@ export default function CleanupPage() {
           </span>
         ) : null}
         {report?.data_dir ? (
-          <span className="text-muted-foreground/70 ml-auto hidden max-w-[45%] truncate font-mono text-xs lg:inline" title={report.data_dir}>
+          <span
+            className="text-muted-foreground/70 ml-auto hidden max-w-[45%] truncate font-mono text-xs lg:inline"
+            title={report.data_dir}
+          >
             {report.data_dir}
           </span>
         ) : null}
@@ -212,7 +216,7 @@ export default function CleanupPage() {
       ) : (
         <Card>
           <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
-            <CheckCircle2Icon className="text-emerald-500 size-8" />
+            <CheckCircle2Icon className="size-8 text-emerald-500" />
             <div className="text-sm font-medium">没有需要清理的内容</div>
             <div className="text-muted-foreground text-xs">已检查会话、对话记录、任务工作区、归档与临时目录。</div>
           </CardContent>
@@ -249,21 +253,22 @@ export default function CleanupPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={!!oneTarget} onOpenChange={(o) => { if (!o) setOneTarget(null); }}>
+      <AlertDialog
+        open={!!oneTarget}
+        onOpenChange={(o) => {
+          if (!o) setOneTarget(null);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
               删除「{oneTarget?.label}」{oneTarget?.count} 项（{fmtBytes(oneTarget?.bytes ?? 0)}）？
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              {oneTarget?.hint}。删除后不可恢复，数据库记录不会被改动。
-            </AlertDialogDescription>
+            <AlertDialogDescription>{oneTarget?.hint}。删除后不可恢复，数据库记录不会被改动。</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void run(oneTarget ? [oneTarget.key] : [])}>
-              确认删除
-            </AlertDialogAction>
+            <AlertDialogAction onClick={() => void run(oneTarget ? [oneTarget.key] : [])}>确认删除</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

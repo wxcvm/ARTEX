@@ -1,12 +1,20 @@
+import { taskOutcomeScenario, taskOutcomeScenarioReport } from "./mock/task-outcome-scenarios.ts";
+import { isTaskOutcome, taskOutcomePresentation } from "./task-outcome.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isTaskOutcome, taskOutcomePresentation } from "./task-outcome.ts";
-import { taskOutcomeScenario, taskOutcomeScenarioReport } from "./mock/task-outcome-scenarios.ts";
 
 const states = {
-  9101: "incomplete", 9102: "incomplete", 9103: "incomplete", 9104: "incomplete",
-  9105: "completed_no_findings", 9106: "completed_with_findings", 9107: "task_failed",
-  9108: "environment_error", 9109: "completed_no_findings", 9110: "incomplete", 9111: "incomplete",
+  9101: "incomplete",
+  9102: "incomplete",
+  9103: "incomplete",
+  9104: "incomplete",
+  9105: "completed_no_findings",
+  9106: "completed_with_findings",
+  9107: "task_failed",
+  9108: "environment_error",
+  9109: "completed_no_findings",
+  9110: "incomplete",
+  9111: "incomplete",
 };
 
 for (const [id, expected] of Object.entries(states)) {
@@ -36,7 +44,10 @@ test("paused and queued flags override stale done and running states", () => {
 test("missing and invalid responses are never treated as zero findings", () => {
   const { task, outcome } = taskOutcomeScenario("9105");
   assert.equal(taskOutcomePresentation(task, null).state, "loading");
-  for (const invalid of [null, {}, { ...outcome, findings: {} },
+  for (const invalid of [
+    null,
+    {},
+    { ...outcome, findings: {} },
     { ...outcome, findings: { ...outcome.findings, total: -1 } },
     { ...outcome, findings: { ...outcome.findings, confirmed: 1 } },
     { ...outcome, findings: { ...outcome.findings, high: 1 } },
@@ -72,7 +83,6 @@ test("reports distinguish incomplete empty results and explicit request errors",
   assert.throws(() => taskOutcomeScenarioReport("9109"), /503/);
   assert.equal(taskOutcomeScenarioReport("ordinary-task"), null);
 });
-
 
 test("localized outcome presentation preserves every lifecycle classification and source snapshot", () => {
   for (const [id, expected] of Object.entries(states)) {

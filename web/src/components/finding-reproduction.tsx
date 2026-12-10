@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -18,7 +19,13 @@ function isUsable(rep: Reproduction | undefined | null): rep is Reproduction {
   return !!rep && Array.isArray(rep.steps) && rep.steps.length > 0;
 }
 
-export function FindingReproduction({ reproduction, bindings }: { reproduction?: Reproduction; bindings?: FindingTrafficBinding[] }) {
+export function FindingReproduction({
+  reproduction,
+  bindings,
+}: {
+  reproduction?: Reproduction;
+  bindings?: FindingTrafficBinding[];
+}) {
   const [openSteps, setOpenSteps] = React.useState<Set<number>>(new Set());
 
   // snapshot_id → binding：让步骤里的流量 ID 能反查到原始请求/响应。
@@ -54,9 +61,7 @@ export function FindingReproduction({ reproduction, bindings }: { reproduction?:
         {reproduction.entry_point && (
           <div className="grid gap-1">
             <span className="text-muted-foreground text-xs">入口</span>
-            <code className="bg-muted rounded px-2 py-1 font-mono text-xs break-all">
-              {reproduction.entry_point}
-            </code>
+            <code className="bg-muted rounded px-2 py-1 font-mono text-xs break-all">{reproduction.entry_point}</code>
           </div>
         )}
 
@@ -94,7 +99,7 @@ export function FindingReproduction({ reproduction, bindings }: { reproduction?:
                     <span className="mt-0.5 size-3.5 shrink-0" />
                   )}
                   <span className="min-w-0 flex-1">
-                    <span className="mr-2 font-mono text-xs text-muted-foreground">{i + 1}.</span>
+                    <span className="text-muted-foreground mr-2 font-mono text-xs">{i + 1}.</span>
                     <span className="font-mono text-xs break-all">{step.request}</span>
                     {step.proves && !open && (
                       <span className="text-muted-foreground mt-0.5 block text-xs">→ {step.proves}</span>
@@ -111,7 +116,7 @@ export function FindingReproduction({ reproduction, bindings }: { reproduction?:
                     {step.response && (
                       <div className="grid gap-1">
                         <span className="text-muted-foreground text-xs">响应</span>
-                        <pre className="max-h-56 overflow-auto rounded bg-muted px-2 py-1.5 font-mono text-xs whitespace-pre-wrap">
+                        <pre className="bg-muted max-h-56 overflow-auto rounded px-2 py-1.5 font-mono text-xs whitespace-pre-wrap">
                           {step.response}
                         </pre>
                       </div>
@@ -136,13 +141,17 @@ export function FindingReproduction({ reproduction, bindings }: { reproduction?:
                             const b = bySnapshot.get(tid);
                             if (!b) {
                               return (
-                                <code key={tid} className="bg-muted rounded px-1.5 py-0.5 font-mono text-[10px]" title={`未找到快照 ${tid}`}>
+                                <code
+                                  key={tid}
+                                  className="bg-muted rounded px-1.5 py-0.5 font-mono text-[10px]"
+                                  title={`未找到快照 ${tid}`}
+                                >
                                   {tid}
                                 </code>
                               );
                             }
                             return (
-                              <details key={tid} className="w-full rounded border border-border/60">
+                              <details key={tid} className="border-border/60 w-full rounded border">
                                 <summary className="hover:bg-accent/40 cursor-pointer rounded px-1.5 py-0.5 font-mono text-[10px] select-none">
                                   {b.snapshot?.method ?? "REQ"} {b.snapshot?.url ?? tid}
                                   <span className="text-muted-foreground ml-1">（{b.role}，点击展开原始包）</span>
@@ -150,7 +159,9 @@ export function FindingReproduction({ reproduction, bindings }: { reproduction?:
                                 <div className="space-y-1.5 border-t px-2 py-1.5">
                                   {b.snapshot?.req_head && (
                                     <div className="grid gap-0.5">
-                                      <span className="text-muted-foreground text-[10px]">请求（{b.snapshot.req_len} B）</span>
+                                      <span className="text-muted-foreground text-[10px]">
+                                        请求（{b.snapshot.req_len} B）
+                                      </span>
                                       <pre className="bg-muted max-h-40 overflow-auto rounded p-1.5 font-mono text-[10px] whitespace-pre-wrap">
                                         {b.snapshot.req_head}
                                       </pre>
@@ -158,7 +169,9 @@ export function FindingReproduction({ reproduction, bindings }: { reproduction?:
                                   )}
                                   {b.snapshot?.resp_head && (
                                     <div className="grid gap-0.5">
-                                      <span className="text-muted-foreground text-[10px]">响应（{b.snapshot.resp_len} B）</span>
+                                      <span className="text-muted-foreground text-[10px]">
+                                        响应（{b.snapshot.resp_len} B）
+                                      </span>
                                       <pre className="bg-muted max-h-40 overflow-auto rounded p-1.5 font-mono text-[10px] whitespace-pre-wrap">
                                         {b.snapshot.resp_head}
                                       </pre>

@@ -137,7 +137,7 @@ export function RefusalRecover({
       toast.success(`已切到 ${next.name}`, { description: "重发上一条指令即可继续" });
       setDismissed(true);
     } catch (e) {
-      toast.error("切换失败：" + (e as Error).message);
+      toast.error(`切换失败：${(e as Error).message}`);
     } finally {
       setBusy(false);
     }
@@ -154,9 +154,7 @@ export function RefusalRecover({
       <CardContent className="flex flex-wrap items-center gap-2 p-3">
         <AlertTriangleIcon className="size-4 shrink-0 text-amber-600" />
         <span className="text-sm font-medium">模型拒绝执行这一步</span>
-        <span className="text-muted-foreground text-xs">
-          （不是平台坏了：换个模型或换个说法就能继续）
-        </span>
+        <span className="text-muted-foreground text-xs">（不是平台坏了：换个模型或换个说法就能继续）</span>
         <span className="text-muted-foreground/60 hidden max-w-full truncate text-[11px] lg:inline">
           {hit.replace(/\s+/g, " ").slice(0, 90)}
         </span>

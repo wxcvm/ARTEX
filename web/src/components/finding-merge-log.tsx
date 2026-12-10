@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { GitMergeIcon, ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, GitMergeIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -85,7 +85,7 @@ export function FindingMergeLog({ evidence }: { evidence: string }) {
     <Card>
       <CardHeader className="pb-0">
         <CardTitle className="flex items-center gap-1.5 text-sm">
-          <GitMergeIcon className="size-3.5 text-muted-foreground" />
+          <GitMergeIcon className="text-muted-foreground size-3.5" />
           合并记录
           <span className="text-muted-foreground text-[11px] font-normal">
             同一资产 + 同一漏洞类的 {segs.length} 次上报已合并到本条，原始证据保留在下方
@@ -106,27 +106,23 @@ function SegmentRow({ seg, index }: { seg: MergeSegment; index: number }) {
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <div className="rounded-md border">
-        <CollapsibleTrigger className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-muted/50">
+        <CollapsibleTrigger className="hover:bg-muted/50 flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs">
           <span className="text-muted-foreground font-mono text-[10px]">#{index}</span>
           <Badge variant="outline" className="px-1 py-0 text-[10px]">
             {seg.label}
           </Badge>
           <span className="text-muted-foreground">{seg.at}</span>
-          {seg.intentID && (
-            <span className="text-muted-foreground font-mono text-[10px]">intent #{seg.intentID}</span>
-          )}
+          {seg.intentID && <span className="text-muted-foreground font-mono text-[10px]">intent #{seg.intentID}</span>}
           {seg.worker && <span className="text-muted-foreground text-[10px]">by {seg.worker}</span>}
           {seg.note && (
             <span className="text-muted-foreground/70 truncate text-[10px]" title={seg.note}>
               {seg.note}
             </span>
           )}
-          <ChevronDownIcon
-            className={cn("ml-auto size-3 shrink-0 transition-transform", open && "rotate-180")}
-          />
+          <ChevronDownIcon className={cn("ml-auto size-3 shrink-0 transition-transform", open && "rotate-180")} />
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <pre className="max-h-[32vh] overflow-auto border-t bg-muted/40 px-2.5 py-2 font-mono text-[11px] whitespace-pre-wrap">
+          <pre className="bg-muted/40 max-h-[32vh] overflow-auto border-t px-2.5 py-2 font-mono text-[11px] whitespace-pre-wrap">
             {seg.body || "（无正文）"}
           </pre>
         </CollapsibleContent>

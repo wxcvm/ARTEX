@@ -1,12 +1,14 @@
-import test from "node:test";
-import assert from "node:assert/strict";
 import { createSettingsMutationQueue } from "./settings-mutation-queue.ts";
+import assert from "node:assert/strict";
+import test from "node:test";
 
 test("serializes independent changes and keeps pending selection over an older response", async () => {
   let saved = { planner: false, worker: false };
   const observed = [];
   let releaseFirst;
-  const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
+  const firstGate = new Promise((resolve) => {
+    releaseFirst = resolve;
+  });
   const queue = createSettingsMutationQueue(async (patch) => {
     observed.push(patch);
     if (observed.length === 1) await firstGate;
@@ -31,7 +33,9 @@ test("serializes independent changes and keeps pending selection over an older r
 
 test("a newer toggle of the same field remains visible until its write completes", async () => {
   let releaseFirst;
-  const gate = new Promise((resolve) => { releaseFirst = resolve; });
+  const gate = new Promise((resolve) => {
+    releaseFirst = resolve;
+  });
   let writes = 0;
   let stored = { enabled: false };
   const queue = createSettingsMutationQueue(async (patch) => {
@@ -67,7 +71,9 @@ test("a failed write does not block later saves or leave a ghost overlay", async
 
 test("recovery reads wait for earlier writes and preserve later queued selections", async () => {
   let releaseFirst;
-  const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
+  const firstGate = new Promise((resolve) => {
+    releaseFirst = resolve;
+  });
   let stored = { first: false, later: false };
   const events = [];
   let readSnapshot;
@@ -79,7 +85,11 @@ test("recovery reads wait for earlier writes and preserve later queued selection
   });
 
   const first = queue.save({ first: true });
-  const recovery = queue.refresh(async () => { events.push("recovery-read"); readSnapshot = { ...stored }; return readSnapshot; });
+  const recovery = queue.refresh(async () => {
+    events.push("recovery-read");
+    readSnapshot = { ...stored };
+    return readSnapshot;
+  });
   const later = queue.save({ later: true });
   releaseFirst();
 

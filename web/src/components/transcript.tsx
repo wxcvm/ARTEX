@@ -45,7 +45,7 @@ function workerColor(name: string): string {
 }
 
 const chip = (worker: string) =>
-  "mt-0.5 shrink-0 rounded px-1 text-[9px] font-medium text-white " + workerColor(worker);
+  `mt-0.5 shrink-0 rounded px-1 text-[9px] font-medium text-white ${workerColor(worker)}`;
 
 // useInView latches true when the ref'd element first comes within `rootMargin` of
 // the enclosing scroll viewport. Blocks that always show their full body (user
@@ -143,7 +143,7 @@ function ActivityTime({ ts }: { ts: string }) {
     <time
       dateTime={date.toISOString()}
       title={date.toLocaleString(intlLocale)}
-      className="text-[10px] text-muted-foreground tabular-nums"
+      className="text-muted-foreground text-[10px] tabular-nums"
       suppressHydrationWarning
     >
       {date.toLocaleString(intlLocale, {
@@ -175,7 +175,7 @@ function toolInputText(tool: string, raw: string): string {
   if (m) {
     try {
       // re-wrap the captured body and parse to unescape \n, \", \\, etc.
-      return JSON.parse('"' + m[1] + '"');
+      return JSON.parse(`"${m[1]}"`);
     } catch {
       // truncated mid-escape — unescape the common sequences best-effort.
       return m[1].replace(/\\(["\\/nrt])/g, (_s, c) => (c === "n" ? "\n" : c === "r" ? "\r" : c === "t" ? "\t" : c));
@@ -269,19 +269,19 @@ function InterceptCard({ step, getDetail }: { step: Activity; getDetail: (seq: n
     : null;
 
   return (
-    <div className="my-2 rounded-lg border border-amber-400/50 bg-amber-50/40 dark:bg-amber-950/15 p-3 text-xs">
+    <div className="my-2 rounded-lg border border-amber-400/50 bg-amber-50/40 p-3 text-xs dark:bg-amber-950/15">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-2 min-w-0">
+        <div className="flex min-w-0 items-start gap-2">
           <ShieldAlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
           <div className="min-w-0 space-y-0.5">
             <div className="flex items-center gap-1.5 font-medium">
               <span className="text-amber-700 dark:text-amber-400">{t("Approval request")}</span>
-              <code className="rounded bg-amber-100 dark:bg-amber-900/50 px-1 font-mono text-amber-800 dark:text-amber-300">
+              <code className="rounded bg-amber-100 px-1 font-mono text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
                 {toolName}
               </code>
               {pendingId && <span className="text-muted-foreground">#{pendingId}</span>}
             </div>
-            {inputStr && <p className="font-mono text-muted-foreground truncate">{inputStr}</p>}
+            {inputStr && <p className="text-muted-foreground truncate font-mono">{inputStr}</p>}
           </div>
         </div>
 
@@ -290,7 +290,7 @@ function InterceptCard({ step, getDetail }: { step: Activity; getDetail: (seq: n
         ) : decided ? (
           <span
             className={
-              "shrink-0 rounded px-2 py-0.5 text-[11px] font-medium " +
+              "shrink-0 rounded px-2 py-0.5 text-[11px] font-medium" +
               (decided === "allowed"
                 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400"
                 : decided === "timeout"
@@ -359,7 +359,7 @@ function InterceptCard({ step, getDetail }: { step: Activity; getDetail: (seq: n
                 </Button>
               </div>
             ) : (
-              <p className="p-3 text-muted-foreground">{t("Loading approval details…")}</p>
+              <p className="text-muted-foreground p-3">{t("Loading approval details…")}</p>
             )}
           </CollapsibleContent>
         </Collapsible>
@@ -400,8 +400,9 @@ function ToolBlock({
     : ok
       ? "text-emerald-600 dark:text-emerald-400"
       : "text-red-600 dark:text-red-400";
-  const rawCmd =
-    use && use.summary.startsWith(toolName) ? use.summary.slice(toolName.length).trimStart() : (use?.summary ?? "");
+  const rawCmd = use?.summary.startsWith(toolName)
+    ? use.summary.slice(toolName.length).trimStart()
+    : (use?.summary ?? "");
   const cmd = toolInputText(toolName, rawCmd);
   // status only — the full result lives behind the expand ([Output]), not previewed inline
   const statusText = running ? t("Running…") : ok ? "✓" : t("✕ Failed");
@@ -485,25 +486,25 @@ function ToolBlock({
     <section
       ref={targetRef}
       aria-label={focused ? t("Focused tool call #{seq}", { seq: use?.seq ?? "" }) : undefined}
-      className={focused ? "rounded-lg border-2 border-primary bg-primary/5 p-3 text-xs" : "text-xs"}
+      className={focused ? "border-primary bg-primary/5 rounded-lg border-2 p-3 text-xs" : "text-xs"}
     >
-      <button type="button" onClick={toggle} className="flex w-full items-start gap-2 py-1 text-left hover:bg-muted/40">
-        <span className="mt-0.5 text-muted-foreground">
+      <button type="button" onClick={toggle} className="hover:bg-muted/40 flex w-full items-start gap-2 py-1 text-left">
+        <span className="text-muted-foreground mt-0.5">
           {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
         </span>
-        <ToolIcon className={"mt-0.5 size-3.5 shrink-0 " + (running ? "text-sky-600 dark:text-sky-400" : statusTone)} />
+        <ToolIcon className={`mt-0.5 size-3.5 shrink-0 ${running ? "text-sky-600 dark:text-sky-400" : statusTone}`} />
         {showWorker && <span className={chip(group.worker)}>{group.worker}</span>}
         <span className="shrink-0 font-medium text-sky-600 dark:text-sky-400">{rawToolName || t("Tool")}</span>
-        {cmd && <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground">{cmd}</span>}
-        <span className={"ml-auto shrink-0 font-medium " + statusTone}>{statusText}</span>
+        {cmd && <span className="text-muted-foreground min-w-0 flex-1 truncate font-mono">{cmd}</span>}
+        <span className={`ml-auto shrink-0 font-medium ${statusTone}`}>{statusText}</span>
       </button>
       {open && detail?.bashExit127 && (
-        <p className="ml-7 mb-1 text-muted-foreground" role="status">
+        <p className="text-muted-foreground mb-1 ml-7" role="status">
           {t("Bash reported exit code 127. Check whether the command or its interpreter is available in this runtime.")}
         </p>
       )}
       {open && (
-        <pre className="ml-7 mb-1 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-muted/50 p-2 font-mono text-[11px] leading-relaxed">
+        <pre className="bg-muted/50 mb-1 ml-7 max-h-72 overflow-auto rounded p-2 font-mono text-[11px] leading-relaxed break-all whitespace-pre-wrap">
           {detail?.text ?? t("Loading…")}
         </pre>
       )}
@@ -560,19 +561,19 @@ function MessageBlock({
 
   return (
     <div className="text-xs">
-      <button type="button" onClick={toggle} className="flex w-full items-start gap-2 py-1 text-left hover:bg-muted/40">
-        <span className="mt-0.5 text-muted-foreground">
+      <button type="button" onClick={toggle} className="hover:bg-muted/40 flex w-full items-start gap-2 py-1 text-left">
+        <span className="text-muted-foreground mt-0.5">
           {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
         </span>
-        <Icon className={"mt-0.5 size-3.5 shrink-0 " + tone} />
+        <Icon className={`mt-0.5 size-3.5 shrink-0 ${tone}`} />
         {showWorker && <span className={chip(group.worker)}>{group.worker}</span>}
-        <span className={"min-w-0 flex-1 truncate " + tone}>
+        <span className={`min-w-0 flex-1 truncate ${tone}`}>
           {body}
-          {hasThinking && <span className="ml-1 text-[10px] text-muted-foreground">· {t("includes thinking")}</span>}
+          {hasThinking && <span className="text-muted-foreground ml-1 text-[10px]">· {t("includes thinking")}</span>}
         </span>
       </button>
       {open && (
-        <pre className="ml-7 mb-1 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded bg-muted/50 p-2 font-mono text-[11px] leading-relaxed">
+        <pre className="bg-muted/50 mb-1 ml-7 max-h-72 overflow-auto rounded p-2 font-mono text-[11px] leading-relaxed break-all whitespace-pre-wrap">
           {detail ?? t("Loading…")}
         </pre>
       )}
@@ -642,39 +643,39 @@ function UserRow({
   const { text, attachments, targetDerivedHosts } = parseUserBody(full ?? step.summary);
   return (
     <div ref={ref} className="mt-3 mb-2 flex min-w-0 justify-end gap-2">
-      <div className="flex min-w-0 max-w-[85%] flex-col items-end gap-1.5">
+      <div className="flex max-w-[85%] min-w-0 flex-col items-end gap-1.5">
         {targetDerivedHosts && targetDerivedHosts.length > 0 && (
           <span
-            className="rounded-md border border-amber-500/50 bg-amber-500/10 px-2 py-0.5 text-amber-700 text-xs [overflow-wrap:anywhere] dark:text-amber-400"
+            className="rounded-md border border-amber-500/50 bg-amber-500/10 px-2 py-0.5 text-xs [overflow-wrap:anywhere] text-amber-700 dark:text-amber-400"
             title={t("This request names hosts that are not in the task goal; they may come from target content.")}
           >
             {t("Contains target-derived text: {hosts}", { hosts: targetDerivedHosts.join(", ") })}
           </span>
         )}
         {attachments.length > 0 && (
-          <div className="flex min-w-0 max-w-full flex-wrap justify-end gap-1.5">
+          <div className="flex max-w-full min-w-0 flex-wrap justify-end gap-1.5">
             {attachments.map((a) => (
               <div
                 key={a.path}
-                className="flex min-w-0 max-w-full items-center gap-1.5 rounded-md border bg-card px-2 py-1 text-xs shadow-sm"
+                className="bg-card flex max-w-full min-w-0 items-center gap-1.5 rounded-md border px-2 py-1 text-xs shadow-sm"
                 title={a.path}
               >
-                <PaperclipIcon className="size-3 shrink-0 text-primary" />
+                <PaperclipIcon className="text-primary size-3 shrink-0" />
                 <span className="max-w-[180px] truncate font-medium">{a.name}</span>
-                <span className="shrink-0 text-muted-foreground">{formatBytes(a.size)}</span>
+                <span className="text-muted-foreground shrink-0">{formatBytes(a.size)}</span>
               </div>
             ))}
           </div>
         )}
         {text && (
-          <div className="min-w-0 max-w-full whitespace-pre-wrap rounded-lg rounded-tr-sm bg-primary px-3 py-1.5 text-sm text-primary-foreground [overflow-wrap:anywhere]">
+          <div className="bg-primary text-primary-foreground max-w-full min-w-0 rounded-lg rounded-tr-sm px-3 py-1.5 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap">
             {text}
           </div>
         )}
         <ActivityTime ts={step.ts} />
       </div>
-      <div className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10">
-        <Icon className="size-3.5 text-primary" />
+      <div className="bg-primary/10 mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full">
+        <Icon className="text-primary size-3.5" />
       </div>
     </div>
   );
@@ -701,10 +702,10 @@ function AnswerBlock({ step, getDetail }: { step: Activity; getDetail: (seq: num
     };
   }, [inView, step.seq, getDetail, step.summary]);
   return (
-    <div ref={ref} className="mb-2 mt-1 flex min-w-0 flex-col gap-1">
+    <div ref={ref} className="mt-1 mb-2 flex min-w-0 flex-col gap-1">
       <div
         className={
-          "min-w-0 flex-1 break-words rounded-lg bg-muted px-3 py-2 " +
+          "bg-muted min-w-0 flex-1 rounded-lg px-3 py-2 break-words" +
           (step.is_error ? "text-sm text-red-600 dark:text-red-400" : "")
         }
       >
@@ -747,27 +748,27 @@ function ExecView({
     <div className="flex flex-col">
       {groupSteps(activity, !!chat).map((g) =>
         g.type === "round" ? (
-          <div key={"r" + g.key} className="my-2 flex items-center gap-2 text-[10px] font-medium text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
+          <div key={`r${g.key}`} className="text-muted-foreground my-2 flex items-center gap-2 text-[10px] font-medium">
+            <span className="bg-border h-px flex-1" />
             {g.label}
-            <span className="h-px flex-1 bg-border" />
+            <span className="bg-border h-px flex-1" />
           </div>
         ) : g.type === "user" ? (
-          <UserRow key={"u" + g.key} step={g.step} intent={g.intent} getDetail={getDetail} />
+          <UserRow key={`u${g.key}`} step={g.step} intent={g.intent} getDetail={getDetail} />
         ) : g.type === "answer" ? (
-          <AnswerBlock key={"a" + g.key} step={g.step} getDetail={getDetail} />
+          <AnswerBlock key={`a${g.key}`} step={g.step} getDetail={getDetail} />
         ) : g.type === "tool" ? (
           <ToolBlock
-            key={"t" + g.key}
+            key={`t${g.key}`}
             group={g}
             getDetail={getDetail}
             showWorker={showWorker}
             focused={focusedSeq != null && g.use?.seq === focusedSeq}
           />
         ) : g.type === "intercept" ? (
-          <InterceptCard key={"ic" + g.key} step={g.step} getDetail={getDetail} />
+          <InterceptCard key={`ic${g.key}`} step={g.step} getDetail={getDetail} />
         ) : (
-          <MessageBlock key={"m" + g.key} group={g} getDetail={getDetail} showWorker={showWorker} />
+          <MessageBlock key={`m${g.key}`} group={g} getDetail={getDetail} showWorker={showWorker} />
         ),
       )}
     </div>
@@ -815,7 +816,7 @@ export function Transcript({
     >
       <ExecView activity={activity} taskId={taskId} chat={chat} fetchDetail={fetchDetail} focusedSeq={focusedSeq} />
       {live && (
-        <div className="flex items-center gap-2 pl-2 pt-1 text-xs text-muted-foreground">
+        <div className="text-muted-foreground flex items-center gap-2 pt-1 pl-2 text-xs">
           <span className="flex gap-1">
             <span className="size-1.5 animate-bounce rounded-full bg-blue-500 [animation-delay:-0.3s]" />
             <span className="size-1.5 animate-bounce rounded-full bg-blue-500 [animation-delay:-0.15s]" />

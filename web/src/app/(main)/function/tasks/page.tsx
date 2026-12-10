@@ -793,7 +793,7 @@ export default function TasksPage() {
           <CardContent className="flex flex-col gap-4 px-0 pt-6">
             <div className="flex flex-wrap items-center gap-2 px-4 lg:px-6">
               <div className="relative w-full sm:max-w-xs">
-                <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
                 <Input
                   placeholder={t("Search description / goal / ID")}
                   value={query}
@@ -805,7 +805,7 @@ export default function TasksPage() {
                     type="button"
                     onClick={() => dispatch({ type: "filtersChanged", patch: { query: "" } })}
                     aria-label={t("Clear search")}
-                    className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2"
                   >
                     <XIcon className="size-4" />
                   </button>
@@ -924,11 +924,11 @@ export default function TasksPage() {
             </div>
 
             {tasks.length === 0 ? (
-              <div className="mx-4 flex items-center justify-center rounded-lg border border-dashed py-20 text-muted-foreground text-sm lg:mx-6">
+              <div className="text-muted-foreground mx-4 flex items-center justify-center rounded-lg border border-dashed py-20 text-sm lg:mx-6">
                 {t('No tasks yet. Click "New task" at the top right to start.')}
               </div>
             ) : filtered.length === 0 ? (
-              <div className="mx-4 flex items-center justify-center rounded-lg border border-dashed py-20 text-muted-foreground text-sm lg:mx-6">
+              <div className="text-muted-foreground mx-4 flex items-center justify-center rounded-lg border border-dashed py-20 text-sm lg:mx-6">
                 {t("No matching tasks.")}
               </div>
             ) : (
@@ -962,7 +962,7 @@ export default function TasksPage() {
                     />
                     <TableHead className="text-center">{t("Goal progress")}</TableHead>
                     <TableHead className="text-center" title={t("Critical / High / Medium / Low")}>
-                      {t("Findings")} <span className="font-normal text-muted-foreground">{t("C/H/M/L")}</span>
+                      {t("Findings")} <span className="text-muted-foreground font-normal">{t("C/H/M/L")}</span>
                     </TableHead>
                     <TableHead className="text-center">{t("Running workers")}</TableHead>
                     <SortableTaskHead
@@ -982,7 +982,7 @@ export default function TasksPage() {
                       onSort={sortTasksBy}
                     />
                     <TableHead className="text-right">{t("Token")}</TableHead>
-                    <TableHead className="sticky right-0 z-10 bg-card text-right shadow-[-1px_0_0_0_hsl(var(--border))]">
+                    <TableHead className="bg-card sticky right-0 z-10 text-right shadow-[-1px_0_0_0_hsl(var(--border))]">
                       {t("Actions")}
                     </TableHead>
                   </TableRow>
@@ -1213,31 +1213,31 @@ const TaskRow = React.memo(function TaskRow({
         />
       </TableCell>
       <TableCell>
-        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{task.id}</code>
+        <code className="bg-muted rounded px-1.5 py-0.5 font-mono text-xs">{task.id}</code>
       </TableCell>
       <TableCell className="font-medium">
         <div className="flex max-w-xs items-center gap-2">
           <TaskNameEditor task={task} onRename={onRename} />
           {task.active && <StarIcon className="size-4 shrink-0 fill-amber-400 text-amber-400" />}
-          {taskIsPinned(task) && <PinIcon className="size-4 shrink-0 text-primary" aria-label={t("Pinned")} />}
+          {taskIsPinned(task) && <PinIcon className="text-primary size-4 shrink-0" aria-label={t("Pinned")} />}
         </div>
       </TableCell>
-      <TableCell className="max-w-40 text-muted-foreground">
+      <TableCell className="text-muted-foreground max-w-40">
         <Link
           href={`/function/tasks/detail?id=${encodeURIComponent(task.id)}`}
-          className="block truncate rounded-sm hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="hover:text-foreground focus-visible:ring-ring block truncate rounded-sm hover:underline focus-visible:ring-2 focus-visible:outline-none"
           title={task.description}
         >
           {task.description}
         </Link>
       </TableCell>
-      <TableCell className="max-w-40 truncate text-muted-foreground" title={task.goal}>
+      <TableCell className="text-muted-foreground max-w-40 truncate" title={task.goal}>
         {task.goal}
       </TableCell>
       <TableCell>
         <StatusBadge domain="task" value={task.status} dot />
       </TableCell>
-      <TableCell className="text-center text-muted-foreground text-xs tabular-nums">
+      <TableCell className="text-muted-foreground text-center text-xs tabular-nums">
         {typeof task.goals_total === "number" && task.goals_total > 0 ? (
           `${task.goals_met}/${task.goals_total}`
         ) : (
@@ -1251,7 +1251,7 @@ const TaskRow = React.memo(function TaskRow({
           if (!f || total === 0) return <span className="text-muted-foreground">0</span>;
           const seg = (n: number, cls: string) => <span className={n > 0 ? cls : "text-muted-foreground"}>{n}</span>;
           return (
-            <span className="whitespace-nowrap font-medium" title={t("Critical / High / Medium / Low")}>
+            <span className="font-medium whitespace-nowrap" title={t("Critical / High / Medium / Low")}>
               {seg(f.critical, "text-rose-600 dark:text-rose-400")}
               <span className="text-muted-foreground">/</span>
               {seg(f.high, "text-red-600 dark:text-red-400")}
@@ -1265,15 +1265,15 @@ const TaskRow = React.memo(function TaskRow({
       </TableCell>
       <TableCell className="text-center text-xs tabular-nums">
         {task.in_flight && task.in_flight > 0 ? (
-          <span className="font-medium text-foreground">{task.in_flight}</span>
+          <span className="text-foreground font-medium">{task.in_flight}</span>
         ) : (
           <span className="text-muted-foreground">0</span>
         )}
       </TableCell>
-      <TableCell className="whitespace-nowrap text-right text-muted-foreground text-xs tabular-nums">
+      <TableCell className="text-muted-foreground text-right text-xs whitespace-nowrap tabular-nums">
         {fmtDateTime(task.created_unix)}
       </TableCell>
-      <TableCell className="whitespace-nowrap text-right text-xs tabular-nums">
+      <TableCell className="text-right text-xs whitespace-nowrap tabular-nums">
         {(() => {
           const secs = taskDuration(task, nowSec);
           if (secs <= 0) return <span className="text-muted-foreground">—</span>;
@@ -1285,7 +1285,7 @@ const TaskRow = React.memo(function TaskRow({
         })()}
       </TableCell>
       <TableCell
-        className="whitespace-nowrap text-right text-xs tabular-nums"
+        className="text-right text-xs whitespace-nowrap tabular-nums"
         title={
           task.tokens
             ? t("Input {input} · Cache {cache} · Output {output}", {
@@ -1308,7 +1308,7 @@ const TaskRow = React.memo(function TaskRow({
           "—"
         )}
       </TableCell>
-      <TableCell className="sticky right-0 z-10 bg-card text-right shadow-[-1px_0_0_0_hsl(var(--border))] group-hover:bg-muted/50">
+      <TableCell className="bg-card group-hover:bg-muted/50 sticky right-0 z-10 text-right shadow-[-1px_0_0_0_hsl(var(--border))]">
         <div className="flex items-center justify-end gap-0.5">
           <Button
             size="icon"
@@ -1378,7 +1378,7 @@ function TaskNameEditor({ task, onRename }: { task: Task; onRename: (task: Task,
           autoFocus
           disabled={saving}
           aria-label={t("Task #{id} name", { id: task.id })}
-          className="h-7 min-w-28 max-w-48 px-2 font-medium"
+          className="h-7 max-w-48 min-w-28 px-2 font-medium"
           onFocus={(event) => event.currentTarget.select()}
           onChange={(event) => setName(event.target.value)}
           onBlur={() => void finishEditing()}
@@ -1402,7 +1402,7 @@ function TaskNameEditor({ task, onRename }: { task: Task; onRename: (task: Task,
     <div className="flex min-w-0 items-center gap-1">
       <Link
         href={`/function/tasks/detail?id=${encodeURIComponent(task.id)}`}
-        className="min-w-0 truncate rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="focus-visible:ring-ring min-w-0 truncate rounded-sm hover:underline focus-visible:ring-2 focus-visible:outline-none"
         title={task.name?.trim() ? task.name : task.description}
       >
         {task.name?.trim() ? task.name : <span className="text-muted-foreground">{t("Unnamed")}</span>}
@@ -1840,7 +1840,7 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
       <CardContent className="flex flex-col gap-4 px-0 pt-6">
         <div className="flex flex-wrap items-center gap-2 px-4 lg:px-6">
           <div className="relative w-full sm:max-w-xs">
-            <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
             <Input
               value={query}
               onChange={(event) => dispatch({ type: "queryChanged", query: event.target.value })}
@@ -1950,7 +1950,7 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
                         <span className="truncate font-medium">
                           {archive.task_name || archive.task_description || t("Task #{id}", { id: archive.task_id })}
                         </span>
-                        <span className="truncate text-muted-foreground text-xs">
+                        <span className="text-muted-foreground truncate text-xs">
                           #{archive.task_id} · {archive.task_description}
                         </span>
                       </div>
@@ -1961,11 +1961,11 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
                     <TableCell className="text-muted-foreground">
                       {archive.category_name || t("Uncategorized")}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground text-xs">
+                    <TableCell className="text-muted-foreground text-xs whitespace-nowrap">
                       {archiveDate(archive.archived_at || archive.requested_at)}
                     </TableCell>
                     <TableCell
-                      className="whitespace-nowrap text-xs"
+                      className="text-xs whitespace-nowrap"
                       title={t("Before compression: {size}", {
                         size: formatBytes(archive.original_size, { empty: "—" }),
                       })}
@@ -1990,7 +1990,7 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
                         {[...new Set(archive.warnings ?? [])].map((warning) => (
                           <p
                             key={warning}
-                            className="text-amber-700 text-xs [overflow-wrap:anywhere] dark:text-amber-400"
+                            className="text-xs [overflow-wrap:anywhere] text-amber-700 dark:text-amber-400"
                           >
                             {warning}
                           </p>
@@ -2408,9 +2408,9 @@ function BulkDeleteTasksDialog({
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <div className="flex flex-wrap gap-1 text-muted-foreground text-xs">
+        <div className="text-muted-foreground flex flex-wrap gap-1 text-xs">
           {ids.slice(0, 30).map((id) => (
-            <code key={id} className="rounded bg-muted px-1.5 py-0.5 font-mono">
+            <code key={id} className="bg-muted rounded px-1.5 py-0.5 font-mono">
               #{id}
             </code>
           ))}
@@ -2497,10 +2497,10 @@ function SourceTaskPicker({
               <ComboboxItem key={taskID} value={taskID} disabled={atLimit && !value.includes(taskID)}>
                 <div className="flex min-w-0 flex-1 items-center gap-2">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-sm">
+                    <p className="truncate text-sm font-medium">
                       #{taskID} · {task?.description ?? t("Unknown task")}
                     </p>
-                    {task?.goal && <p className="truncate text-muted-foreground text-xs">{task.goal}</p>}
+                    {task?.goal && <p className="text-muted-foreground truncate text-xs">{task.goal}</p>}
                   </div>
                   {task && <StatusBadge domain="task" value={task.status} />}
                 </div>
@@ -2624,13 +2624,13 @@ function CategoryPicker({
               type="button"
               disabled={creating}
               onClick={() => void createAndSelect()}
-              className="flex w-full items-center gap-2 px-2 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+              className="hover:bg-accent hover:text-accent-foreground flex w-full items-center gap-2 px-2 py-2 text-left text-sm disabled:opacity-50"
             >
               {creating ? <Spinner className="size-4" /> : <PlusIcon className="size-4" />}
               {t('Create category "{name}"', { name: trimmed })}
             </button>
           ) : (
-            <div className="px-2 py-2 text-muted-foreground text-sm">
+            <div className="text-muted-foreground px-2 py-2 text-sm">
               {t("Type a name to search or create a category")}
             </div>
           ))}
@@ -2709,12 +2709,12 @@ function CompanyPicker({
                     <span className="min-w-0 flex-1 truncate font-medium">
                       {company?.name ?? t("Company #{id}", { id: companyID })}
                     </span>
-                    <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
+                    <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
                       {t("{count} assets", { count: company?.asset_count ?? 0 })}
                     </span>
                   </div>
                   {company && (
-                    <span className="truncate text-muted-foreground text-xs" title={companyScopeSummary(company)}>
+                    <span className="text-muted-foreground truncate text-xs" title={companyScopeSummary(company)}>
                       {companyScopeSummary(company)}
                     </span>
                   )}
@@ -2756,8 +2756,8 @@ function CategoryDropTarget({
       )}
       onClick={onSelect}
     >
-      <span className="block truncate font-medium text-sm">{name}</span>
-      <span className="block truncate text-muted-foreground text-xs">
+      <span className="block truncate text-sm font-medium">{name}</span>
+      <span className="text-muted-foreground block truncate text-xs">
         {isOver ? t("Release to move") : t("{count} tasks", { count })}
       </span>
     </button>
@@ -2810,9 +2810,9 @@ function DraggableCategoryTask({ task, disabled, moving }: { task: Task; disable
 
 function CategoryTaskDragPreview({ task }: { task: Task }) {
   return (
-    <Item variant="outline" size="sm" className="w-80 bg-background shadow-lg">
+    <Item variant="outline" size="sm" className="bg-background w-80 shadow-lg">
       <ItemMedia className="group-has-data-[slot=item-description]/item:translate-y-0 group-has-data-[slot=item-description]/item:self-center">
-        <GripVerticalIcon className="size-4 text-muted-foreground" />
+        <GripVerticalIcon className="text-muted-foreground size-4" />
       </ItemMedia>
       <ItemContent className="min-w-0">
         <ItemTitle className="w-full min-w-0 truncate">
@@ -3538,10 +3538,10 @@ function CreateTaskSheet({
 
             {/* Advanced parameters are collapsed by default: timeout/heartbeat/first intent; they take space only when expanded, keeping the common path clean. */}
             <Collapsible>
-              <CollapsibleTrigger className="group flex w-full items-center gap-2 border-t pt-4 font-medium text-sm">
-                <ChevronRightIcon className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
+              <CollapsibleTrigger className="group flex w-full items-center gap-2 border-t pt-4 text-sm font-medium">
+                <ChevronRightIcon className="text-muted-foreground size-4 transition-transform group-data-[state=open]:rotate-90" />
                 {t("Advanced settings")}
-                <span className="ml-auto font-normal text-muted-foreground text-xs">
+                <span className="text-muted-foreground ml-auto text-xs font-normal">
                   {t("Timeout · Heartbeat · First intent · Coverage · Target gate")}
                 </span>
               </CollapsibleTrigger>

@@ -111,7 +111,7 @@ export function TaskRemarkEditor({ task, onSaved }: { task: Task; onSaved: () =>
             }
           }}
         />
-        <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+        <div className="text-muted-foreground flex items-center justify-between gap-2 text-[11px]">
           <span>{saving ? "保存中…" : "Ctrl/⌘ + Enter 保存 · Esc 取消"}</span>
           <span className="tabular-nums">
             {remarkLength(draft)}/{TASK_REMARK_MAX}
@@ -125,15 +125,15 @@ export function TaskRemarkEditor({ task, onSaved }: { task: Task; onSaved: () =>
     <div className="group/remark flex min-w-0 items-start gap-1">
       {saved ? (
         <>
-          <span className="mt-px shrink-0 text-[11px] text-muted-foreground/60">备注</span>
-          <p className="line-clamp-2 min-w-0 flex-1 text-xs text-muted-foreground" title={saved}>
+          <span className="text-muted-foreground/60 mt-px shrink-0 text-[11px]">备注</span>
+          <p className="text-muted-foreground line-clamp-2 min-w-0 flex-1 text-xs" title={saved}>
             {saved}
           </p>
         </>
       ) : (
         <button
           type="button"
-          className="min-w-0 truncate rounded-sm text-left text-xs text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="text-muted-foreground/70 hover:text-foreground focus-visible:ring-ring min-w-0 truncate rounded-sm text-left text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
           onClick={startEditing}
         >
           + 添加备注
@@ -238,7 +238,7 @@ export function TaskWorkerCountControl({ task, onSaved }: { task: Task; onSaved:
               aria-label={`任务 #${task.id} 并发数`}
               onChange={(event) => setDraft(event.target.value)}
             />
-            <span className="text-xs text-muted-foreground">当前：{label}</span>
+            <span className="text-muted-foreground text-xs">当前：{label}</span>
           </div>
           <p className="text-muted-foreground text-xs">
             全局并发数在「系统 → 系统配置 → 工作并发」里改，这里只覆盖本任务。

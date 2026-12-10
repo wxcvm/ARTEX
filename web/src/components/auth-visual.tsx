@@ -26,11 +26,11 @@ export function prnd(i: number): number {
 
 /** 霓虹色板。 */
 const NEON = {
-  violet: "#cc785c",   // 珊瑚橙 —— 原紫，Claude 的主强调色
-  blue: "#5db8a6",     // 青 —— 原电蓝，Claude 的次强调色
+  violet: "#cc785c", // 珊瑚橙 —— 原紫，Claude 的主强调色
+  blue: "#5db8a6", // 青 —— 原电蓝，Claude 的次强调色
   magenta: "#e8a55a", // 琥珀 —— 原洋红
-  green: "#5db872",    // 成功绿
-  amber: "#d4a017",    // 警告黄
+  green: "#5db872", // 成功绿
+  amber: "#d4a017", // 警告黄
 };
 
 /** 雾色基色：把霓虹往灰蓝里压，得到低饱和的"雾"效果。 */
@@ -99,13 +99,7 @@ const RAIN_CSS = `
  *
  * @param variant "full" 左侧（18 列 / 11px / 浓色）；"mist" 右侧（26 列 / 9px / 雾色）
  */
-export function AuthRain({
-  variant = "full",
-  className = "",
-}: {
-  variant?: "full" | "mist";
-  className?: string;
-}) {
+export function AuthRain({ variant = "full", className = "" }: { variant?: "full" | "mist"; className?: string }) {
   const isMist = variant === "mist";
   // 节点数刻意压得比较低：每个字符都是一个 DOM 节点 + 一段 CSS 动画。
   // 早期版本用 18×24 + 26×26 ≈ 1100 个，在低配机器上直接把浏览器拖到闪退。
@@ -127,10 +121,8 @@ export function AuthRain({
           isMist
             ? {
                 // 中心（表单区）挖空，四周才有雾 —— 不然字压在输入框下面会碍眼
-                maskImage:
-                  "radial-gradient(ellipse 62% 58% at 50% 44%, transparent 6%, #000 78%)",
-                WebkitMaskImage:
-                  "radial-gradient(ellipse 62% 58% at 50% 44%, transparent 6%, #000 78%)",
+                maskImage: "radial-gradient(ellipse 62% 58% at 50% 44%, transparent 6%, #000 78%)",
+                WebkitMaskImage: "radial-gradient(ellipse 62% 58% at 50% 44%, transparent 6%, #000 78%)",
               }
             : undefined
         }
@@ -275,14 +267,13 @@ export function AuthPanel({ children }: { children: React.ReactNode }) {
       {/* 矩阵雨（浓） */}
       <AuthRain variant="full" />
 
-
-
       {/* 内容 */}
       <div className="relative flex w-full flex-col items-center justify-center p-12 text-center">
         {children}
         <div className="auth-term pointer-events-none mt-10 w-full max-w-[17rem]">
           <div>
-            <span className="auth-term-ok">[+]</span> <span className="auth-term-dim">23 hosts up · 118 open ports</span>
+            <span className="auth-term-ok">[+]</span>{" "}
+            <span className="auth-term-dim">23 hosts up · 118 open ports</span>
           </div>
           <div className="auth-term-line">
             <b>root@artex:~#</b>
@@ -319,10 +310,10 @@ export function AuthVisual() {
 
       {/* 十字准星 */}
       <div className="auth-cross pointer-events-none absolute size-80">
-        <span className="absolute left-1/2 top-0 h-1/2 w-px -translate-x-1/2 bg-white/10" />
+        <span className="absolute top-0 left-1/2 h-1/2 w-px -translate-x-1/2 bg-white/10" />
         <span className="absolute bottom-0 left-1/2 h-1/2 w-px -translate-x-1/2 bg-white/10" />
-        <span className="absolute left-0 top-1/2 h-px w-1/2 -translate-y-1/2 bg-white/10" />
-        <span className="absolute right-0 top-1/2 h-px w-1/2 -translate-y-1/2 bg-white/10" />
+        <span className="absolute top-1/2 left-0 h-px w-1/2 -translate-y-1/2 bg-white/10" />
+        <span className="absolute top-1/2 right-0 h-px w-1/2 -translate-y-1/2 bg-white/10" />
       </div>
 
       {/* 回波点 */}

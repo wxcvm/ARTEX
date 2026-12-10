@@ -257,11 +257,10 @@ export function WebShellForm({
             </Select>
           </div>
           {isXor && (
-            <div className="col-span-2 rounded-md border bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
-              自定义协议：POST <span className="font-mono">裸 body</span>（不是表单），
-              body = base64( "junk|" + PHP代码 逐字节 XOR 密钥[(i+1)&amp;15] )；Header 带 Host 与
-              Content-Type: application/octet-stream，Connection: close；响应按 UTF-8 / latin-1
-              解析（不做解密）。请求间隔强制 ≥ 4 秒（目标按 /24 封禁），失败不自动重试。
+            <div className="bg-muted/40 text-muted-foreground col-span-2 rounded-md border p-3 text-xs leading-relaxed">
+              自定义协议：POST <span className="font-mono">裸 body</span>（不是表单）， body = base64( "junk|" + PHP代码
+              逐字节 XOR 密钥[(i+1)&amp;15] )；Header 带 Host 与 Content-Type: application/octet-stream，Connection:
+              close；响应按 UTF-8 / latin-1 解析（不做解密）。请求间隔强制 ≥ 4 秒（目标按 /24 封禁），失败不自动重试。
             </div>
           )}
           <div className="flex flex-col gap-1.5">
@@ -295,7 +294,7 @@ export function WebShellForm({
           <Textarea
             readOnly
             value={err}
-            className="max-h-28 min-h-16 resize-none border-destructive/40 text-xs text-destructive"
+            className="border-destructive/40 text-destructive max-h-28 min-h-16 resize-none text-xs"
           />
         )}
 

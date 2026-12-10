@@ -401,7 +401,7 @@ export default function NotifyPage() {
               onClick={() =>
                 dispatch({ type: "newChannelOpened", form: emptyForm(meta?.kinds[0]?.kind ?? "dingtalk") })
               }
-              className="text-foreground/70 border-foreground/70 hover:bg-muted/60 hover:shadow-sm flex min-h-[130px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed transition"
+              className="text-foreground/70 border-foreground/70 hover:bg-muted/60 flex min-h-[130px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed transition hover:shadow-sm"
             >
               <PlusIcon className="size-6" />
               <span className="text-sm">{t("Add channel")}</span>

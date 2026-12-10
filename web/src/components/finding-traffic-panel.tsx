@@ -153,18 +153,18 @@ export function FindingTrafficPanel({
                   <Badge variant="secondary">
                     {b.snapshot.method} · {b.snapshot.status}
                   </Badge>
-                  <span className="text-xs text-muted-foreground">{t("Evidence #{id}", { id: b.id })}</span>
+                  <span className="text-muted-foreground text-xs">{t("Evidence #{id}", { id: b.id })}</span>
                 </div>
                 <Button
                   variant="link"
                   className="h-auto justify-start p-0 text-left whitespace-normal"
                   onClick={() => dispatch({ type: "previewChanged", id: b.id })}
                 >
-                  <span className="break-all font-mono text-xs">{b.snapshot.url}</span>
+                  <span className="font-mono text-xs break-all">{b.snapshot.url}</span>
                 </Button>
                 {b.note ? <p className="text-sm whitespace-pre-wrap">{b.note}</p> : null}
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-muted-foreground text-xs">
                     {new Date(b.snapshot.captured_at * 1000).toLocaleString(intlLocale)}
                   </span>
                   <div className="flex flex-wrap gap-1">

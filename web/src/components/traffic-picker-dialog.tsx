@@ -195,7 +195,7 @@ export function TrafficPickerDialog({
                       </span>
                       {alreadyBound.has(e.id) ? <Badge variant="secondary">{t("Bound")}</Badge> : null}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-xs">
+                    <TableCell className="text-xs whitespace-nowrap">
                       {new Date(e.ts).toLocaleString(intlLocale)}
                     </TableCell>
                     <TableCell>{e.status}</TableCell>

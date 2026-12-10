@@ -15,7 +15,6 @@ import { CpuIcon, HardDriveIcon, MemoryStickIcon } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api, type ResourceSample, type SystemResources } from "@/lib/api";
-import { cn } from "@/lib/utils";
 
 // ── 格式化 ──
 
@@ -99,10 +98,8 @@ function Ring({
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-base font-semibold tabular-nums leading-none">{label}</span>
-        {sub ? (
-          <span className="text-muted-foreground mt-1 text-[10px] leading-none">{sub}</span>
-        ) : null}
+        <span className="text-base leading-none font-semibold tabular-nums">{label}</span>
+        {sub ? <span className="text-muted-foreground mt-1 text-[10px] leading-none">{sub}</span> : null}
       </div>
     </div>
   );
@@ -110,17 +107,13 @@ function Ring({
 
 // ── 迷你走势线 ──
 
-function Sparkline({
-  points,
-  color,
-  height = 28,
-}: {
-  points: number[];
-  color: string;
-  height?: number;
-}) {
+function Sparkline({ points, color, height = 28 }: { points: number[]; color: string; height?: number }) {
   if (points.length < 2) {
-    return <div className="text-muted-foreground/50 text-[10px]" style={{ height }}>采样中…</div>;
+    return (
+      <div className="text-muted-foreground/50 text-[10px]" style={{ height }}>
+        采样中…
+      </div>
+    );
   }
   const w = 120;
   const max = Math.max(100, ...points);
@@ -172,9 +165,7 @@ function ResourceItem({
         sub={null}
       />
       <div className="text-muted-foreground text-[11px] leading-tight">{detail}</div>
-      {extra ? (
-        <div className="text-muted-foreground/80 truncate text-[10px] leading-tight">{extra}</div>
-      ) : null}
+      {extra ? <div className="text-muted-foreground/80 truncate text-[10px] leading-tight">{extra}</div> : null}
       <Sparkline points={points} color={tone.stroke} height={22} />
     </div>
   );

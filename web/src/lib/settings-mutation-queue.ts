@@ -3,9 +3,7 @@
  * Pending client writes are overlaid on snapshots so an older response cannot
  * visually undo a newer toggle that has not reached the server yet.
  */
-export function createSettingsMutationQueue<T extends object>(
-  persist: (patch: Partial<T>) => Promise<T>,
-) {
+export function createSettingsMutationQueue<T extends object>(persist: (patch: Partial<T>) => Promise<T>) {
   let tail: Promise<unknown> = Promise.resolve();
   let nextId = 0;
   let pending: Array<{ id: number; patch: Partial<T> }> = [];
@@ -16,7 +14,10 @@ export function createSettingsMutationQueue<T extends object>(
       pending.push({ id, patch });
       const write = tail.then(() => persist(patch));
       // A rejected request must not poison the queue for later changes.
-      tail = write.then(() => undefined, () => undefined);
+      tail = write.then(
+        () => undefined,
+        () => undefined,
+      );
       return write.finally(() => {
         pending = pending.filter((entry) => entry.id !== id);
       });
@@ -25,7 +26,10 @@ export function createSettingsMutationQueue<T extends object>(
       const request = tail.then(read);
       // Keep later writes behind this read, so recovery cannot observe a
       // snapshot from before an already queued mutation.
-      tail = request.then(() => undefined, () => undefined);
+      tail = request.then(
+        () => undefined,
+        () => undefined,
+      );
       return request.then((snapshot) => this.overlay(snapshot));
     },
     overlay(snapshot: T): T {

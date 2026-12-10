@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -140,25 +141,29 @@ export function KbTransferDialog({ open, onOpenChange }: Props) {
 
         {mode === "export" ? (
           <div className="space-y-3 py-1">
-            <p className="text-xs leading-relaxed text-muted-foreground">
+            <p className="text-muted-foreground text-xs leading-relaxed">
               导出为可移植 JSON，可以给对方直接导入。不含本机 id、绝对路径、客户项目信息和使用统计。
             </p>
 
-            <label className="flex items-start gap-2 cursor-pointer">
+            <label className="flex cursor-pointer items-start gap-2">
               <Checkbox checked={withContent} onCheckedChange={(v) => setWithContent(v === true)} className="mt-0.5" />
               <span className="text-xs">
                 <span className="font-medium">包含正文</span>
-                <span className="block text-muted-foreground">
+                <span className="text-muted-foreground block">
                   不勾只导元数据清单（几百 KB）；勾上会带上 POC 文件内容（可能几十 MB）
                 </span>
               </span>
             </label>
 
-            <label className="flex items-start gap-2 cursor-pointer">
-              <Checkbox checked={verifiedOnly} onCheckedChange={(v) => setVerifiedOnly(v === true)} className="mt-0.5" />
+            <label className="flex cursor-pointer items-start gap-2">
+              <Checkbox
+                checked={verifiedOnly}
+                onCheckedChange={(v) => setVerifiedOnly(v === true)}
+                className="mt-0.5"
+              />
               <span className="text-xs">
                 <span className="font-medium">只导已验证条目</span>
-                <span className="block text-muted-foreground">别人拿到就能直接用的那一批</span>
+                <span className="text-muted-foreground block">别人拿到就能直接用的那一批</span>
               </span>
             </label>
 
@@ -174,15 +179,16 @@ export function KbTransferDialog({ open, onOpenChange }: Props) {
           </div>
         ) : (
           <div className="space-y-3 py-1">
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              选一个对方给你的 <code className="rounded bg-muted px-1">artex-kb-*.json</code>。先预演看清楚会动多少条，确认后再真正导入。
+            <p className="text-muted-foreground text-xs leading-relaxed">
+              选一个对方给你的 <code className="bg-muted rounded px-1">artex-kb-*.json</code>
+              。先预演看清楚会动多少条，确认后再真正导入。
             </p>
 
             <div className="flex items-center gap-2">
               <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => fileRef.current?.click()}>
                 选择文件
               </Button>
-              <span className="truncate text-xs text-muted-foreground">
+              <span className="text-muted-foreground truncate text-xs">
                 {file ? `${file.name}（${(file.size / 1024).toFixed(0)} KB）` : "未选择"}
               </span>
               <input
@@ -194,22 +200,22 @@ export function KbTransferDialog({ open, onOpenChange }: Props) {
               />
             </div>
 
-            <label className="flex items-start gap-2 cursor-pointer">
+            <label className="flex cursor-pointer items-start gap-2">
               <Checkbox checked={overwrite} onCheckedChange={(v) => setOverwrite(v === true)} className="mt-0.5" />
               <span className="text-xs">
                 <span className="font-medium">覆盖同 code 的已有条目</span>
-                <span className="block text-muted-foreground">
+                <span className="text-muted-foreground block">
                   不勾只补新的，库里已有的原样保留（复用计数也不会丢）
                 </span>
               </span>
             </label>
 
             {preview && (
-              <div className="rounded-md border bg-muted/40 p-2.5 text-xs">
+              <div className="bg-muted/40 rounded-md border p-2.5 text-xs">
                 <div className="font-medium">
                   {preview.dry_run ? "预演结果" : "导入结果"}
                   {preview.schema && (
-                    <span className="ml-2 font-normal text-muted-foreground">
+                    <span className="text-muted-foreground ml-2 font-normal">
                       {preview.schema} v{preview.version}
                     </span>
                   )}
@@ -217,19 +223,19 @@ export function KbTransferDialog({ open, onOpenChange }: Props) {
                 <div className="mt-1.5 grid grid-cols-4 gap-2 text-center">
                   <div>
                     <div className="text-base font-semibold text-emerald-500">{preview.created}</div>
-                    <div className="text-[10px] text-muted-foreground">新增</div>
+                    <div className="text-muted-foreground text-[10px]">新增</div>
                   </div>
                   <div>
                     <div className="text-base font-semibold text-amber-500">{preview.updated}</div>
-                    <div className="text-[10px] text-muted-foreground">覆盖</div>
+                    <div className="text-muted-foreground text-[10px]">覆盖</div>
                   </div>
                   <div>
-                    <div className="text-base font-semibold text-muted-foreground">{preview.skipped}</div>
-                    <div className="text-[10px] text-muted-foreground">跳过</div>
+                    <div className="text-muted-foreground text-base font-semibold">{preview.skipped}</div>
+                    <div className="text-muted-foreground text-[10px]">跳过</div>
                   </div>
                   <div>
                     <div className="text-base font-semibold text-rose-500">{preview.failed}</div>
-                    <div className="text-[10px] text-muted-foreground">失败</div>
+                    <div className="text-muted-foreground text-[10px]">失败</div>
                   </div>
                 </div>
                 {preview.errors && preview.errors.length > 0 && (
@@ -237,9 +243,11 @@ export function KbTransferDialog({ open, onOpenChange }: Props) {
                     <summary className="cursor-pointer text-[11px] text-rose-500">
                       {preview.errors.length} 条失败原因
                     </summary>
-                    <ul className="mt-1 max-h-24 space-y-0.5 overflow-auto text-[11px] text-muted-foreground">
+                    <ul className="text-muted-foreground mt-1 max-h-24 space-y-0.5 overflow-auto text-[11px]">
                       {preview.errors.slice(0, 30).map((e, i) => (
-                        <li key={i} className="truncate">· {e}</li>
+                        <li key={i} className="truncate">
+                          · {e}
+                        </li>
                       ))}
                     </ul>
                   </details>

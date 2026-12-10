@@ -58,7 +58,7 @@ function StreamMessageRow({ message }: { message: TrafficStreamMessage }) {
   if (message.type === "meta") {
     return (
       <div className="mx-5 my-3 space-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
-        <div className="font-medium text-amber-700 text-xs dark:text-amber-400">
+        <div className="text-xs font-medium text-amber-700 dark:text-amber-400">
           {t("#{seq} Recording limit reached: later messages were not stored", { seq: message.seq })}
         </div>
         <pre className={payloadClass}>{message.payload}</pre>
@@ -69,7 +69,7 @@ function StreamMessageRow({ message }: { message: TrafficStreamMessage }) {
   return (
     <div className="space-y-1.5 border-b px-5 py-3 last:border-b-0">
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-mono text-muted-foreground tabular-nums">#{message.seq}</span>
+        <span className="text-muted-foreground font-mono tabular-nums">#{message.seq}</span>
         <Badge variant="outline">{fmtDirection(message.direction)}</Badge>
         <Badge variant="secondary">{t(message.type)}</Badge>
         {binary && message.encoding === "base64" && <Badge variant="outline">base64</Badge>}
@@ -77,14 +77,14 @@ function StreamMessageRow({ message }: { message: TrafficStreamMessage }) {
         {message.event && <span className="font-mono">event: {message.event}</span>}
         {message.event_id && <span className="font-mono">id: {message.event_id}</span>}
         {message.retry ? <span className="font-mono">retry: {message.retry}</span> : null}
-        <span className="ml-auto text-muted-foreground tabular-nums">
+        <span className="text-muted-foreground ml-auto tabular-nums">
           {formatBytes(message.size)} · {new Date(message.ts * 1000).toLocaleTimeString(intlLocale)}
         </span>
       </div>
       <pre className={payloadClass}>{full?.text ?? message.payload}</pre>
       {message.blob && (
-        <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-xs">
-          <span className="break-all font-mono">blob {message.blob}</span>
+        <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-mono break-all">blob {message.blob}</span>
           {!full?.text && (
             <Button variant="outline" size="xs" disabled={full?.loading} onClick={loadFull}>
               {full?.loading && <Loader2Icon className="animate-spin" />}
@@ -121,7 +121,7 @@ function StreamMessages({ exchangeId, kind }: StreamMessagesProps) {
 
   return (
     <div className="flex flex-col">
-      <div className="flex flex-wrap items-center gap-2 px-5 py-3 text-muted-foreground text-xs">
+      <div className="text-muted-foreground flex flex-wrap items-center gap-2 px-5 py-3 text-xs">
         <span>
           {t("{kind} · {count} of {total} messages", {
             kind: kind === "websocket" ? "WebSocket" : "Server-Sent Events",
@@ -161,19 +161,19 @@ function StreamMessages({ exchangeId, kind }: StreamMessagesProps) {
   function renderBody() {
     if (loading) {
       return (
-        <div className="flex items-center gap-2 p-5 text-muted-foreground text-xs">
+        <div className="text-muted-foreground flex items-center gap-2 p-5 text-xs">
           <Loader2Icon className="size-3.5 animate-spin" />
           {t("Loading messages…")}
         </div>
       );
     }
     if (error) {
-      return <div className="p-5 text-destructive text-xs">{t("Failed to load messages: {error}", { error })}</div>;
+      return <div className="text-destructive p-5 text-xs">{t("Failed to load messages: {error}", { error })}</div>;
     }
     return (
       <>
         {messageTotal === 0 && (
-          <div className="p-5 text-muted-foreground text-xs">
+          <div className="text-muted-foreground p-5 text-xs">
             {direction ? t("No messages recorded in this direction.") : t("No messages recorded for this stream.")}
           </div>
         )}

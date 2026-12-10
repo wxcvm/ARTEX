@@ -226,13 +226,7 @@ function ListenerDialog({
 
 // ---------------- payload dialog ----------------
 
-function PayloadDialog({
-  listener,
-  onClose,
-}: {
-  listener: C2Listener | null;
-  onClose: () => void;
-}) {
+function PayloadDialog({ listener, onClose }: { listener: C2Listener | null; onClose: () => void }) {
   const [os, setOs] = React.useState<"windows" | "linux">("windows");
   const [script, setScript] = React.useState("");
   const [oneliner, setOneliner] = React.useState("");
@@ -254,7 +248,7 @@ function PayloadDialog({
   async function copy(text: string, label: string) {
     try {
       await navigator.clipboard.writeText(text);
-      toast.success(label + "已复制");
+      toast.success(`${label}已复制`);
     } catch {
       toast.error("复制失败（浏览器未授权剪贴板）");
     }
@@ -279,7 +273,7 @@ function PayloadDialog({
               <SelectItem value="linux">Linux</SelectItem>
             </SelectContent>
           </Select>
-          {loading && <Loader2Icon className="size-4 animate-spin text-muted-foreground" />}
+          {loading && <Loader2Icon className="text-muted-foreground size-4 animate-spin" />}
         </div>
         <Tabs defaultValue="oneliner">
           <TabsList>
@@ -349,10 +343,7 @@ export default function C2Page() {
       return;
     }
     try {
-      const [ts, es] = await Promise.all([
-        api.c2Tasks(selectedSession),
-        api.c2Events(selectedSession),
-      ]);
+      const [ts, es] = await Promise.all([api.c2Tasks(selectedSession), api.c2Events(selectedSession)]);
       setTasks(ts);
       setEvents(es);
     } catch {
@@ -375,11 +366,11 @@ export default function C2Page() {
     return () => clearInterval(t);
   }, [loadSessionDetail]);
 
-  const listener = listeners.find((l) => String(l.id) === selectedListener);
+  const _listener = listeners.find((l) => String(l.id) === selectedListener);
   const session = sessions.find((s) => String(s.id) === selectedSession);
 
   async function toggleListener(l: C2Listener) {
-    setBusy("listener-" + l.id);
+    setBusy(`listener-${l.id}`);
     try {
       if (l.running) {
         await api.stopC2Listener(String(l.id));
@@ -421,7 +412,7 @@ export default function C2Page() {
   }
 
   async function cancelTask(t: C2Task) {
-    setBusy("cancel-" + t.id);
+    setBusy(`cancel-${t.id}`);
     try {
       await api.c2CancelTask(String(t.id));
       toast.success(`任务 #${t.id} 已取消`);
@@ -448,7 +439,7 @@ export default function C2Page() {
   }
 
   async function removeListener(l: C2Listener) {
-    setBusy("del-" + l.id);
+    setBusy(`del-${l.id}`);
     try {
       await api.deleteC2Listener(String(l.id));
       toast.success(`监听器 #${l.id} 已删除`);
@@ -464,9 +455,9 @@ export default function C2Page() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
       <div className="flex items-center gap-2">
-        <RadioIcon className="size-4 text-muted-foreground" />
+        <RadioIcon className="text-muted-foreground size-4" />
         <span className="text-sm font-medium">C2后门</span>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-muted-foreground text-xs">
           监听器与上线会话；命令异步排队，目标下次心跳执行；危险任务走人工审批
         </span>
         <div className="ml-auto flex items-center gap-2">
@@ -490,7 +481,7 @@ export default function C2Page() {
           <ScrollArea className="min-h-0 flex-1">
             <div className="space-y-1 p-2 pt-0">
               {listeners.length === 0 && !loading && (
-                <p className="p-2 text-xs text-muted-foreground">还没有监听器。</p>
+                <p className="text-muted-foreground p-2 text-xs">还没有监听器。</p>
               )}
               {listeners.map((l) => (
                 <div
@@ -513,7 +504,7 @@ export default function C2Page() {
                       {kindLabel(l.kind)}
                     </Badge>
                   </div>
-                  <div className="mt-1 truncate text-muted-foreground">
+                  <div className="text-muted-foreground mt-1 truncate">
                     {l.bind_host}:{l.bind_port}
                     {l.kind === "http_beacon" ? l.path : ""}
                   </div>
@@ -522,7 +513,7 @@ export default function C2Page() {
                       size="sm"
                       variant="ghost"
                       className="h-6 px-1.5 text-[11px]"
-                      disabled={busy === "listener-" + l.id}
+                      disabled={busy === `listener-${l.id}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         void toggleListener(l);
@@ -569,7 +560,7 @@ export default function C2Page() {
           </CardHeader>
           <ScrollArea className="min-h-0 flex-1">
             <div className="space-y-1 p-2 pt-0">
-              {sessions.length === 0 && <p className="p-2 text-xs text-muted-foreground">暂无会话。</p>}
+              {sessions.length === 0 && <p className="text-muted-foreground p-2 text-xs">暂无会话。</p>}
               {sessions.map((s) => (
                 <div
                   key={s.id}
@@ -593,10 +584,10 @@ export default function C2Page() {
                       </Badge>
                     )}
                   </div>
-                  <div className="mt-1 truncate text-muted-foreground">
+                  <div className="text-muted-foreground mt-1 truncate">
                     {s.username || "?"} · {s.os}/{s.arch}
                   </div>
-                  <div className="truncate text-muted-foreground">
+                  <div className="text-muted-foreground truncate">
                     {s.external_ip} · 心跳 {fmtTime(s.last_check_in)}
                   </div>
                 </div>
@@ -621,13 +612,18 @@ export default function C2Page() {
                   if (e.key === "Enter" && !e.shiftKey) void runCommand();
                 }}
                 placeholder={session ? "输入命令，回车下发（异步）" : "先选择会话"}
-                disabled={!session || session.status !== "active"}
+                disabled={session?.status !== "active"}
                 className="font-mono text-xs"
               />
               <Button size="sm" onClick={() => void runCommand()} disabled={!session || busy === "exec"}>
                 {busy === "exec" ? <Loader2Icon className="size-3.5 animate-spin" /> : "下发"}
               </Button>
-              <Button size="sm" variant="outline" onClick={() => void openChat()} disabled={!session || busy === "chat"}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void openChat()}
+                disabled={!session || busy === "chat"}
+              >
                 <BotIcon className="size-3.5" />
                 AI
               </Button>
@@ -647,36 +643,36 @@ export default function C2Page() {
               <TabsContent value="tasks" className="min-h-0 flex-1">
                 <ScrollArea className="h-full">
                   <div className="space-y-1 pr-2">
-                    {tasks.length === 0 && <p className="text-xs text-muted-foreground">暂无任务。</p>}
+                    {tasks.length === 0 && <p className="text-muted-foreground text-xs">暂无任务。</p>}
                     {tasks.map((t) => (
                       <div key={t.id} className="rounded-md border p-2 text-xs">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-muted-foreground">#{t.id}</span>
+                          <span className="text-muted-foreground font-mono">#{t.id}</span>
                           <Badge variant="outline" className="text-[10px]">
                             {t.task_type}
                           </Badge>
                           {statusBadge(t.status)}
-                          {t.source === "ai" && <span className="text-[10px] text-muted-foreground">AI</span>}
+                          {t.source === "ai" && <span className="text-muted-foreground text-[10px]">AI</span>}
                           {(t.status === "queued" || t.status === "awaiting_approval") && (
                             <Button
                               size="sm"
                               variant="ghost"
                               className="ml-1 h-5 px-1.5 text-[10px] text-rose-600"
-                              disabled={busy === "cancel-" + t.id}
+                              disabled={busy === `cancel-${t.id}`}
                               onClick={() => void cancelTask(t)}
                             >
                               取消
                             </Button>
                           )}
-                          <span className="ml-auto text-[10px] text-muted-foreground">{fmtTime(t.created_at)}</span>
+                          <span className="text-muted-foreground ml-auto text-[10px]">{fmtTime(t.created_at)}</span>
                         </div>
                         {t.payload?.command ? (
-                          <pre className="mt-1 whitespace-pre-wrap break-all font-mono text-[11px] text-sky-700 dark:text-sky-400">
+                          <pre className="mt-1 font-mono text-[11px] break-all whitespace-pre-wrap text-sky-700 dark:text-sky-400">
                             {String(t.payload.command)}
                           </pre>
                         ) : null}
                         {(t.result_text || t.error) && (
-                          <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-1.5 font-mono text-[11px]">
+                          <pre className="bg-muted mt-1 max-h-40 overflow-auto rounded p-1.5 font-mono text-[11px] break-all whitespace-pre-wrap">
                             {t.result_text || t.error}
                           </pre>
                         )}
@@ -688,7 +684,7 @@ export default function C2Page() {
               <TabsContent value="events" className="min-h-0 flex-1">
                 <ScrollArea className="h-full">
                   <div className="space-y-1 pr-2">
-                    {events.length === 0 && <p className="text-xs text-muted-foreground">暂无事件。</p>}
+                    {events.length === 0 && <p className="text-muted-foreground text-xs">暂无事件。</p>}
                     {events.map((e) => (
                       <div key={e.id} className="rounded-md border p-2 text-xs">
                         <div className="flex items-center gap-2">
@@ -696,7 +692,7 @@ export default function C2Page() {
                             {e.level}
                           </Badge>
                           <span className="text-muted-foreground">{e.category}</span>
-                          <span className="ml-auto text-[10px] text-muted-foreground">{fmtTime(e.created_at)}</span>
+                          <span className="text-muted-foreground ml-auto text-[10px]">{fmtTime(e.created_at)}</span>
                         </div>
                         <div className="mt-1">{e.message}</div>
                       </div>

@@ -5,9 +5,7 @@ export function downloadFilename(contentDisposition: string, fallback: string): 
   for (const match of contentDisposition.matchAll(pattern)) {
     const key = match[1].toLowerCase();
     const raw = match[2].trim();
-    const value = raw.startsWith('"') && raw.endsWith('"')
-      ? raw.slice(1, -1).replace(/\\(.)/g, "$1")
-      : raw;
+    const value = raw.startsWith('"') && raw.endsWith('"') ? raw.slice(1, -1).replace(/\\(.)/g, "$1") : raw;
     if (!parameters.has(key)) parameters.set(key, value);
   }
 
@@ -26,6 +24,7 @@ export function downloadFilename(contentDisposition: string, fallback: string): 
 }
 
 function usableFilename(value: string): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting control characters is the check
   if (/[\x00-\x1f\x7f]/.test(value)) return "";
   // Headers supply a suggested name, not a destination path (RFC 6266 §4.3).
   const name = value.split(/[\\/]/).pop()?.trim() ?? "";

@@ -1,12 +1,12 @@
 "use client";
 
-import { useUiLocale } from "@/lib/ui-locale.client";
-import { uiText } from "@/lib/ui-locale";
-
 import * as React from "react";
+
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { http } from "@/lib/api";
+import { uiText } from "@/lib/ui-locale";
+import { useUiLocale } from "@/lib/ui-locale.client";
 
 type DSHReview = {
   finding_id: number;
@@ -44,8 +44,9 @@ export function DSHReviewFeedbackPanel() {
 
   React.useEffect(() => {
     void reload().catch((err: unknown) =>
-      setError(err instanceof Error ? err.message : tr("无法读取 DSH 核查记录", "Unable to read DSH reviews")));
-  }, [reload]);
+      setError(err instanceof Error ? err.message : tr("无法读取 DSH 核查记录", "Unable to read DSH reviews")),
+    );
+  }, [reload, tr]);
 
   const importFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
@@ -61,7 +62,12 @@ export function DSHReviewFeedbackPanel() {
         method: "POST",
         body: JSON.stringify(feedback),
       });
-      setMessage(tr(`已写入 ${outcome.imported} 条；旧版或重复回执跳过 ${outcome.skipped_not_newer ?? 0} 条；来源漏洞不存在 ${outcome.missing} 条；任务关联不一致 ${outcome.task_mismatch} 条。`, `Saved ${outcome.imported}; older or duplicate reviews skipped ${outcome.skipped_not_newer ?? 0}; missing source findings ${outcome.missing}; task mismatches ${outcome.task_mismatch}.`));
+      setMessage(
+        tr(
+          `已写入 ${outcome.imported} 条；旧版或重复回执跳过 ${outcome.skipped_not_newer ?? 0} 条；来源漏洞不存在 ${outcome.missing} 条；任务关联不一致 ${outcome.task_mismatch} 条。`,
+          `Saved ${outcome.imported}; older or duplicate reviews skipped ${outcome.skipped_not_newer ?? 0}; missing source findings ${outcome.missing}; task mismatches ${outcome.task_mismatch}.`,
+        ),
+      );
       await reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : tr("无法导入 DSH 回执", "Unable to import DSH feedback"));
@@ -75,43 +81,90 @@ export function DSHReviewFeedbackPanel() {
       <CardHeader>
         <CardTitle>{tr("DSH 核查回执", "DSH review feedback")}</CardTitle>
         <CardDescription>
-          {tr("从 dsh-purge 的「资源 → ARTEX」导出核查回执，再在这里选择文件。这些是 DSH 的人工核查进度，不会改写 ARTEX 漏洞确认、修复或任务状态。", "Export review feedback from dsh-purge Resources → ARTEX, then select the file here. This is DSH human-review progress; it does not overwrite ARTEX confirmation, remediation or task state.")}
+          {tr(
+            "从 dsh-purge 的「资源 → ARTEX」导出核查回执，再在这里选择文件。这些是 DSH 的人工核查进度，不会改写 ARTEX 漏洞确认、修复或任务状态。",
+            "Export review feedback from dsh-purge Resources → ARTEX, then select the file here. This is DSH human-review progress; it does not overwrite ARTEX confirmation, remediation or task state.",
+          )}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
-          <input type="file" accept=".json,application/json"
-            aria-label={tr("导入 DSH 核查回执", "Import DSH review feedback")} disabled={busy}
+          <input
+            type="file"
+            accept=".json,application/json"
+            aria-label={tr("导入 DSH 核查回执", "Import DSH review feedback")}
+            disabled={busy}
             onChange={(event) => void importFile(event)}
-            className="max-w-full text-sm" />
-          <Button variant="outline" size="sm" disabled={busy}
-            onClick={() => void reload().catch((err: unknown) =>
-              setError(err instanceof Error ? err.message : tr("刷新失败", "Refresh failed")))}>{tr("刷新核查记录", "Refresh reviews")}</Button>
+            className="max-w-full text-sm"
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() =>
+              void reload().catch((err: unknown) =>
+                setError(err instanceof Error ? err.message : tr("刷新失败", "Refresh failed")),
+              )
+            }
+          >
+            {tr("刷新核查记录", "Refresh reviews")}
+          </Button>
         </div>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        {message && <p role="status" className="text-sm">{message}</p>}
+        {error && (
+          <p role="alert" className="text-destructive text-sm">
+            {error}
+          </p>
+        )}
+        {message && (
+          <p role="status" className="text-sm">
+            {message}
+          </p>
+        )}
         {rows.length > 0 ? (
           <div className="space-y-2">
-            <p className="text-muted-foreground text-xs">{tr(`最近导入的 ${rows.length} 条外部核查记录`, `${rows.length} recently imported external reviews`)}</p>
+            <p className="text-muted-foreground text-xs">
+              {tr(`最近导入的 ${rows.length} 条外部核查记录`, `${rows.length} recently imported external reviews`)}
+            </p>
             {rows.map((row) => (
-              <div key={`${row.engagement}:${row.finding_id}`}
-                className="rounded-md border p-3 text-sm">
+              <div key={`${row.engagement}:${row.finding_id}`} className="rounded-md border p-3 text-sm">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <strong>{tr("ARTEX 漏洞", "ARTEX finding")} #{row.finding_id}</strong>
-                  <span>{tr("DSH 靶标：", "DSH engagement: ")}{row.engagement}</span>
-                  <span>DSH：{(locale === "en" ? { pending: "Pending", in_progress: "In progress", needs_evidence: "Needs evidence", reviewed: "Human reviewed" } : labels)[row.status] || row.status}</span>
+                  <strong>
+                    {tr("ARTEX 漏洞", "ARTEX finding")} #{row.finding_id}
+                  </strong>
+                  <span>
+                    {tr("DSH 靶标：", "DSH engagement: ")}
+                    {row.engagement}
+                  </span>
+                  <span>
+                    DSH：
+                    {(locale === "en"
+                      ? {
+                          pending: "Pending",
+                          in_progress: "In progress",
+                          needs_evidence: "Needs evidence",
+                          reviewed: "Human reviewed",
+                        }
+                      : labels)[row.status] || row.status}
+                  </span>
                   <span>ARTEX：{row.artex_status}</span>
                 </div>
-                <p className="mt-1 text-muted-foreground">
-                  {tr("DSH 核查证据版本：", "DSH review evidence version: ")}{row.evidence_version ?? tr("未知", "Unknown")}
-                  {" · "}{tr("ARTEX 当前证据版本：", "ARTEX current evidence version: ")}{row.current_evidence_version}
+                <p className="text-muted-foreground mt-1">
+                  {tr("DSH 核查证据版本：", "DSH review evidence version: ")}
+                  {row.evidence_version ?? tr("未知", "Unknown")}
+                  {" · "}
+                  {tr("ARTEX 当前证据版本：", "ARTEX current evidence version: ")}
+                  {row.current_evidence_version}
                   {row.evidence_changed ? tr(" · 证据已变化，需重新核查", " · Evidence changed; review again") : ""}
                 </p>
-                {row.note && <p className="mt-1 whitespace-pre-wrap break-words">{row.note}</p>}
+                {row.note && <p className="mt-1 break-words whitespace-pre-wrap">{row.note}</p>}
               </div>
             ))}
           </div>
-        ) : <p className="text-muted-foreground text-sm">{tr("还没有导入 DSH 核查记录。", "No DSH reviews imported yet.")}</p>}
+        ) : (
+          <p className="text-muted-foreground text-sm">
+            {tr("还没有导入 DSH 核查记录。", "No DSH reviews imported yet.")}
+          </p>
+        )}
       </CardContent>
     </Card>
   );

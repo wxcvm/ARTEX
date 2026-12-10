@@ -110,7 +110,7 @@ export function TaskLLMProfileChain({
     <div className="flex flex-col gap-3">
       {onRotateChange && (
         <div className="flex flex-col gap-2">
-          <label htmlFor={rotationID} className="flex items-center justify-between gap-3 font-medium text-sm">
+          <label htmlFor={rotationID} className="flex items-center justify-between gap-3 text-sm font-medium">
             {t("Enable multi-LLM worker rotation")}
             <Switch id={rotationID} checked={rotate} onCheckedChange={onRotateChange} disabled={disabled} />
           </label>
@@ -124,19 +124,19 @@ export function TaskLLMProfileChain({
                 )}
           </p>
           {rotate && value.length < 2 && (
-            <p className="text-amber-600 text-xs">
+            <p className="text-xs text-amber-600">
               {t("Select at least two profiles to distribute work across providers.")}
             </p>
           )}
           {rotate && workerBinding != null && (
-            <p role="alert" className="text-amber-600 text-xs">
+            <p role="alert" className="text-xs text-amber-600">
               {t(
                 "Worker has a fixed model binding, which overrides rotation. Set Worker’s model to follow the task in Agent settings to use these profiles.",
               )}
             </p>
           )}
           {rotate && bindingCheckFailed && (
-            <p className="text-amber-600 text-xs">
+            <p className="text-xs text-amber-600">
               {t(
                 "Worker binding could not be checked. A fixed Worker model overrides rotation; verify Agent settings.",
               )}
@@ -186,7 +186,7 @@ export function TaskLLMProfileChain({
                           : (profile?.name ?? t("Profile #{id}", { id }))}
                       </span>
                     </span>
-                    {profile && <span className="truncate text-muted-foreground text-xs">{profile.model}</span>}
+                    {profile && <span className="text-muted-foreground truncate text-xs">{profile.model}</span>}
                   </div>
                 </ComboboxItem>
               );
@@ -208,11 +208,11 @@ export function TaskLLMProfileChain({
                 key={id}
                 className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2.5 py-2 sm:flex"
               >
-                <span className="w-5 shrink-0 text-center text-muted-foreground text-xs tabular-nums">{index + 1}</span>
+                <span className="text-muted-foreground w-5 shrink-0 text-center text-xs tabular-nums">{index + 1}</span>
                 <div className="min-w-0 sm:flex-1">
-                  <p className="truncate font-medium text-sm">{profile?.name ?? t("Profile #{id}", { id })}</p>
+                  <p className="truncate text-sm font-medium">{profile?.name ?? t("Profile #{id}", { id })}</p>
                   <div className="flex min-w-0 items-center gap-2">
-                    <p className="truncate text-muted-foreground text-xs">
+                    <p className="text-muted-foreground truncate text-xs">
                       {profile?.model ?? t("Profile unavailable")}
                     </p>
                   </div>
@@ -262,13 +262,13 @@ export function TaskLLMProfileChain({
 
       {onActiveProfileChange && value.length > 0 && (
         <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-          <span className="font-medium text-sm">{rotate ? t("Planner / failover profile") : t("Current profile")}</span>
+          <span className="text-sm font-medium">{rotate ? t("Planner / failover profile") : t("Current profile")}</span>
           <Select
             value={activeProfileId && value.includes(activeProfileId) ? activeProfileId : value[0]}
             onValueChange={onActiveProfileChange}
             disabled={disabled}
           >
-            <SelectTrigger size="sm" className="w-full sm:min-w-48 sm:max-w-64">
+            <SelectTrigger size="sm" className="w-full sm:max-w-64 sm:min-w-48">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

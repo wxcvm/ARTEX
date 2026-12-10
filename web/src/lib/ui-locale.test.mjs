@@ -1,6 +1,7 @@
+import { navigationTitle, parseUiLocale, uiText } from "./ui-locale.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseUiLocale, uiText, navigationTitle } from "./ui-locale.ts";
+
 test("defaults to Simplified Chinese; accepts the supported English and Traditional Chinese locales", () => {
   assert.equal(parseUiLocale(null), "zh-CN");
   assert.equal(parseUiLocale("fr"), "zh-CN");

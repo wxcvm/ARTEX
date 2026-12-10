@@ -339,7 +339,7 @@ export function TamperHooksPanel({ recentExchanges = [] }: { recentExchanges?: T
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">
+        <p className="text-muted-foreground text-xs">
           {t(
             "Operator-only Go-subset tampering hooks run after declarative rewrite rules per phase and fail open on error.",
           )}
@@ -376,14 +376,14 @@ export function TamperHooksPanel({ recentExchanges = [] }: { recentExchanges?: T
           <TableBody>
             {loading && hooks.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={7} className="text-muted-foreground py-10 text-center text-sm">
                   <Loader2Icon className="mx-auto mb-2 size-5 animate-spin" />
                   {t("Loading hooks…")}
                 </TableCell>
               </TableRow>
             ) : hooks.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={7} className="text-muted-foreground py-10 text-center text-sm">
                   {t("No tampering hooks configured yet.")}
                 </TableCell>
               </TableRow>
@@ -392,7 +392,7 @@ export function TamperHooksPanel({ recentExchanges = [] }: { recentExchanges?: T
                 <TableRow key={hook.id}>
                   <TableCell>
                     <div className="font-medium">{hook.name}</div>
-                    {hook.note && <div className="line-clamp-1 text-xs text-muted-foreground">{hook.note}</div>}
+                    {hook.note && <div className="text-muted-foreground line-clamp-1 text-xs">{hook.note}</div>}
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline" className="font-mono text-xs">
@@ -433,7 +433,7 @@ export function TamperHooksPanel({ recentExchanges = [] }: { recentExchanges?: T
                         </TooltipContent>
                       </Tooltip>
                     ) : (
-                      <Badge variant="secondary" className="gap-1 text-xs text-muted-foreground">
+                      <Badge variant="secondary" className="text-muted-foreground gap-1 text-xs">
                         <ShieldCheckIcon className="size-3" />
                         {t("None")}
                       </Badge>
@@ -585,7 +585,7 @@ export function TamperHooksPanel({ recentExchanges = [] }: { recentExchanges?: T
 
               {/* Matchers */}
               <div className="space-y-3 rounded-md border p-3">
-                <div className="text-xs font-medium text-muted-foreground">
+                <div className="text-muted-foreground text-xs font-medium">
                   {t("Matchers (prefilter — empty matches all)")}
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -731,7 +731,7 @@ export function TamperHooksPanel({ recentExchanges = [] }: { recentExchanges?: T
                   value={editor.source}
                   onChange={(e) => dispatch({ type: "editorFieldsChanged", patch: { source: e.target.value } })}
                 />
-                <p className="text-xs text-muted-foreground">
+                <p className="text-muted-foreground text-xs">
                   {editor.phase === "response"
                     ? t("Entrypoint: package hook · func OnResponse(req *Request, resp *Response) error")
                     : t("Entrypoint: package hook · func OnRequest(req *Request) error")}
@@ -809,12 +809,12 @@ export function TamperHooksPanel({ recentExchanges = [] }: { recentExchanges?: T
 
           <div className="mt-4 space-y-3">
             {versionHistory.loading ? (
-              <div className="py-10 text-center text-sm text-muted-foreground">
+              <div className="text-muted-foreground py-10 text-center text-sm">
                 <Loader2Icon className="mx-auto mb-2 size-5 animate-spin" />
                 {t("Loading versions…")}
               </div>
             ) : versions.length === 0 ? (
-              <div className="py-8 text-center text-sm text-muted-foreground">{t("No stored versions.")}</div>
+              <div className="text-muted-foreground py-8 text-center text-sm">{t("No stored versions.")}</div>
             ) : (
               versions.map((v) => {
                 const isCurrent = versionsHook?.version === v.version;
@@ -830,13 +830,13 @@ export function TamperHooksPanel({ recentExchanges = [] }: { recentExchanges?: T
                         <Badge variant="outline" className="font-mono text-xs">
                           {v.phase}
                         </Badge>
-                        <span className="font-mono text-xs text-muted-foreground">
+                        <span className="text-muted-foreground font-mono text-xs">
                           {t("prio {n}", { n: v.priority })} · {v.source_sha256.slice(0, 12)}
                         </span>
                       </div>
-                      <span className="text-xs text-muted-foreground">{formatShortDateTime(v.created_at)}</span>
+                      <span className="text-muted-foreground text-xs">{formatShortDateTime(v.created_at)}</span>
                     </div>
-                    {v.note && <p className="text-xs text-muted-foreground">{v.note}</p>}
+                    {v.note && <p className="text-muted-foreground text-xs">{v.note}</p>}
                     <div className="flex items-center justify-between gap-2 pt-1">
                       <Button
                         variant="ghost"
@@ -865,7 +865,7 @@ export function TamperHooksPanel({ recentExchanges = [] }: { recentExchanges?: T
                       )}
                     </div>
                     {isExpanded && (
-                      <pre className="max-h-72 overflow-auto rounded-md border bg-muted/40 p-2.5 font-mono text-xs">
+                      <pre className="bg-muted/40 max-h-72 overflow-auto rounded-md border p-2.5 font-mono text-xs">
                         {v.source}
                       </pre>
                     )}
@@ -966,7 +966,7 @@ export function TamperHooksPanel({ recentExchanges = [] }: { recentExchanges?: T
 
                 {recentExchanges.length > 0 && (
                   <div className="space-y-1">
-                    <Label className="text-xs text-muted-foreground">{t("Or pick a recent captured exchange")}</Label>
+                    <Label className="text-muted-foreground text-xs">{t("Or pick a recent captured exchange")}</Label>
                     <Select
                       value=""
                       onValueChange={(id) => {
@@ -998,7 +998,7 @@ export function TamperHooksPanel({ recentExchanges = [] }: { recentExchanges?: T
               </TabsContent>
 
               <TabsContent value="synthetic" className="pt-1">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-muted-foreground text-xs">
                   {t("Edit the synthetic request and response below, then click Run dry-run.")}
                 </p>
               </TabsContent>
@@ -1089,11 +1089,11 @@ export function TamperHooksPanel({ recentExchanges = [] }: { recentExchanges?: T
 
                 {/* Trace lines */}
                 <div className="space-y-1.5">
-                  <div className="text-xs font-medium text-muted-foreground">
+                  <div className="text-muted-foreground text-xs font-medium">
                     {t("Trace lines ({count})", { count: dryRun.result.lines?.length ?? 0 })}
                   </div>
                   {!dryRun.result.lines || dryRun.result.lines.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-muted-foreground text-xs">
                       {t("No trace lines recorded (matcher did not match or hook made no changes).")}
                     </p>
                   ) : (
@@ -1115,7 +1115,7 @@ export function TamperHooksPanel({ recentExchanges = [] }: { recentExchanges?: T
                               <TableRow key={`${line.Field}-${line.Outcome}-${idx}`}>
                                 <TableCell className="font-mono text-xs">
                                   <div>{line.Field || "—"}</div>
-                                  <div className="text-[11px] text-muted-foreground">
+                                  <div className="text-muted-foreground text-[11px]">
                                     {line.Phase} · {line.Action}
                                   </div>
                                 </TableCell>
@@ -1133,7 +1133,7 @@ export function TamperHooksPanel({ recentExchanges = [] }: { recentExchanges?: T
                                     {line.Outcome}
                                   </Badge>
                                   {line.Reason && (
-                                    <div className="mt-1 font-mono text-[11px] text-muted-foreground">
+                                    <div className="text-muted-foreground mt-1 font-mono text-[11px]">
                                       {line.Reason}
                                     </div>
                                   )}
@@ -1152,7 +1152,7 @@ export function TamperHooksPanel({ recentExchanges = [] }: { recentExchanges?: T
                                     <span className="text-muted-foreground">—</span>
                                   )}
                                 </TableCell>
-                                <TableCell className="font-mono text-[11px] text-muted-foreground">
+                                <TableCell className="text-muted-foreground font-mono text-[11px]">
                                   {line.BeforeHash && <div>{line.BeforeHash.slice(0, 12)}</div>}
                                   {line.AfterHash && <div>→ {line.AfterHash.slice(0, 12)}</div>}
                                 </TableCell>
@@ -1168,14 +1168,14 @@ export function TamperHooksPanel({ recentExchanges = [] }: { recentExchanges?: T
                 {/* Output preview */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <div className="text-xs font-medium text-muted-foreground">{t("Resulting request")}</div>
-                    <pre className="max-h-48 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs">
+                    <div className="text-muted-foreground text-xs font-medium">{t("Resulting request")}</div>
+                    <pre className="bg-muted/40 max-h-48 overflow-auto rounded-md border p-2 font-mono text-xs">
                       {`${dryRun.result.request.method} ${dryRun.result.request.url}\n${formatHeaderLines(dryRun.result.request.headers)}${dryRun.result.request.body ? `\n\n${dryRun.result.request.body}` : ""}`}
                     </pre>
                   </div>
                   <div className="space-y-1">
-                    <div className="text-xs font-medium text-muted-foreground">{t("Resulting response")}</div>
-                    <pre className="max-h-48 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs">
+                    <div className="text-muted-foreground text-xs font-medium">{t("Resulting response")}</div>
+                    <pre className="bg-muted/40 max-h-48 overflow-auto rounded-md border p-2 font-mono text-xs">
                       {`HTTP ${dryRun.result.response.status}\n${formatHeaderLines(dryRun.result.response.headers)}${dryRun.result.response.body ? `\n\n${dryRun.result.response.body}` : ""}`}
                     </pre>
                   </div>

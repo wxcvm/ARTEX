@@ -331,7 +331,7 @@ export default function SystemSettingsPage() {
           </CardHeader>
           <CardContent className="space-y-2.5">
             <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="traffic-capture" className="text-sm font-normal text-muted-foreground">
+              <Label htmlFor="traffic-capture" className="text-muted-foreground text-sm font-normal">
                 {trafficCapture
                   ? t("On · recording traffic and injecting proxy")
                   : t("Off · no recording, no proxy injection")}
@@ -374,7 +374,7 @@ export default function SystemSettingsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between gap-4">
-            <Label htmlFor="agent-traffic-binding" className="text-sm font-normal text-muted-foreground">
+            <Label htmlFor="agent-traffic-binding" className="text-muted-foreground text-sm font-normal">
               {agentTrafficBinding ? t("On · increases token consumption") : t("Off · manual binding still available")}
             </Label>
             <Switch
@@ -414,7 +414,7 @@ export default function SystemSettingsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
-            <Label htmlFor="global-proxy" className="text-sm font-normal text-muted-foreground">
+            <Label htmlFor="global-proxy" className="text-muted-foreground text-sm font-normal">
               {t("Proxy address")}
             </Label>
             <div className="flex items-center gap-2">
@@ -468,7 +468,7 @@ export default function SystemSettingsPage() {
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="inject-planner" className="text-sm font-normal text-muted-foreground">
+              <Label htmlFor="inject-planner" className="text-muted-foreground text-sm font-normal">
                 {injectPlanner ? t("Inject into planner · On") : t("Inject into planner · Off")}
               </Label>
               <Switch
@@ -479,7 +479,7 @@ export default function SystemSettingsPage() {
               />
             </div>
             <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="inject-worker" className="text-sm font-normal text-muted-foreground">
+              <Label htmlFor="inject-worker" className="text-muted-foreground text-sm font-normal">
                 {injectWorker ? t("Inject into worker · On") : t("Inject into worker · Off")}
               </Label>
               <Switch
@@ -511,7 +511,7 @@ export default function SystemSettingsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between gap-4">
-            <Label htmlFor="noa-compaction" className="text-sm font-normal text-muted-foreground">
+            <Label htmlFor="noa-compaction" className="text-muted-foreground text-sm font-normal">
               {noaCompaction ? t("noa context compaction · On") : t("noa context compaction · Off")}
             </Label>
             <Switch
@@ -545,7 +545,7 @@ export default function SystemSettingsPage() {
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="web-search" className="text-sm font-normal text-muted-foreground">
+              <Label htmlFor="web-search" className="text-muted-foreground text-sm font-normal">
                 {webSearch
                   ? t("Master switch on · can be enabled per agent config")
                   : t("Off · agents cannot enable web search")}
@@ -563,7 +563,7 @@ export default function SystemSettingsPage() {
 
             {webSearch && (
               <div className="flex items-center justify-between gap-4">
-                <Label className="text-sm font-normal text-muted-foreground">{t("Search source")}</Label>
+                <Label className="text-muted-foreground text-sm font-normal">{t("Search source")}</Label>
                 <Select
                   value={backend}
                   disabled={!loaded || saving}
@@ -613,7 +613,7 @@ export default function SystemSettingsPage() {
 
             {webSearch && backend === "brave-free" && (
               <div className="flex flex-col gap-2">
-                <Label htmlFor="brave-key" className="text-sm font-normal text-muted-foreground">
+                <Label htmlFor="brave-key" className="text-muted-foreground text-sm font-normal">
                   Brave Search API Key
                   {braveKeySet && <span className="ml-2 text-xs text-emerald-500">{t("Configured")}</span>}
                 </Label>
@@ -650,7 +650,7 @@ export default function SystemSettingsPage() {
 
             {webSearch && backend === "tavily" && (
               <div className="flex flex-col gap-2">
-                <Label htmlFor="tavily-key" className="text-sm font-normal text-muted-foreground">
+                <Label htmlFor="tavily-key" className="text-muted-foreground text-sm font-normal">
                   Tavily Search API Key
                   {tavilyKeySet && <span className="ml-2 text-xs text-emerald-500">{t("Configured")}</span>}
                 </Label>
@@ -691,7 +691,7 @@ export default function SystemSettingsPage() {
 
             {webSearch && backend === "keenable" && (
               <div className="flex flex-col gap-2">
-                <Label htmlFor="keenable-key" className="text-sm font-normal text-muted-foreground">
+                <Label htmlFor="keenable-key" className="text-muted-foreground text-sm font-normal">
                   {t("Keenable Search API Key (optional)")}
                   {keenableKeySet && <span className="ml-2 text-xs text-emerald-500">{t("Configured")}</span>}
                 </Label>
@@ -731,7 +731,7 @@ export default function SystemSettingsPage() {
 
             {webSearch && (
               <div className="flex flex-col gap-2">
-                <Label htmlFor="ws-proxy" className="text-sm font-normal text-muted-foreground">
+                <Label htmlFor="ws-proxy" className="text-muted-foreground text-sm font-normal">
                   {t("Egress proxy (optional)")}
                 </Label>
                 <div className="flex items-center gap-2">
@@ -858,7 +858,7 @@ export default function SystemSettingsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between gap-4">
-            <Label htmlFor="chat-send-mode" className="text-sm font-normal text-muted-foreground">
+            <Label htmlFor="chat-send-mode" className="text-muted-foreground text-sm font-normal">
               {t("Send mode")}
             </Label>
             <Select value={sendMode} onValueChange={(v) => setChatSendMode(v as ChatSendMode)}>

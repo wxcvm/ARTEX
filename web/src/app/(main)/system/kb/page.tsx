@@ -1,18 +1,19 @@
 "use client";
 
 import * as React from "react";
-import { toast } from "sonner";
+
 import {
   ArrowDownUpIcon,
   ArrowLeftIcon,
   CheckCircle2Icon,
   CopyIcon,
   DatabaseIcon,
-  SearchIcon,
   PlusIcon,
+  SearchIcon,
   ShieldAlertIcon,
   SparklesIcon,
 } from "lucide-react";
+import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,13 +23,13 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
+import type { KbEntry, KbSearchResult, KbStatus } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 import { ImportFromTaskDialog } from "./_components/import-from-task-dialog";
 import { KbTransferDialog } from "./_components/kb-transfer-dialog";
 import { NewEntryDialog } from "./_components/new-entry-dialog";
-import type { KbEntry, KbSearchResult, KbStatus } from "@/lib/types";
 
 // ── 展示词典（枚举真源在 Go，这里只做中文标签）─────────────────────────────
 const CATEGORY_LABELS: Record<string, string> = {
@@ -100,7 +101,7 @@ function EntryRow({
       type="button"
       onClick={onSelect}
       className={cn(
-        "block w-full rounded-md border p-2 text-left transition-colors hover:bg-muted",
+        "hover:bg-muted block w-full rounded-md border p-2 text-left transition-colors",
         selected && "border-primary/60 bg-accent",
       )}
     >
@@ -112,28 +113,40 @@ function EntryRow({
           )}
         />
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-xs font-medium leading-5">{e.title}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-            <span className="truncate font-mono" title={e.code}>{e.code}</span>
+          <p className="line-clamp-2 text-xs leading-5 font-medium">{e.title}</p>
+          <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="truncate font-mono" title={e.code}>
+              {e.code}
+            </span>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-1">
             {e.verified && (
               <Badge variant="secondary" className="h-4 px-1 text-[10px] font-normal">
-                <CheckCircle2Icon className="size-3" />已验证
+                <CheckCircle2Icon className="size-3" />
+                已验证
               </Badge>
             )}
             {e.category && (
-              <Badge variant="outline" className="h-4 px-1 text-[10px] font-normal">{catLabel(e.category)}</Badge>
+              <Badge variant="outline" className="h-4 px-1 text-[10px] font-normal">
+                {catLabel(e.category)}
+              </Badge>
             )}
             {e.kind && (
-              <Badge variant="outline" className="h-4 px-1 text-[10px] font-normal">{kindLabel(e.kind)}</Badge>
+              <Badge variant="outline" className="h-4 px-1 text-[10px] font-normal">
+                {kindLabel(e.kind)}
+              </Badge>
             )}
             {e.component && (
-              <span className="max-w-[8rem] truncate font-mono text-[10px] text-muted-foreground" title={e.component}>{e.component}</span>
+              <span className="text-muted-foreground max-w-[8rem] truncate font-mono text-[10px]" title={e.component}>
+                {e.component}
+              </span>
             )}
-            {e.cve && <span className="font-mono text-[10px] text-muted-foreground">{e.cve}</span>}
+            {e.cve && <span className="text-muted-foreground font-mono text-[10px]">{e.cve}</span>}
             {e.hit_count > 0 && (
-              <span className="ml-auto shrink-0 tabular-nums text-[10px] text-muted-foreground" title={`被 agent 取用 ${e.hit_count} 次`}>
+              <span
+                className="text-muted-foreground ml-auto shrink-0 text-[10px] tabular-nums"
+                title={`被 agent 取用 ${e.hit_count} 次`}
+              >
                 复用 {e.hit_count}
               </span>
             )}
@@ -165,17 +178,13 @@ function TierSection({
     <div className="space-y-1.5">
       <div className="flex items-baseline gap-2">
         <Label className="text-xs">{title}</Label>
-        <span className="text-[11px] text-muted-foreground">{entries.length} 条 · {hint}</span>
+        <span className="text-muted-foreground text-[11px]">
+          {entries.length} 条 · {hint}
+        </span>
       </div>
       <div className="space-y-1.5">
         {entries.map((e) => (
-          <EntryRow
-            key={e.code}
-            e={e}
-            tone={tone}
-            selected={selectedCode === e.code}
-            onSelect={() => onSelect(e)}
-          />
+          <EntryRow key={e.code} e={e} tone={tone} selected={selectedCode === e.code} onSelect={() => onSelect(e)} />
         ))}
       </div>
     </div>
@@ -187,7 +196,7 @@ function MetaRow({ label, value, mono }: { label: string; value?: string; mono?:
   if (!value) return null;
   return (
     <div className="flex gap-2 text-xs">
-      <span className="w-20 shrink-0 text-muted-foreground">{label}</span>
+      <span className="text-muted-foreground w-20 shrink-0">{label}</span>
       <span className={cn("min-w-0 break-all", mono && "font-mono")}>{value}</span>
     </div>
   );
@@ -213,7 +222,17 @@ export default function KnowledgeBasePage() {
   const [detailLoading, setDetailLoading] = React.useState(false);
 
   const runSearch = React.useCallback(
-    (over?: Partial<{ q: string; category: string; kind: string; polarity: string; verified: boolean; content: boolean; limit: number }>) => {
+    (
+      over?: Partial<{
+        q: string;
+        category: string;
+        kind: string;
+        polarity: string;
+        verified: boolean;
+        content: boolean;
+        limit: number;
+      }>,
+    ) => {
       const p = {
         q: over?.q ?? q,
         category: over?.category ?? category,
@@ -224,26 +243,28 @@ export default function KnowledgeBasePage() {
         limit: over?.limit ?? limit,
       };
       setLoading(true);
-      api.kbSearch({
-        q: p.q.trim() || undefined,
-        category: p.category || undefined,
-        kind: p.kind || undefined,
-        polarity: p.polarity || undefined,
-        verified: p.verified || undefined,
-        content: p.content,
-        limit: p.limit,
-      })
+      api
+        .kbSearch({
+          q: p.q.trim() || undefined,
+          category: p.category || undefined,
+          kind: p.kind || undefined,
+          polarity: p.polarity || undefined,
+          verified: p.verified || undefined,
+          content: p.content,
+          limit: p.limit,
+        })
         .then(setResult)
-        .catch((e) => toast.error("检索失败：" + (e as Error).message))
+        .catch((e) => toast.error(`检索失败：${(e as Error).message}`))
         .finally(() => setLoading(false));
     },
     [q, category, kind, polarity, verifiedOnly, searchContent, limit],
   );
 
   React.useEffect(() => {
-    api.kbStatus()
+    api
+      .kbStatus()
       .then(setStatus)
-      .catch((e) => toast.error("知识库状态读取失败：" + (e as Error).message))
+      .catch((e) => toast.error(`知识库状态读取失败：${(e as Error).message}`))
       .finally(() => setLoading(false));
   }, []);
 
@@ -251,7 +272,7 @@ export default function KnowledgeBasePage() {
   React.useEffect(() => {
     if (status?.enabled) runSearch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status?.enabled, category, kind, polarity, verifiedOnly, searchContent, limit]);
+  }, [status?.enabled, runSearch]);
 
   React.useEffect(() => {
     if (!selected) {
@@ -259,9 +280,10 @@ export default function KnowledgeBasePage() {
       return;
     }
     setDetailLoading(true);
-    api.kbEntry(selected.code)
+    api
+      .kbEntry(selected.code)
       .then(setDetail)
-      .catch((e) => toast.error("条目读取失败：" + (e as Error).message))
+      .catch((e) => toast.error(`条目读取失败：${(e as Error).message}`))
       .finally(() => setDetailLoading(false));
   }, [selected]);
 
@@ -278,7 +300,7 @@ export default function KnowledgeBasePage() {
   async function copyCode(code: string) {
     try {
       await navigator.clipboard.writeText(code);
-      toast.success("已复制 code：" + code);
+      toast.success(`已复制 code：${code}`);
     } catch {
       toast.error("复制失败，请手动选择");
     }
@@ -292,13 +314,13 @@ export default function KnowledgeBasePage() {
       <div data-content-padding="false" className="flex h-[calc(100svh-3rem)] flex-col overflow-hidden">
         <div className="flex items-center gap-3 border-b px-4 py-2.5 lg:px-6">
           <div className="flex flex-col gap-0.5">
-            <h1 className="text-sm font-semibold leading-tight">武器库（知识库）</h1>
+            <h1 className="text-sm leading-tight font-semibold">武器库（知识库）</h1>
             <p className="text-muted-foreground text-xs">跨靶标武器库 · agent 开局自动预查 / 命中即用 / 取用记复用</p>
           </div>
         </div>
         <div className="flex flex-1 items-center justify-center p-6">
           <div className="max-w-md space-y-3 text-center">
-            <DatabaseIcon className="mx-auto size-8 text-muted-foreground" />
+            <DatabaseIcon className="text-muted-foreground mx-auto size-8" />
             <p className="text-sm font-medium">知识库未启用</p>
             <p className="text-muted-foreground text-xs leading-5">{status.hint}</p>
           </div>
@@ -312,10 +334,14 @@ export default function KnowledgeBasePage() {
       {/* 头部 */}
       <div className="flex items-center gap-3 border-b px-4 py-2.5 lg:px-6">
         <div className="flex flex-col gap-0.5">
-          <h1 className="text-sm font-semibold leading-tight">武器库（知识库）</h1>
+          <h1 className="text-sm leading-tight font-semibold">武器库（知识库）</h1>
           <p className="text-muted-foreground text-xs">
             跨靶标武器库 · agent 开局自动预查 / 命中即用 / 取用记复用
-            {status?.dir && <span className="ml-2 font-mono" title={status.dir}>· {status.dir}</span>}
+            {status?.dir && (
+              <span className="ml-2 font-mono" title={status.dir}>
+                · {status.dir}
+              </span>
+            )}
           </p>
         </div>
         <div className="ml-auto flex items-center gap-2">
@@ -330,9 +356,15 @@ export default function KnowledgeBasePage() {
           </Button>
           {result && (
             <>
-              <Badge variant="outline" className="font-normal">总 {result.stats.total}</Badge>
-              <Badge variant="outline" className="font-normal">已验证 {result.stats.verified}</Badge>
-              <Badge variant="outline" className="font-normal">累计复用 {result.stats.reused}</Badge>
+              <Badge variant="outline" className="font-normal">
+                总 {result.stats.total}
+              </Badge>
+              <Badge variant="outline" className="font-normal">
+                已验证 {result.stats.verified}
+              </Badge>
+              <Badge variant="outline" className="font-normal">
+                累计复用 {result.stats.reused}
+              </Badge>
               {result.stats.negative > 0 && (
                 <Badge variant="outline" className="border-red-500/50 font-normal text-red-600 dark:text-red-400">
                   负面 {result.stats.negative}
@@ -349,7 +381,7 @@ export default function KnowledgeBasePage() {
           <div className="flex flex-col gap-2 border-b p-2">
             <div className="flex gap-1.5">
               <div className="relative min-w-0 flex-1">
-                <SearchIcon className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
                 <Input
                   className="h-8 pl-7 text-xs"
                   placeholder="检索：产品 / CVE / 关键词，回车"
@@ -360,29 +392,57 @@ export default function KnowledgeBasePage() {
                   }}
                 />
               </div>
-              <Button size="sm" className="h-8 shrink-0" onClick={() => runSearch()}>搜索</Button>
+              <Button size="sm" className="h-8 shrink-0" onClick={() => runSearch()}>
+                搜索
+              </Button>
             </div>
 
             <div className="grid grid-cols-2 gap-1.5">
-              <NativeSelect size="sm" className="w-full [&>select]:text-xs" value={category} onChange={(e) => setCategory(e.target.value)}>
+              <NativeSelect
+                size="sm"
+                className="w-full [&>select]:text-xs"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+              >
                 <NativeSelectOption value="">全部归类</NativeSelectOption>
                 {(status?.categories ?? []).map((c) => (
-                  <NativeSelectOption key={c} value={c}>{catLabel(c)}</NativeSelectOption>
+                  <NativeSelectOption key={c} value={c}>
+                    {catLabel(c)}
+                  </NativeSelectOption>
                 ))}
               </NativeSelect>
-              <NativeSelect size="sm" className="w-full [&>select]:text-xs" value={kind} onChange={(e) => setKind(e.target.value)}>
+              <NativeSelect
+                size="sm"
+                className="w-full [&>select]:text-xs"
+                value={kind}
+                onChange={(e) => setKind(e.target.value)}
+              >
                 <NativeSelectOption value="">全部类型</NativeSelectOption>
                 {(status?.kinds ?? []).map((k) => (
-                  <NativeSelectOption key={k} value={k}>{kindLabel(k)}</NativeSelectOption>
+                  <NativeSelectOption key={k} value={k}>
+                    {kindLabel(k)}
+                  </NativeSelectOption>
                 ))}
               </NativeSelect>
-              <NativeSelect size="sm" className="w-full [&>select]:text-xs" value={polarity} onChange={(e) => setPolarity(e.target.value)}>
+              <NativeSelect
+                size="sm"
+                className="w-full [&>select]:text-xs"
+                value={polarity}
+                onChange={(e) => setPolarity(e.target.value)}
+              >
                 <NativeSelectOption value="">全部分档</NativeSelectOption>
                 {(status?.polarities ?? []).map((p) => (
-                  <NativeSelectOption key={p} value={p}>{POLARITY_LABELS[p] ?? p}</NativeSelectOption>
+                  <NativeSelectOption key={p} value={p}>
+                    {POLARITY_LABELS[p] ?? p}
+                  </NativeSelectOption>
                 ))}
               </NativeSelect>
-              <NativeSelect size="sm" className="w-full [&>select]:text-xs" value={String(limit)} onChange={(e) => setLimit(Number(e.target.value))}>
+              <NativeSelect
+                size="sm"
+                className="w-full [&>select]:text-xs"
+                value={String(limit)}
+                onChange={(e) => setLimit(Number(e.target.value))}
+              >
                 <NativeSelectOption value="50">50 条</NativeSelectOption>
                 <NativeSelectOption value="100">100 条</NativeSelectOption>
                 <NativeSelectOption value="200">200 条</NativeSelectOption>
@@ -394,19 +454,31 @@ export default function KnowledgeBasePage() {
                 <Checkbox checked={verifiedOnly} onCheckedChange={(v) => setVerifiedOnly(!!v)} />
                 只看已验证
               </label>
-              <label className="flex cursor-pointer items-center gap-1.5 text-xs" title="关闭后只匹配标题/描述等字段，不读脚本正文（更快）">
+              <label
+                className="flex cursor-pointer items-center gap-1.5 text-xs"
+                title="关闭后只匹配标题/描述等字段，不读脚本正文（更快）"
+              >
                 <Checkbox checked={searchContent} onCheckedChange={(v) => setSearchContent(!!v)} />
                 匹配正文
               </label>
-              <Button size="sm" variant="ghost" className="ml-auto h-7 text-xs text-muted-foreground" onClick={resetFilters}>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-muted-foreground ml-auto h-7 text-xs"
+                onClick={resetFilters}
+              >
                 重置
               </Button>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 border-b px-2 py-1.5 text-[11px] text-muted-foreground">
+          <div className="text-muted-foreground flex items-center gap-2 border-b px-2 py-1.5 text-[11px]">
             <span>命中 {loading ? "…" : total} 条</span>
-            {result?.hint && <span className="min-w-0 truncate" title={result.hint}>· {result.hint}</span>}
+            {result?.hint && (
+              <span className="min-w-0 truncate" title={result.hint}>
+                · {result.hint}
+              </span>
+            )}
           </div>
 
           <ScrollArea className="min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]>div]:!block">
@@ -440,7 +512,7 @@ export default function KnowledgeBasePage() {
                 </>
               )}
               {!loading && result && total === 0 && (
-                <p className="p-4 text-center text-xs text-muted-foreground">
+                <p className="text-muted-foreground p-4 text-center text-xs">
                   没有命中。换个关键词（产品名 / 组件 / CVE），或清掉筛选条件浏览全部。
                 </p>
               )}
@@ -449,14 +521,14 @@ export default function KnowledgeBasePage() {
         </div>
 
         {/* ── 右侧：详情 / 概览 ── */}
-        <div className="min-h-0 flex-1 flex-col overflow-auto p-4 flex">
+        <div className="flex min-h-0 flex-1 flex-col overflow-auto p-4">
           {!selected && (
             <div className="mx-auto w-full max-w-5xl space-y-5">
               <div>
                 <h2 className="text-base font-semibold">知识库概览</h2>
                 <p className="text-muted-foreground mt-1 text-sm">
-                  这是 agent 与你共用的跨靶标武器库：任务开局按目标自动预查、命中即注入 prompt，
-                  agent 取全文时自动记一次复用（hit_count）。本页只读，翻看不记复用。
+                  这是 agent 与你共用的跨靶标武器库：任务开局按目标自动预查、命中即注入 prompt， agent
+                  取全文时自动记一次复用（hit_count）。本页只读，翻看不记复用。
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -465,7 +537,9 @@ export default function KnowledgeBasePage() {
                   <p className="text-xs font-medium">条目总数</p>
                 </div>
                 <div className="rounded-lg border p-3">
-                  <p className="text-2xl font-semibold tabular-nums">{result?.stats.verified ?? status?.verified ?? "—"}</p>
+                  <p className="text-2xl font-semibold tabular-nums">
+                    {result?.stats.verified ?? status?.verified ?? "—"}
+                  </p>
                   <p className="text-xs font-medium">已验证</p>
                 </div>
                 <div className="rounded-lg border p-3">
@@ -473,7 +547,9 @@ export default function KnowledgeBasePage() {
                   <p className="text-xs font-medium">累计复用次数</p>
                 </div>
                 <div className="rounded-lg border p-3">
-                  <p className="text-2xl font-semibold tabular-nums">{result?.stats.negative ?? status?.negative ?? "—"}</p>
+                  <p className="text-2xl font-semibold tabular-nums">
+                    {result?.stats.negative ?? status?.negative ?? "—"}
+                  </p>
                   <p className="text-xs font-medium">负面情报</p>
                 </div>
               </div>
@@ -484,7 +560,10 @@ export default function KnowledgeBasePage() {
                     三道钩子（agent 侧自动，无需人工）
                   </p>
                   <ul className="text-muted-foreground space-y-1 text-xs leading-5">
-                    <li>① 开局强制查：worker 每个 intent 启动、planner 首轮拆解时自动检索并注入 prompt（弹药≤3 / 打法≤2 / 负面≤2）。</li>
+                    <li>
+                      ① 开局强制查：worker 每个 intent 启动、planner 首轮拆解时自动检索并注入 prompt（弹药≤3 / 打法≤2 /
+                      负面≤2）。
+                    </li>
                     <li>② 结果分档返回：弹药（已验证可直接取用）/ 打法（判据参考）/ 负面情报（已证否别再走）。</li>
                     <li>③ 取用即记复用：agent 调 kb_get 取全文时 hit_count+1、写 used_on="ARTEX task#N"。</li>
                   </ul>
@@ -507,14 +586,20 @@ export default function KnowledgeBasePage() {
           {selected && (
             <div className="mx-auto w-full max-w-6xl space-y-4">
               <div className="flex items-start gap-2">
-                <Button size="icon" variant="ghost" className="size-7 shrink-0" title="返回概览" onClick={() => setSelected(null)}>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="size-7 shrink-0"
+                  title="返回概览"
+                  onClick={() => setSelected(null)}
+                >
                   <ArrowLeftIcon className="size-4" />
                 </Button>
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-sm font-semibold leading-5">{selected.title}</h2>
+                  <h2 className="text-sm leading-5 font-semibold">{selected.title}</h2>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     <code
-                      className="cursor-pointer rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] hover:bg-accent"
+                      className="bg-muted hover:bg-accent cursor-pointer rounded px-1.5 py-0.5 font-mono text-[11px]"
                       title="点击复制 code"
                       onClick={() => copyCode(selected.code)}
                     >
@@ -523,10 +608,13 @@ export default function KnowledgeBasePage() {
                     </code>
                     {selected.verified ? (
                       <Badge variant="secondary" className="font-normal">
-                        <CheckCircle2Icon className="size-3" />已验证
+                        <CheckCircle2Icon className="size-3" />
+                        已验证
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="font-normal text-muted-foreground">未验证</Badge>
+                      <Badge variant="outline" className="text-muted-foreground font-normal">
+                        未验证
+                      </Badge>
                     )}
                     {selected.polarity && (
                       <Badge
@@ -539,50 +627,64 @@ export default function KnowledgeBasePage() {
                         {POLARITY_LABELS[selected.polarity] ?? selected.polarity}
                       </Badge>
                     )}
-                    {selected.category && <Badge variant="outline" className="font-normal">{catLabel(selected.category)}</Badge>}
+                    {selected.category && (
+                      <Badge variant="outline" className="font-normal">
+                        {catLabel(selected.category)}
+                      </Badge>
+                    )}
                   </div>
                 </div>
-                <div className="shrink-0 text-right text-[11px] text-muted-foreground">
+                <div className="text-muted-foreground shrink-0 text-right text-[11px]">
                   <p>复用 {selected.hit_count} 次</p>
-                  {selected.used_on && <p className="max-w-[12rem] truncate" title={selected.used_on}>最近：{selected.used_on}</p>}
+                  {selected.used_on && (
+                    <p className="max-w-[12rem] truncate" title={selected.used_on}>
+                      最近：{selected.used_on}
+                    </p>
+                  )}
                 </div>
               </div>
 
               {detailLoading ? (
-                <p className="text-xs text-muted-foreground">加载全文…</p>
+                <p className="text-muted-foreground text-xs">加载全文…</p>
               ) : (
                 <>
                   {detail?.description && (
                     <div className="space-y-1">
-                      <Label className="text-xs text-muted-foreground">用途 / 原理</Label>
+                      <Label className="text-muted-foreground text-xs">用途 / 原理</Label>
                       <p className="text-sm leading-6">{detail.description}</p>
                     </div>
                   )}
                   {detail?.usage && (
                     <div className="space-y-1">
-                      <Label className="text-xs text-muted-foreground">用法</Label>
-                      <pre className="overflow-x-auto rounded-md border bg-muted/40 p-2 font-mono text-[11px] leading-5 whitespace-pre-wrap">{detail.usage}</pre>
+                      <Label className="text-muted-foreground text-xs">用法</Label>
+                      <pre className="bg-muted/40 overflow-x-auto rounded-md border p-2 font-mono text-[11px] leading-5 whitespace-pre-wrap">
+                        {detail.usage}
+                      </pre>
                     </div>
                   )}
                   {detail?.verified_note && (
                     <div className="space-y-1">
-                      <Label className="text-xs text-muted-foreground">验证证据</Label>
+                      <Label className="text-muted-foreground text-xs">验证证据</Label>
                       <p className="text-sm leading-6">{detail.verified_note}</p>
                     </div>
                   )}
                   {detail?.content && (
                     <div className="space-y-1">
-                      <Label className="text-xs text-muted-foreground">全文（{detail.language || "text"}）</Label>
-                      <pre className="max-h-[26rem] overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-[11px] leading-5">{detail.content}</pre>
+                      <Label className="text-muted-foreground text-xs">全文（{detail.language || "text"}）</Label>
+                      <pre className="bg-muted/40 max-h-[26rem] overflow-auto rounded-md border p-2 font-mono text-[11px] leading-5">
+                        {detail.content}
+                      </pre>
                     </div>
                   )}
                   {detail && !detail.content && detail.has_content && (
-                    <p className="text-xs text-muted-foreground">条目有落盘文件（{detail.path}），正文读取失败或为空。</p>
+                    <p className="text-muted-foreground text-xs">
+                      条目有落盘文件（{detail.path}），正文读取失败或为空。
+                    </p>
                   )}
 
                   <Separator />
                   <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">元信息</Label>
+                    <Label className="text-muted-foreground text-xs">元信息</Label>
                     <MetaRow label="类型" value={kindLabel(detail?.kind ?? selected.kind)} />
                     <MetaRow label="组件" value={detail?.component} mono />
                     <MetaRow label="版本" value={detail?.versions} mono />
@@ -598,8 +700,9 @@ export default function KnowledgeBasePage() {
                     <MetaRow label="创建" value={fmtDate(detail?.created_at)} />
                     <MetaRow label="更新" value={fmtDate(detail?.updated_at)} />
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    提示：agent 在任务里用 kb_search 检索、kb_get 取用（自动记复用）、kb_add 回填已验证知识。本页浏览不改变任何计数。
+                  <p className="text-muted-foreground text-[11px]">
+                    提示：agent 在任务里用 kb_search 检索、kb_get 取用（自动记复用）、kb_add
+                    回填已验证知识。本页浏览不改变任何计数。
                   </p>
                 </>
               )}

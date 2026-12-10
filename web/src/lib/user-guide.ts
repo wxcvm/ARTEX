@@ -9,21 +9,24 @@ export interface GuideSection {
 
 export function guideSlug(title: string): string {
   // Match GitHub's heading anchors for this guide (Chinese text is preserved).
-  return title.toLowerCase().trim()
+  return title
+    .toLowerCase()
+    .trim()
     .replace(/[^\p{L}\p{N}\s_-]/gu, "")
     .replace(/\s/g, "-");
 }
 
 export function parseGuide(markdown: string): { introduction: string; sections: GuideSection[] } {
   const headers = [...markdown.matchAll(/^## (.+)\r?$/gm)];
-  const introduction = markdown.slice(0, headers[0]?.index ?? markdown.length)
-    .replace(/^# [^\n]*\r?\n/, "").trim();
+  const introduction = markdown
+    .slice(0, headers[0]?.index ?? markdown.length)
+    .replace(/^# [^\n]*\r?\n/, "")
+    .trim();
   const sections = headers.map((header, index) => {
     const title = header[1].trim();
-    const content = markdown.slice(
-      header.index + header[0].length,
-      headers[index + 1]?.index ?? markdown.length,
-    ).trim();
+    const content = markdown
+      .slice(header.index + header[0].length, headers[index + 1]?.index ?? markdown.length)
+      .trim();
     return { id: guideSlug(title), title, content };
   });
   return { introduction, sections };
@@ -46,10 +49,9 @@ export function guideLinks(markdown: string): string {
     const base = image
       ? "https://raw.githubusercontent.com/wxcvm/ARTEX/main/"
       : "https://github.com/wxcvm/ARTEX/blob/main/";
-    return start + base + target + (fragment ? "#" + fragment : "") + end;
+    return start + base + target + (fragment ? `#${fragment}` : "") + end;
   });
 }
-
 
 // The page-level help button links directly to the relevant section of the
 // existing manual. Keep these names identical to the guide's headings.
@@ -74,6 +76,6 @@ const helpSections: readonly [prefix: string, heading: string][] = [
 
 export function guideHref(pathname: string): string {
   const normalized = pathname.replace(/\/+$/, "");
-  const match = helpSections.find(([prefix]) => normalized === prefix || normalized.startsWith(prefix + "/"));
-  return match ? "/help/#" + guideSlug(match[1]) : "/help/";
+  const match = helpSections.find(([prefix]) => normalized === prefix || normalized.startsWith(`${prefix}/`));
+  return match ? `/help/#${guideSlug(match[1])}` : "/help/";
 }

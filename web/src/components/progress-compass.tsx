@@ -2,12 +2,12 @@
 
 import * as React from "react";
 
-import { ChevronDownIcon, CompassIcon } from "lucide-react";
+import { CompassIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 import type { Activity } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 /**
  * 进度罗盘 —— 从对话的 activity 流反推「现在打到哪一步了」。
@@ -135,7 +135,7 @@ export function ProgressCompass({
     <Card className="bg-card/95 shadow-none">
       <CardContent className="p-3">
         <div className="mb-2 flex items-center gap-2">
-          <CompassIcon className="size-4 text-primary" />
+          <CompassIcon className="text-primary size-4" />
           <span className="text-sm font-medium">进度罗盘</span>
           {status && <span className="text-muted-foreground truncate text-xs">{status}</span>}
           <button
@@ -159,9 +159,7 @@ export function ProgressCompass({
                     {p.done ? "✓ " : ""}
                     {p.label}
                   </Badge>
-                  {i < phases.length - 1 && (
-                    <span className="text-muted-foreground text-xs">›</span>
-                  )}
+                  {i < phases.length - 1 && <span className="text-muted-foreground text-xs">›</span>}
                 </React.Fragment>
               ))}
             </div>

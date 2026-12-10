@@ -83,27 +83,33 @@ export default function IntranetPage() {
   );
 
   // initial=false（轮询）时不动 loading 态，否则每次轮询骨架屏都会闪一下。
-  const loadTunnels = React.useCallback((initial = false) => {
-    if (initial) setLoadingTunnels(true);
-    api
-      .tunnels(taskParam)
-      .then(setTunnels)
-      .catch(() => {
-        /* 保留上一次数据 */
-      })
-      .finally(() => initial && setLoadingTunnels(false));
-  }, [taskParam]);
+  const loadTunnels = React.useCallback(
+    (initial = false) => {
+      if (initial) setLoadingTunnels(true);
+      api
+        .tunnels(taskParam)
+        .then(setTunnels)
+        .catch(() => {
+          /* 保留上一次数据 */
+        })
+        .finally(() => initial && setLoadingTunnels(false));
+    },
+    [taskParam],
+  );
 
-  const loadCreds = React.useCallback((initial = false) => {
-    if (initial) setLoadingCreds(true);
-    api
-      .credentials(taskParam)
-      .then(setCredentials)
-      .catch(() => {
-        /* 保留上一次数据 */
-      })
-      .finally(() => initial && setLoadingCreds(false));
-  }, [taskParam]);
+  const loadCreds = React.useCallback(
+    (initial = false) => {
+      if (initial) setLoadingCreds(true);
+      api
+        .credentials(taskParam)
+        .then(setCredentials)
+        .catch(() => {
+          /* 保留上一次数据 */
+        })
+        .finally(() => initial && setLoadingCreds(false));
+    },
+    [taskParam],
+  );
 
   React.useEffect(() => {
     loadTopology();
@@ -154,7 +160,7 @@ export default function IntranetPage() {
       {/* Header */}
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
-          <NetworkIcon className="h-5 w-5 text-muted-foreground" />
+          <NetworkIcon className="text-muted-foreground h-5 w-5" />
           <h1 className="text-xl font-semibold tracking-tight">内网作战</h1>
           <Badge variant="secondary" className="tabular-nums">
             会话 {aliveSessions}/{sessions.length}
@@ -242,7 +248,7 @@ export default function IntranetPage() {
         <TabsContent value="creds" className="flex min-h-0 flex-1 flex-col pt-2">
           {loadingCreds && credentials.length === 0 ? (
             <div className="py-12 text-center">
-              <Loader2Icon className="mx-auto h-5 w-5 animate-spin text-muted-foreground" />
+              <Loader2Icon className="text-muted-foreground mx-auto h-5 w-5 animate-spin" />
             </div>
           ) : (
             <CredsTab credentials={credentials} loading={loadingCreds} />

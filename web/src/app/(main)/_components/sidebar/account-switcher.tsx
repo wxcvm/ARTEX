@@ -17,7 +17,6 @@ import { cn, getInitials } from "@/lib/utils";
 
 import { ChangePasswordDialog } from "./change-password-dialog";
 
-
 export function AccountSwitcher({
   users,
 }: {
@@ -31,7 +30,6 @@ export function AccountSwitcher({
 }) {
   const [activeUser, setActiveUser] = useState(users[0]);
   const [pwOpen, setPwOpen] = useState(false);
-
 
   function handleLogout() {
     auth.clearToken();
@@ -70,7 +68,7 @@ export function AccountSwitcher({
                 </div>
                 <span
                   className={cn(
-                    "mr-1 flex size-5 items-center justify-center rounded-full text-primary opacity-0",
+                    "text-primary mr-1 flex size-5 items-center justify-center rounded-full opacity-0",
                     user.id === activeUser.id && "opacity-100",
                   )}
                 >

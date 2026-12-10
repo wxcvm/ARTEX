@@ -46,18 +46,18 @@ export function CachePolicyPreview({ input, enabled }: { input: LLMPolicyInput; 
   const notSent = t("Not sent (disabled).");
   return (
     <section
-      className="rounded-lg border bg-muted/30 p-3 text-sm"
+      className="bg-muted/30 rounded-lg border p-3 text-sm"
       aria-label={t("Provider & cache behavior")}
       aria-live="polite"
     >
       <h3 className="font-medium">{t("Provider & cache behavior")}</h3>
-      <p className="mt-1 text-muted-foreground text-xs">
+      <p className="text-muted-foreground mt-1 text-xs">
         {t("Preview of these settings; changes take effect after saving.")}
       </p>
       {current?.error ? (
-        <p className="mt-2 text-destructive">{t("Cannot preview these settings: {error}", { error: current.error })}</p>
+        <p className="text-destructive mt-2">{t("Cannot preview these settings: {error}", { error: current.error })}</p>
       ) : !policy ? (
-        <p className="mt-2 text-muted-foreground">{t("Resolving provider policy…")}</p>
+        <p className="text-muted-foreground mt-2">{t("Resolving provider policy…")}</p>
       ) : (
         <>
           <dl className="mt-3 grid gap-2">
@@ -109,7 +109,7 @@ export function CachePolicyPreview({ input, enabled }: { input: LLMPolicyInput; 
               </dd>
             </div>
           </dl>
-          <p className="mt-3 text-muted-foreground text-xs">
+          <p className="text-muted-foreground mt-3 text-xs">
             {t(
               "These hints can improve cache reuse. Actual hits depend on the provider and matching prompt prefixes; disabling hints does not disable the provider's cache.",
             )}
