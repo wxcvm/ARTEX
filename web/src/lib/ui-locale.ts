@@ -5,7 +5,9 @@ export function parseUiLocale(value: string | null | undefined): UiLocale {
   return value === "en" || value === "zh-TW" ? value : DEFAULT_UI_LOCALE;
 }
 export function uiText(locale: UiLocale, zh: string, en: string): string {
-  return locale === "en" ? en : locale === "zh-TW" && Object.hasOwn(traditionalText, zh) ? traditionalText[zh] : zh;
+  if (locale === "en") return en;
+  if (locale === "zh-TW" && Object.hasOwn(traditionalText, zh)) return traditionalText[zh];
+  return zh;
 }
 // Presentation strings only; user content is never converted. Untranslated UI falls back to Simplified Chinese.
 const traditionalText: Record<string, string> = {
@@ -206,6 +208,8 @@ const englishNavigation: Record<string, string> = {
   armor: "Armor mode",
 };
 export function navigationTitle(locale: UiLocale, id: string, original: string): string {
-  const labels = locale === "en" ? englishNavigation : locale === "zh-TW" ? traditionalNavigation : undefined;
+  let labels: Record<string, string> | undefined;
+  if (locale === "en") labels = englishNavigation;
+  else if (locale === "zh-TW") labels = traditionalNavigation;
   return labels && Object.hasOwn(labels, id) ? labels[id] : original;
 }

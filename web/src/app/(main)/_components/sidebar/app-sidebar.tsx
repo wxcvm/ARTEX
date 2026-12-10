@@ -45,7 +45,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <picture className="contents">
                   <source srcSet="/branding/artex-infinity.jpg" type="image/jpeg" />
-                  <img src="/branding/artex-infinity.jpg" alt="ARTEX" width={40} height={40} className="shrink-0 rounded-md" />
+                  <img
+                    src="/branding/artex-infinity.jpg"
+                    alt="ARTEX"
+                    width={40}
+                    height={40}
+                    className="shrink-0 rounded-md"
+                  />
                 </picture>
                 <span className="text-base font-semibold">{APP_CONFIG.name}</span>
               </Link>

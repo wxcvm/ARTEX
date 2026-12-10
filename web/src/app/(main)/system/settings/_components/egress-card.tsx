@@ -207,6 +207,7 @@ export function EgressCard({ globalProxy, loaded }: { globalProxy: string; loade
 
 // ── 出口列表 ──────────────────────────────────────────────────────────
 
+// biome-ignore lint/correctness/noUnusedVariables: kept as the opt-in picker for the proxy-pool page
 function EgressProxyPicker({ globalProxy, onSwitched }: { globalProxy: string; onSwitched?: () => void }) {
   const [list, setList] = React.useState<EgressProxyList | null>(null);
   const [busy, setBusy] = React.useState<string>("");

@@ -71,7 +71,13 @@ export default function SetupPage() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <picture className="contents">
             <source srcSet="/branding/artex-infinity.jpg" type="image/jpeg" />
-            <img src="/branding/artex-infinity.jpg" alt="ARTEX" width={160} height={160} className="relative rounded-xl" />
+            <img
+              src="/branding/artex-infinity.jpg"
+              alt="ARTEX"
+              width={160}
+              height={160}
+              className="relative rounded-xl"
+            />
           </picture>
         </div>
       </div>
