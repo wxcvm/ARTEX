@@ -196,6 +196,7 @@ func (r *Recorder) Stream(ctx context.Context, req llm.CompletionRequest) iter.S
 			thinking   string
 			stopReason string
 			streamErr  error
+			abandoned  bool
 		)
 		// Exactly one ledger/trace entry for the logical request. Failed empty
 		// attempts still consume tokens, so their usage must be included.
@@ -204,7 +205,7 @@ func (r *Recorder) Stream(ctx context.Context, req llm.CompletionRequest) iter.S
 				streamErr = ctx.Err()
 			}
 			status := "ok"
-			if streamErr != nil {
+			if streamErr != nil || abandoned {
 				status = "error"
 			}
 			r.recordUsageTelemetry(taskID, expID, worker, usage, int(time.Since(start).Milliseconds()), status)
@@ -279,13 +280,18 @@ func (r *Recorder) Stream(ctx context.Context, req llm.CompletionRequest) iter.S
 					for _, event := range pending {
 						if !yield(event, nil) {
 							stopped = true
+							abandoned = true
 							break
 						}
 					}
 					pending = nil
 				}
-				if stopped || !yield(ev, nil) {
+				if stopped {
+					break
+				}
+				if !yield(ev, nil) {
 					stopped = true
+					abandoned = true
 					break
 				}
 			}

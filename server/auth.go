@@ -1124,11 +1124,13 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 // one clears it. There is no per-account lockout and no password length check here.
 func (s *Server) login(w http.ResponseWriter, r *http.Request, getSetting func(string) (string, bool, error)) {
 	ip := clientIP(r, s.trustedProxies)
-	if wait := s.loginLimit.allow(ip); wait > 0 {
-		secs := int((wait + time.Second - 1) / time.Second)
-		w.Header().Set("Retry-After", strconv.Itoa(secs))
-		writeErr(w, 429, fmt.Sprintf("Too many login attempts, try again in %d seconds", secs))
-		return
+	if s.loginLimit != nil {
+		if wait := s.loginLimit.allow(ip); wait > 0 {
+			secs := int((wait + time.Second - 1) / time.Second)
+			w.Header().Set("Retry-After", strconv.Itoa(secs))
+			writeErr(w, 429, fmt.Sprintf("Too many login attempts, try again in %d seconds", secs))
+			return
+		}
 	}
 	var req struct {
 		Username string `json:"username"`
@@ -1167,7 +1169,9 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request, getSetting func(s
 		writeErr(w, 401, "Incorrect username or password")
 		return
 	}
-	s.loginLimit.reset(ip)
+	if s.loginLimit != nil {
+		s.loginLimit.reset(ip)
+	}
 	tok, err := s.issueSession(r, version)
 	if err != nil {
 		issueSessionFailed(w, err)

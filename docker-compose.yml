@@ -61,6 +61,7 @@ services:
       # Parts, not a pasted URL. PostgresDSN percent-encodes the password, so a
       # value with / ? % @ : or a space still connects. ARTEX_PG_DSN, when set,
       # would override these and is responsible for its own escaping.
+      ARTEX_PG_DSN: ${ARTEX_PG_DSN:-}
       ARTEX_PG_HOST: postgres
       ARTEX_PG_PORT: "5432"
       ARTEX_PG_USER: ${POSTGRES_USER:-artex}

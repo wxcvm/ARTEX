@@ -232,7 +232,7 @@ VALUES($1,$2,0,'quota_exhausted','balance exhausted',$3,$4,$3)`, task.ID, llmPro
 	if err != nil || claimed == nil || claimed.ID != archive.ID || claimed.State != Archiving {
 		t.Fatalf("claim = %+v, %v", claimed, err)
 	}
-	change := RemediationTransition{}
+	change := RemediationTransition{Action: "note", Note: "archive read-only probe"}
 	findingKey := fmt.Sprint(findingID)
 	change.ExpectedVersion = remediationVersion(1)
 	if _, err := d.TransitionFindingRemediation(t.Context(), findingKey, change); !errors.Is(err, ErrRemediationReadOnly) {

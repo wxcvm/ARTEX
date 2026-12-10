@@ -27,12 +27,16 @@ type ModelKeyProfile struct {
 }
 
 func newModelKeyStatus() ModelKeyStatus {
-	aead, err := profileSecretCipher()
 	state := "missing"
-	if err != nil {
-		state = "invalid"
-	} else if aead != nil {
+	if activeSecretBox.Load() != nil {
 		state = "configured"
+	} else {
+		aead, err := profileSecretCipher()
+		if err != nil {
+			state = "invalid"
+		} else if aead != nil {
+			state = "configured"
+		}
 	}
 	return ModelKeyStatus{KeyState: state, Profiles: []ModelKeyProfile{}}
 }
@@ -62,7 +66,15 @@ func (s *ModelKeyStatus) observe(id int64, hasPlaintext bool, encrypted string) 
 		default:
 			// Decrypted bytes are discarded. Neither the original key nor its
 			// ciphertext or decoder errors are included in the result.
-			if _, err := decodeProfileSecret("", encrypted); err != nil {
+			var err error
+			if isEncrypted(encrypted) {
+				// Current storage seals the value into api_key itself.
+				_, err = openSecret(colLLMKey, encrypted)
+			} else {
+				// Legacy fork format kept ciphertext in api_key_ciphertext.
+				_, err = decodeProfileSecret("", encrypted)
+			}
+			if err != nil {
 				p.Integrity = "failed"
 				s.Failed++
 			} else {
@@ -78,17 +90,20 @@ func (s *ModelKeyStatus) observe(id int64, hasPlaintext bool, encrypted string) 
 // legacy plaintext presence, not the plaintext value itself.
 func (d *DB) ModelKeyDiagnostics(ctx context.Context) (ModelKeyStatus, error) {
 	status := newModelKeyStatus()
-	rows, err := d.QueryContext(ctx, `SELECT id, COALESCE(api_key,'') <> '', COALESCE(api_key_ciphertext,'') FROM llm_profiles ORDER BY id`)
+	rows, err := d.QueryContext(ctx, `SELECT id, COALESCE(api_key,''), COALESCE(api_key_ciphertext,'') FROM llm_profiles ORDER BY id`)
 	if err != nil {
 		return ModelKeyStatus{}, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var id int64
-		var hasPlaintext bool
-		var encrypted string
-		if err := rows.Scan(&id, &hasPlaintext, &encrypted); err != nil {
+		var plain, encrypted string
+		if err := rows.Scan(&id, &plain, &encrypted); err != nil {
 			return ModelKeyStatus{}, err
+		}
+		hasPlaintext := plain != "" && !isEncrypted(plain)
+		if isEncrypted(plain) {
+			encrypted = plain
 		}
 		status.observe(id, hasPlaintext, encrypted)
 	}

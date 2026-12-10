@@ -100,7 +100,7 @@ func TestSessionStoreCRUD(t *testing.T) {
 	if err := d.QueryRow(`SELECT secret FROM sessions WHERE id=$1`, id).Scan(&raw); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(raw, secretPrefix) || strings.Contains(raw, "target.local") {
+	if !strings.HasPrefix(raw, sessionSecretPrefix) || strings.Contains(raw, "target.local") {
 		t.Fatalf("落库 secret 应为 gcm1 密文: %q", raw[:24])
 	}
 
