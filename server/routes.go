@@ -48,9 +48,15 @@ func (s *Server) handleAuth(mux *apiMux, pattern string, h http.HandlerFunc) {
 func (s *Server) requirePerm(mux *apiMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, pattern := mux.Handler(r); pattern != "" {
-			switch p := mux.perms[pattern]; p {
-			case perm.Public:
-			case perm.Authenticated:
+			p := mux.perms[pattern]
+			switch {
+			case p == perm.Authenticated && s.bridgeRouteAllowed(r):
+				// requireAuth already proved this exact method/path carries the
+				// bridge token for that route. Let the alternate credential
+				// through only for an authenticated route, so a bridge token can
+				// never widen access or bypass a stricter permission.
+			case p == perm.Public:
+			case p == perm.Authenticated:
 				if !s.sessionOK(extractToken(r)) {
 					writeErr(w, 401, "Unauthorized")
 					return

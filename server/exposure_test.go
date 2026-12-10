@@ -169,3 +169,40 @@ func TestPrivacyBridgeScopedToken(t *testing.T) {
 		}
 	}
 }
+
+// A bridge token must survive both auth layers: requireAuth matches the exact
+// route, then requirePerm must not demand a login session for the same
+// authenticated route. The token still reaches only its own endpoint.
+func TestBridgeTokenPassesPermissionGate(t *testing.T) {
+	const token = "test-read-only-bridge-token-123456789"
+	t.Setenv("ARTEX_PRIVACY_BRIDGE_TOKEN", token)
+	s := &Server{jwtKey: []byte("01234567890123456789012345678901")}
+	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux := newAPIMux()
+	s.handleAuth(mux, "GET /api/privacy/bridge-status", ok)
+	s.handleAuth(mux, "GET /api/privacy/exposure", ok)
+	h := s.requireAuth(s.requirePerm(mux))
+	request := func(path, credential string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		if credential != "" {
+			r.Header.Set("X-Artex-Privacy-Token", credential)
+		}
+		h.ServeHTTP(w, r)
+		return w
+	}
+	if got := request("/api/privacy/bridge-status", token); got.Code != http.StatusNoContent {
+		t.Fatalf("bridge token did not reach its route through the permission gate: %d", got.Code)
+	}
+	for _, tc := range []struct{ path, credential string }{
+		{"/api/privacy/bridge-status", ""},
+		{"/api/privacy/bridge-status", "wrong-token"},
+		{"/api/privacy/exposure", token},
+	} {
+		if got := request(tc.path, tc.credential); got.Code != http.StatusUnauthorized {
+			t.Fatalf("%s with %q: status=%d, want 401", tc.path, tc.credential, got.Code)
+		}
+	}
+}
