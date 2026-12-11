@@ -753,6 +753,8 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 		t.knowledgeLookup(),
 		// arsenal_search: pick a tool/technique by tier+noise instead of by memory.
 		t.arsenalSearch(),
+		// arsenal_runbook: turn the chosen chain into step commands.
+		t.arsenalRunbook(),
 		// lease_status: check live per-host mutation leases before hitting lease conflicts.
 		t.leaseStatus(),
 		t.waitForLease(),

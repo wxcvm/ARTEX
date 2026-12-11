@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	actool "github.com/Autumn-27/norma/tool"
 )
 
 // callArsenal 调用 arsenal_search 并返回文本内容（Result 的块拼回字符串）。
@@ -81,4 +83,50 @@ func truncateForLog(s string) string {
 		return s[:400] + "..."
 	}
 	return s
+}
+
+// callRunbook 调用 arsenal_runbook。
+func callRunbook(t *testing.T, input string) string {
+	t.Helper()
+	ts := NewToolSet(nil, "")
+	res, err := ts.arsenalRunbook().Call(context.Background(), json.RawMessage(input), nil)
+	if err != nil {
+		t.Fatalf("transport error: %v", err)
+	}
+	return blocksText(res.Content)
+}
+
+func TestArsenalRunbookRendersCommands(t *testing.T) {
+	out := callRunbook(t, "{\"plan\":\"web-to-rce\",\"target\":\"10.0.0.5\",\"vars\":{\"url\":\"https://t.example\"}}")
+	if !strings.Contains(out, "10.0.0.5") {
+		t.Fatalf("target 未进入命令模板：%s", truncateForLog(out))
+	}
+	if strings.Contains(out, "{{target}}") || strings.Contains(out, "{{url}}") {
+		t.Fatalf("已提供的变量不应保留占位符：%s", truncateForLog(out))
+	}
+	if !strings.Contains(out, "\"missing\"") {
+		t.Fatalf("应给出缺值清单：%s", truncateForLog(out))
+	}
+}
+
+func TestArsenalRunbookUnknownPlan(t *testing.T) {
+	out := callRunbook(t, "{\"plan\":\"nope\"}")
+	if !strings.Contains(out, "没有能力链") {
+		t.Fatalf("未知能力链应说明可用项：%s", truncateForLog(out))
+	}
+}
+
+func TestArsenalRunbookInRoleLists(t *testing.T) {
+	ts := NewToolSet(nil, "")
+	for name, list := range map[string][]actool.CoreTool{"planner": ts.PlannerTools(), "worker": ts.WorkerTools()} {
+		found := false
+		for _, tool := range list {
+			if tool.Name() == "arsenal_runbook" {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("arsenal_runbook 必须在 %s 工具集里", name)
+		}
+	}
 }

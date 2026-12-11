@@ -8,9 +8,9 @@
 平台原来有两份分散的事实：`packaging/tools-manifest.json` 记录**装了什么二进制**，`skills/` 记录**怎么打**。
 缺的是中间一层——**「这类能力我们有哪些资源、各自要什么授权、在这条链的哪一步」**。军火库目录补的就是这层：
 
-- 十类能力的可检索索引（exploit / evasion / implant / credential / persistence / c2 / automate / covert / exposure / resilience）；
-- 每条资源的授权档位、噪声、侧（操作机/目标侧）、集成方式；
-- 九条能力链模板，把「入口 → 利用 → 落点 → 通道 → 横向」固定成可复核的阶段序列；
+- 十类能力的可检索索引（exploit / evasion / implant / credential / persistence / c2 / automate / covert / exposure / resilience），当前 167 条资源；
+- 每条资源的授权档位、噪声、侧（操作机/目标侧）、集成方式，以及**带占位符的命令模板**（113 条资源有模板）；
+- 十三条能力链模板：Web 入口、内网横向、域接管、C2 架设、免杀闭环、凭据复用、暴露面复核、持久化、破坏性演练，以及云凭据、浏览器会话、Linux 提权、EDR 免杀实验；
 - 一份显式的**不收录清单**：写清楚不做什么，以及用什么替代。
 
 目录只是元数据。它不承载可执行载荷、不内置第三方代码、不存任何数据集。
@@ -59,6 +59,19 @@
 | `external` | 上游安装命令/入口 | 必须给 https 上游地址 |
 | `manual` | 文档锚点（如 `docs/ARSENAL.md#logs`） | 只作文档引用 |
 
+### usage（命令模板）
+
+每条资源可以带一个或多个命令模板，占位符写 `{{name}}`（小写字母开头）。模板里的值是**变量**，不是预设答案：
+
+| 变量 | 含义 | 谁来给 |
+|------|------|--------|
+| `{{target}}` | 目标主机/URL | 任务作用域 |
+| `{{lhost}}` `{{lport}}` | 操作机地址/监听端口 | 操作员 |
+| `{{url}}` `{{domain}}` `{{user}}` | 具体对象 | 任务上下文 |
+| `{{out}}` `{{wordlist}}` `{{profile}}` | 产物目录/字典/云 profile | 操作员 |
+
+缺值不会被猜：渲染结果保留 `{{name}}` 原文，并列入 `missing`。模板本身在 `Validate` 里做语法校验——写错占位符会让目录加载失败，而不是运行时静默出错。
+
 ## 3. 命令
 
 ```bash
@@ -71,11 +84,35 @@ artex arsenal plan                     # 列出能力链
 artex arsenal plan web-to-rce          # 展开阶段、gate、退出条件
 artex arsenal check                    # 目录 vs 部署自洽性（退出码 1 = 有 error）
 artex arsenal exclusions               # 不收录清单与替代路径
+artex arsenal runbook web-to-rce --target 10.0.0.5 --lhost 192.0.2.10
+                                       # 渲染可执行手册（命令 + 缺值清单）
+artex arsenal runbook credential-access --set domain=CORP --set user=alice --json
+artex arsenal runbook intranet-pivot --target 10.0.0.5 --out runbook.md --strict
+                                       # --strict：仍有缺值时退出码 1（CI/交接闸门）
 artex arsenal list --json              # 机器可读输出
 ```
 
 `check` 是 CI 与部署预检的入口：`binary` 条目对不上钉版清单就是 error（目录骗了人），
 `skill` 目录缺失只是 warn（裁剪部署正常）。`artex doctor` 已内置同一套校验，只输出一行汇总。
+
+## 3.1 runbook：从能力链到命令
+
+`plan` 只回答「按什么顺序」，`runbook` 回答「这一步敲什么」。渲染规则：
+
+1. 按能力链顺序逐阶段展开，每个资源输出其 `usage` 模板；没有模板的资源给一行执行说明（按技能/二进制/内置模块/手工锚点）；
+2. 变量来自 `--target`、`--lhost`、`--set k=v`，键不区分大小写；
+3. 未提供的占位符原样保留，逐步骤列「待填」，并汇总到「执行前」的缺值清单；
+4. 输出是纯函数：同一目录 + 同一变量必得同样文本，可直接落盘做交接与复核（不含时间戳）。
+
+「执行前」固定写三条硬条件：目标是否给出、整体档位（roe 需作用域 + 审批，lab 只进隔离环境）、噪声峰值。`gate` 仍然只是口径——真正的强制点在 `guard` 与 `intercept`，runbook 不绕过它们。
+
+```go
+rb, err := cat.Render("web-to-rce", map[string]string{"target": "10.0.0.5", "lhost": "192.0.2.10"})
+fmt.Print(rb.Markdown())     // 交接单
+// rb.Missing -> ["cmd" "gadget" "hosts" "out" "url" ...]
+```
+
+agent 侧对应工具 `arsenal_runbook`：先用 `arsenal_search plan=<id>` 选型，再取逐步命令，避免模型自己编参数。
 
 ## 4. 代码里怎么用
 
@@ -101,8 +138,10 @@ for _, ph := range plan.Phases {
 1. 新增资源：在 `arsenal/catalog.json` 的 `resources` 里加一条，`id` 用 kebab-case 且全局唯一；
 2. 选 `tier`：**能只读就 open，要载荷就 lab，碰目标就 roe**。拿不准时往高里选；
 3. 填 `integration`：优先复用钉版清单里的二进制或已有技能，避免又造一个装不上的条目；
-4. 改完跑 `go test ./arsenal/` 与 `artex arsenal check`，两者都过再提交；
-5. 升 `version`（日期-序号），CHANGELOG 里记一行。
+4. 填 `usage`：能一条命令说清的就给模板（`{{target}}`/`{{lhost}}`/`{{out}}` 占位），GUI 或代码级工具不给模板，交给 `note` 说明；
+5. 把它接进至少一条能力链（新能力就新增 plan），否则目录里多一条查不到使用场景的记录；
+6. 改完跑 `go test ./arsenal/`（含 `runbook_test.go` 的渲染/确定性/缺值用例）与 `artex arsenal check`，两者都过再提交；
+7. 升 `version`（日期-序号），CHANGELOG 里记一行。
 
 不收录的类别不要偷偷加回来：写进 `excluded`，给原因和替代路径。测试 `TestExclusionsAreActionable`
 会强制每条都有 `reason` 与 `substitute`。

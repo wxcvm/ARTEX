@@ -96,7 +96,10 @@ type Resource struct {
 	Integration Integration `json:"integration"`
 	Prereqs     []string    `json:"prereqs,omitempty"`
 	ATT         []string    `json:"attck,omitempty"`
-	Notes       string      `json:"notes,omitempty"`
+	// Usage 是带 {{占位符}} 的命令模板（一条资源可以给多条）。runbook 层用它把能力链
+	// 展开成可执行手册；没有模板的资源在 runbook 里按 integration 给执行说明。
+	Usage []string `json:"usage,omitempty"`
+	Notes string   `json:"notes,omitempty"`
 }
 
 // CategorySpec 是一类能力的定义。
@@ -293,6 +296,15 @@ func (c *Catalog) Validate() error {
 		}
 		if strings.TrimSpace(r.License) == "" {
 			err("resource:"+r.ID, "license 不能为空（不确定请写 unknown）")
+		}
+		for i, u := range r.Usage {
+			if strings.TrimSpace(u) == "" {
+				err("resource:"+r.ID, "usage[%d] 不能为空", i)
+				continue
+			}
+			if strings.Count(u, "{{") != len(placeholderRE.FindAllString(u, -1)) {
+				err("resource:"+r.ID, "usage[%d] 占位符语法非法（只支持 {{name}}，小写字母开头）", i)
+			}
 		}
 	}
 

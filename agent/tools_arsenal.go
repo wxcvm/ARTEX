@@ -73,7 +73,7 @@ func (t *ToolSet) arsenalSearch() actool.CoreTool {
 				out = append(out, arsenalRow{
 					ID: r.ID, Name: r.Name, Category: r.Category, Tier: string(r.Tier),
 					Noise: r.Noise, Side: r.Side, Kind: r.Integration.Kind,
-					Ref: r.Integration.Ref, Summary: r.Summary,
+					Ref: r.Integration.Ref, Summary: r.Summary, HasUsage: len(r.Usage) > 0,
 				})
 			}
 			combinedTier := arsenal.TierOpen
@@ -92,6 +92,61 @@ func (t *ToolSet) arsenalSearch() actool.CoreTool {
 		})
 }
 
+// arsenal_runbook 把选定的能力链渲染成「这一步敲什么」：每个阶段的资源带命令模板，
+// 占位符用参数替换，没给的值原样保留并列入 missing。模型据此执行，而不是凭记忆编参数。
+func (t *ToolSet) arsenalRunbook() actool.CoreTool {
+	return readTool("arsenal_runbook",
+		"Render a capability-chain runbook: ordered phases with gate/tier, per-resource command lines ({{placeholders}} filled from the arguments), "+
+			"exit criteria, and the values still missing. Use it after arsenal_search picked a plan, so each step runs the documented command "+
+			"instead of an invented one. Read-only.",
+		obj(map[string]any{
+			"plan":   str("capability chain id, e.g. web-to-rce (see arsenal_search plan=...)"),
+			"target": str("optional target host/URL; replaces {{target}}"),
+			"lhost":  str("optional operator address; replaces {{lhost}}"),
+			"vars": map[string]any{
+				"type":                 "object",
+				"description":          "optional extra placeholder values as a string map (url, out, domain, user, ...)",
+				"additionalProperties": map[string]any{"type": "string"},
+			},
+		}, "plan"),
+		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
+			var a struct {
+				Plan   string            `json:"plan"`
+				Target string            `json:"target"`
+				Lhost  string            `json:"lhost"`
+				Vars   map[string]string `json:"vars"`
+			}
+			if len(in) > 0 {
+				if err := json.Unmarshal(in, &a); err != nil {
+					return actool.Errorf(fmt.Sprintf("invalid input: %v", err)), nil
+				}
+			}
+			cat, err := arsenal.Default()
+			if err != nil {
+				return actool.Errorf(fmt.Sprintf("arsenal catalog unavailable: %v", err)), nil
+			}
+			vars := make(map[string]string, len(a.Vars)+2)
+			for k, v := range a.Vars {
+				vars[k] = v
+			}
+			if a.Target != "" {
+				vars["target"] = a.Target
+			}
+			if a.Lhost != "" {
+				vars["lhost"] = a.Lhost
+			}
+			rb, err := cat.Render(a.Plan, vars)
+			if err != nil {
+				return actool.Errorf(fmt.Sprintf("%v", err)), nil
+			}
+			return jsonResult(map[string]any{
+				"plan": rb.PlanID, "tier": string(rb.Tier), "phases": rb.Phases,
+				"preflight": rb.Preflight, "missing": rb.Missing,
+				"note": fmt.Sprintf("%d steps; {{placeholders}} without a value stay literal and are listed in missing", rb.Steps()),
+			})
+		})
+}
+
 // arsenalRow 是给模型看的精简视图：只保留选型需要的字段，摘要压到一行。
 type arsenalRow struct {
 	ID       string `json:"id"`
@@ -103,4 +158,6 @@ type arsenalRow struct {
 	Kind     string `json:"kind"`
 	Ref      string `json:"ref"`
 	Summary  string `json:"summary"`
+	// HasUsage 表示目录里有命令模板：为真时可以再用 arsenal_runbook 取可直接执行的命令行。
+	HasUsage bool `json:"has_usage"`
 }

@@ -11,13 +11,23 @@ Fork version numbers are independent of upstream's; the matching upstream entrie
 
 ### 新增：军火库（arsenal）能力资源目录
 
-- **目录**：`arsenal/catalog.json` —— 133 条资源 / 10 类能力（exploit、evasion、implant、credential、persistence、c2、automate、covert、exposure、resilience）/ 9 条能力链模板。每条资源记录档位（open/lab/roe）、噪声 0-5、侧、集成方式与上游地址，用 `//go:embed` 打进二进制。
+- **目录**：`arsenal/catalog.json` —— 167 条资源 / 10 类能力（exploit、evasion、implant、credential、persistence、c2、automate、covert、exposure、resilience）/ 13 条能力链模板，其中 113 条资源带命令模板。每条资源记录档位（open/lab/roe）、噪声 0-5、侧、集成方式、上游地址与 `{{占位符}}` 命令，用 `//go:embed` 打进二进制。
 - **代码**：`arsenal/` 提供 `Load/Default`（严格解析，未知字段即报错）、`Validate`（结构 + 引用完整性）、`ValidateAgainst`（binary 条目对钉版清单、skill 条目对技能目录）、`Search`（确定性排序）、`CompilePlan`（阶段顺序固定，档位取各步最高值；`gate=scope/approval` 折算为 roe，`gate=lab` 折算为 lab）。
-- **CLI**：`artex arsenal [list|search|show|plan|check|exclusions]`，只读、不连 DB、不启动服务；`check` 有 error 时退出码 1，可直接进 CI。
+- **CLI**：`artex arsenal [list|search|show|plan|runbook|check|exclusions]`，只读、不连 DB、不启动服务；`check` 有 error 时退出码 1，可直接进 CI。
 - **doctor**：新增「军火库目录」检查项，汇总资源数与集成自洽性（binary 对不上清单 → FAIL，技能缺失 → WARN）。
-- **agent 工具**：`arsenal_search` 进入 planner 与 worker 工具集 —— 选型前按档位/噪声/集成方式查目录，或 `plan=<id>` 展开能力链的阶段与 gate。
+- **agent 工具**：`arsenal_search` 与 `arsenal_runbook` 进入 planner 与 worker 工具集 —— 选型前按档位/噪声/集成方式查目录（或 `plan=<id>` 展开阶段与 gate），选完后取逐步命令。
 - **文档**：`docs/ARSENAL.md`（字段语义、闸门对接、维护流程、手工操作锚点）。
 - **不收录清单**：可部署勒索/擦除器、真实泄露凭据库、对第三方目标的无人值守攻击链、签名窃取、供应链投毒、生产环境未授权持久化 —— 逐条给出原因与替代路径，`TestExclusionsAreActionable` 强制每条都有 substitute。
+
+### 深化：runbook 渲染层 + 目录扩展
+
+- **runbook 层**：`arsenal/runbook.go` —— `Render(plan, vars)` 把能力链展开成阶段化手册：每步带渲染后的命令、gate/tier/noise、退出条件、缺值清单；`Markdown()` 输出可直接贴进交接单；渲染是纯函数（无时间戳、map 有序化），同输入必同输出。
+- **命令模板**：`Resource.usage` 承载 `{{占位符}}` 命令；`Validate` 校验占位符语法（写错即目录加载失败）。缺值不猜：原样保留并汇总到 `missing`。
+- **CLI**：`artex arsenal runbook <id> [--target|--lhost|--set k=v|--json|--out|--strict]`；`--strict` 有缺值时退出码 1。`arsenal show` 增列命令模板。
+- **agent**：`arsenal_runbook` 工具进入 planner 与 worker —— 先 `arsenal_search plan=<id>` 选型，再取逐步命令，抑制模型自编参数。
+- **目录扩展**：134 → 167 条资源、9 → 13 条能力链、113 条资源带模板。新增覆盖：云凭据与云基线（cloudfox/aws-cli/prowler）、LSASS 与 DPAPI（nanodump/lsassy/SharpDPAPI）、C2（AdaptixC2/Merlin/emp3r0r）、隧道（WireGuard/nps/dnscat2）、加载器与编码（Inceptor/Nimcrypt2/sgn/Ekko）、持久化（SharPersist）、OSINT（GHunt/Sherlock/Maigret/SpiderFoot/socialscan/Epieos）、扫描与枚举（masscan/amass/pocsuite3/afrog/xray）、样本分析（Speakeasy/Malwoverview）、故障注入（ChaosBlade）、Linux 提权（traitor）。
+- **新能力链**：`cloud-credential-pivot`、`browser-session-harvest`、`linux-privesc-root`、`edr-evasion-lab`。
+- **文档**：`docs/ARSENAL.md` 增 §3.1（runbook 渲染规则）与 usage 字段语义。
 
 ### 新增：破坏性影响演练（impact）
 
@@ -31,7 +41,7 @@ Fork version numbers are independent of upstream's; the matching upstream entrie
 
 ### 校验
 
-- `go test ./arsenal/`（22 项：结构校验、过滤与排序、能力链编译、清单/技能集成校验、JSON 回环）；`go test ./agent/ -run TestArsenal`（工具输出与角色绑定）。
+- `go test ./arsenal/`（结构校验、过滤与排序、能力链编译、runbook 渲染/确定性/缺值、清单/技能集成校验、JSON 回环）；`go test ./agent/ -run TestArsenal`（搜索、能力链展开、runbook 渲染与角色绑定）。
 
 ## [0.8.0] - 2026-12-09
 

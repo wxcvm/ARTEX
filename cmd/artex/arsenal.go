@@ -38,6 +38,8 @@ func runArsenal(args []string) int {
 		return arsenalShow(cat, args[1:])
 	case "plan":
 		return arsenalPlan(cat, args[1:])
+	case "runbook", "rb":
+		return arsenalRunbook(cat, args[1:])
 	case "check":
 		return arsenalCheck(cat, args[1:])
 	case "exclusions", "excluded":
@@ -60,6 +62,7 @@ func printArsenalUsage() {
   artex arsenal search <关键词> [选项] 检索资源
   artex arsenal show <id>             查看单条资源详情
   artex arsenal plan [id]             列出能力链 / 展开某条链的阶段
+  artex arsenal runbook <id> [选项]   渲染可执行手册（命令模板 + 缺值清单）
   artex arsenal check                 核对目录与部署（钉版清单 + 技能目录）
   artex arsenal exclusions            不收录清单及替代路径
 
@@ -227,6 +230,12 @@ func arsenalShow(c *arsenal.Catalog, args []string) int {
 		fmt.Printf("上游　　%s\n", r.Upstream)
 	}
 	fmt.Printf("集成　　%s → %s\n", r.Integration.Kind, r.Integration.Ref)
+	if len(r.Usage) > 0 {
+		fmt.Println("命令模板")
+		for _, u := range r.Usage {
+			fmt.Printf("        %s\n", u)
+		}
+	}
 	if len(r.ATT) > 0 {
 		fmt.Printf("ATT&CK　%s\n", strings.Join(r.ATT, ", "))
 	}
@@ -279,6 +288,9 @@ func arsenalPlan(c *arsenal.Catalog, args []string) int {
 		return 2
 	}
 	if fs.NArg() == 0 {
+		if *jsonOut {
+			return printJSON(c.PlanSummaries())
+		}
 		fmt.Printf("%-24s %-4s %-6s %-6s %s\n", "能力链", "档位", "阶段", "资源", "说明")
 		fmt.Println(strings.Repeat("-", 88))
 		for _, p := range c.PlanSummaries() {
@@ -415,4 +427,85 @@ func riskLabel(r string) string {
 		return "low（低）"
 	}
 	return "未标"
+}
+
+// setFlag 收集 --set k=v（可重复），给 runbook 补模板变量。
+type setFlag []string
+
+func (s *setFlag) String() string { return strings.Join(*s, ",") }
+
+func (s *setFlag) Set(v string) error {
+	*s = append(*s, v)
+	return nil
+}
+
+// arsenalRunbook 把能力链渲染成可执行手册：命令按目录里的 usage 模板生成，
+// 没给的值原样保留并列入缺值清单（--strict 时非零退出）。
+func arsenalRunbook(c *arsenal.Catalog, args []string) int {
+	fs := flag.NewFlagSet("arsenal runbook", flag.ContinueOnError)
+	target := fs.String("target", "", "目标（等同 --set target=…）")
+	lhost := fs.String("lhost", "", "操作机地址（等同 --set lhost=…）")
+	outPath := fs.String("out", "", "写入 Markdown 文件（默认打印到 stdout）")
+	strict := fs.Bool("strict", false, "有未解析占位符时退出码 1")
+	jsonOut := fs.Bool("json", false, "输出 JSON")
+	var sets setFlag
+	fs.Var(&sets, "set", "补充变量 k=v（可重复）")
+	// plan id 写在最前面（flag 包不重排参数），其余选项跟在后面。
+	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		fmt.Fprintln(os.Stderr, "用法：artex arsenal runbook <plan-id> [--target T] [--lhost IP] [--set k=v] [--json] [--out FILE] [--strict]")
+		return 2
+	}
+	planID := args[0]
+	if err := fs.Parse(args[1:]); err != nil {
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintf(os.Stderr, "多余的参数：%s\n", strings.Join(fs.Args(), " "))
+		return 2
+	}
+	vars := map[string]string{}
+	for _, kv := range sets {
+		k, v, ok := strings.Cut(kv, "=")
+		if !ok || strings.TrimSpace(k) == "" {
+			fmt.Fprintf(os.Stderr, "--set 需要 k=v 形式，收到 %q\n", kv)
+			return 2
+		}
+		vars[k] = v
+	}
+	if *target != "" {
+		vars["target"] = *target
+	}
+	if *lhost != "" {
+		vars["lhost"] = *lhost
+	}
+	rb, err := c.Render(planID, vars)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	var body string
+	if *jsonOut {
+		b, err := json.MarshalIndent(rb, "", "  ")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "序列化失败：%v\n", err)
+			return 1
+		}
+		body = string(b) + "\n"
+	} else {
+		body = rb.Markdown()
+	}
+	if *outPath != "" {
+		if err := os.WriteFile(*outPath, []byte(body), 0o644); err != nil {
+			fmt.Fprintf(os.Stderr, "写入 %s 失败：%v\n", *outPath, err)
+			return 1
+		}
+		fmt.Printf("runbook 已写入 %s（阶段 %d / 步骤 %d / 缺值 %d）\n", *outPath, len(rb.Phases), rb.Steps(), len(rb.Missing))
+	} else {
+		fmt.Print(body)
+	}
+	if *strict && len(rb.Missing) > 0 {
+		fmt.Fprintf(os.Stderr, "strict：仍有 %d 个未解析占位符：%s\n", len(rb.Missing), strings.Join(rb.Missing, ", "))
+		return 1
+	}
+	return 0
 }

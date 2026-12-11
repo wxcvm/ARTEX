@@ -22,12 +22,12 @@ type Plan struct {
 
 // PlanSummary 是能力链的列表视图（CLI `artex arsenal` 概览用）。
 type PlanSummary struct {
-	ID        string
-	Title     string
-	Category  string
-	Tier      Tier
-	Phases    int
-	Resources int
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	Category  string `json:"category"`
+	Tier      Tier   `json:"tier"`
+	Phases    int    `json:"phases"`
+	Resources int    `json:"resources"`
 }
 
 // CompilePlan 按 id 编译能力链。阶段顺序即 JSON 中的顺序（人工定序，不重排）；
