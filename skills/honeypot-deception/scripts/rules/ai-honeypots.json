@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "note": "AI/LLM 蜜罐没有稳定 banner，判据集中在时序、一致性与内容生成痕迹。",
+  "products": [
+    {
+      "product": "galah",
+      "category": "llm-web",
+      "homepage": "https://github.com/0x4D31/galah",
+      "rules": [
+        {
+          "id": "galah-latency-llm",
+          "field": "behavior",
+          "match": "latency_high",
+          "pattern": "800",
+          "weight": 0.35,
+          "evidence": "响应由 LLM 现场生成，首包延迟显著高于静态服务；同请求命中缓存后骤降",
+          "source": "galah README（自述可被时延识别）",
+          "verified": "source-only"
+        },
+        {
+          "id": "galah-any-path-answers",
+          "field": "behavior",
+          "match": "any_path_200",
+          "pattern": "",
+          "weight": 0.4,
+          "evidence": "任意不存在路径都返回结构完整、语义合理的页面，是 LLM 蜜罐的强特征",
+          "source": "galah 设计目标（动态响应任意请求）",
+          "verified": "source-only"
+        },
+        {
+          "id": "galah-header-inconsistent",
+          "field": "behavior",
+          "match": "header_inconsistent",
+          "pattern": "",
+          "weight": 0.3,
+          "evidence": "LLM 生成的 Server/Date/Content-Type 组合与真实中间件不一致",
+          "source": "galah README（非标准响应）",
+          "verified": "source-only"
+        },
+        {
+          "id": "galah-cache-speedup",
+          "field": "behavior",
+          "match": "cache_speedup",
+          "pattern": "",
+          "weight": 0.35,
+          "evidence": "同一请求第二次显著变快：首次 LLM 生成、后续命中缓存（Galah 按端口缓存）",
+          "source": "galah README（响应缓存）",
+          "verified": "live"
+        },
+        {
+          "id": "galah-latency-bimodal",
+          "field": "behavior",
+          "match": "latency_bimodal",
+          "pattern": "",
+          "weight": 0.3,
+          "evidence": "同一服务的响应时延呈双峰：命中缓存毫秒级、未命中数百毫秒以上",
+          "source": "galah 缓存 + LLM 生成",
+          "verified": "live"
+        }
+      ]
+    },
+    {
+      "product": "beelzebub",
+      "category": "llm-multi-protocol",
+      "homepage": "https://github.com/mariocandela/beelzebub",
+      "rules": [
+        {
+          "id": "beelzebub-command-set-narrow",
+          "field": "behavior",
+          "match": "command_whitelist",
+          "pattern": "",
+          "weight": 0.25,
+          "evidence": "LLM 蜜罐对未训练命令给出一致性极高的'命令不存在'或语义泛化回复",
+          "source": "beelzebub 实现观察",
+          "verified": "source-only"
+        }
+      ]
+    },
+    {
+      "product": "honey-ai",
+      "category": "local-llm",
+      "homepage": "https://github.com/tecxx/honey-ai",
+      "rules": [
+        {
+          "id": "honeyai-local-model-latency",
+          "field": "behavior",
+          "match": "latency_high",
+          "pattern": "1200",
+          "weight": 0.3,
+          "evidence": "本地小模型推理延迟高且方差大",
+          "source": "honey-ai 设计（本地 LLM 模拟服务）",
+          "verified": "source-only"
+        }
+      ]
+    }
+  ]
+}

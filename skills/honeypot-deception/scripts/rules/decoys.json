@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "note": "诱饵与 canary token：不一定是蜜罐主机，但一定是有人在钓鱼。",
+  "products": [
+    {
+      "product": "canarytokens",
+      "category": "decoy",
+      "homepage": "https://github.com/thinkst/canarytokens",
+      "rules": [
+        {
+          "id": "canarytokens-domain",
+          "field": "http_body",
+          "match": "regex",
+          "pattern": "canarytokens\\.(com|org)|canarytokens\\.thinkst\\.com",
+          "weight": 0.85,
+          "evidence": "响应或文件中出现 canarytokens 官方域名：这是诱饵 token",
+          "source": "canarytokens 官方",
+          "verified": "source-only"
+        },
+        {
+          "id": "canarytokens-dns-callback",
+          "field": "credential",
+          "match": "regex",
+          "pattern": "[a-z0-9]{16,}\\.(canarytokens|oast|oastify|burpcollaborator|interact)[a-z0-9.]*",
+          "weight": 0.5,
+          "evidence": "文件/凭据中包含唯一随机子域或带外回连域名，一旦访问即告警",
+          "source": "canarytokens 工作机制",
+          "verified": "source-only"
+        }
+      ]
+    }
+  ]
+}

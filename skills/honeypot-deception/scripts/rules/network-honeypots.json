@@ -1,0 +1,171 @@
+{
+  "schema": 1,
+  "note": "网络型蜜罐的产品指纹。verified=source-only 表示来自源码/默认配置，未在本机跑起来。",
+  "products": [
+    {
+      "product": "cowrie",
+      "category": "ssh-telnet",
+      "homepage": "https://github.com/cowrie/cowrie",
+      "rules": [
+        {
+          "id": "cowrie-ssh-banner-old-openssh",
+          "field": "banner",
+          "match": "regex",
+          "pattern": "SSH-2\\.0-OpenSSH_[4-6]\\.[0-9]",
+          "weight": 0.45,
+          "evidence": "Cowrie 默认伪装成 OpenSSH 4.x-6.x 老版本（默认配置可改）",
+          "source": "cowrie 默认 honeypot.cfg / docs",
+          "verified": "source-only"
+        },
+        {
+          "id": "cowrie-ssh-banner-debian-deb12u3",
+          "field": "banner",
+          "match": "regex",
+          "pattern": "SSH-2\\.0-OpenSSH_9\\.2p1 Debian-2\\+deb12u3",
+          "weight": 0.35,
+          "evidence": "Cowrie 2.5.0 默认 SSH banner（实测：本机 WSL 运行 Cowrie 得到此串）",
+          "source": "本机实测 Cowrie 2.5.0",
+          "verified": "live"
+        },
+        {
+          "id": "cowrie-legacy-kex-modern-banner",
+          "field": "ssh_kex",
+          "match": "regex",
+          "pattern": "3des-cbc|cast128-cbc|diffie-hellman-group14-sha1",
+          "weight": 0.55,
+          "evidence": "banner 声称 OpenSSH 9.2，但 KEX/加密套件仍提供 3des-cbc / cast128-cbc / group14-sha1——真实 OpenSSH 9.2 默认已禁用这些算法，是 Twisted Conch 实现的指纹",
+          "source": "本机实测 Cowrie 2.5.0 + OpenSSH 9.2 默认算法集对比",
+          "verified": "live"
+        },
+        {
+          "id": "cowrie-default-hostname-svr04",
+          "field": "banner",
+          "match": "contains",
+          "pattern": "svr04",
+          "weight": 0.7,
+          "evidence": "svr04 是 Cowrie 假文件系统默认主机名",
+          "source": "cowrie share 默认 fs pickle",
+          "verified": "source-only"
+        },
+        {
+          "id": "cowrie-ssh-kex-limited",
+          "field": "ssh_kex",
+          "match": "regex",
+          "pattern": "diffie-hellman-group1-sha1",
+          "weight": 0.3,
+          "evidence": "老版本 KEX 列表常见于 Cowrie/Twisted 实现",
+          "source": "cowrie issues",
+          "verified": "source-only"
+        }
+      ]
+    },
+    {
+      "product": "opencanary",
+      "category": "multi-protocol",
+      "homepage": "https://github.com/thinkst/opencanary",
+      "rules": [
+        {
+          "id": "opencanary-port-fanout",
+          "field": "port_set",
+          "match": "count_gte",
+          "pattern": "6",
+          "weight": 0.4,
+          "evidence": "单机同时开放 6+ 个不相干服务端口（21/22/23/80/3306/6379）是 OpenCanary 典型部署",
+          "source": "opencanary 默认 opencanary.conf",
+          "verified": "source-only"
+        },
+        {
+          "id": "opencanary-ftp-banner",
+          "field": "banner",
+          "match": "regex",
+          "pattern": "220 \\(vsFTPd 3\\.0\\.3\\)",
+          "weight": 0.35,
+          "evidence": "OpenCanary FTP 模块默认 banner",
+          "source": "opencanary ftp.py",
+          "verified": "source-only"
+        }
+      ]
+    },
+    {
+      "product": "dionaea",
+      "category": "malware-capture",
+      "homepage": "https://github.com/DinoTools/dionaea",
+      "rules": [
+        {
+          "id": "dionaea-default-ports",
+          "field": "port_set",
+          "match": "subset",
+          "pattern": "21,42,80,135,443,445,1433,3306",
+          "weight": 0.45,
+          "evidence": "Dionaea 默认监听端口集合高度特征化（含 42 端口）",
+          "source": "dionaea dionaea.conf default",
+          "verified": "source-only"
+        },
+        {
+          "id": "dionaea-smb-banner",
+          "field": "banner",
+          "match": "regex",
+          "pattern": "SMB|NT LM 0\\.12",
+          "weight": 0.2,
+          "evidence": "SMB 协商响应可作为辅助判据，单独不足以定性",
+          "source": "dionaea smb module",
+          "verified": "source-only"
+        }
+      ]
+    },
+    {
+      "product": "conpot",
+      "category": "ics-scada",
+      "homepage": "https://github.com/mushorg/conpot",
+      "rules": [
+        {
+          "id": "conpot-ics-ports",
+          "field": "port_set",
+          "match": "subset",
+          "pattern": "102,161,502,623,1025",
+          "weight": 0.5,
+          "evidence": "S7(102)/Modbus(502)/SNMP(161) 同时出现是 Conpot 默认模板",
+          "source": "conpot templates/default",
+          "verified": "source-only"
+        },
+        {
+          "id": "conpot-siemens-banner",
+          "field": "http_body",
+          "match": "regex",
+          "pattern": "Siemens|SIMATIC|S7-300|S7-1200",
+          "weight": 0.3,
+          "evidence": "Conpot 默认模板伪装成 Siemens S7 PLC",
+          "source": "conpot templates/default",
+          "verified": "source-only"
+        }
+      ]
+    },
+    {
+      "product": "tpot",
+      "category": "platform",
+      "homepage": "https://github.com/telekom-security/tpotce",
+      "rules": [
+        {
+          "id": "tpot-web-ui-port",
+          "field": "port_set",
+          "match": "contains",
+          "pattern": "64297",
+          "weight": 0.55,
+          "evidence": "T-Pot 管理界面默认端口 64297",
+          "source": "tpotce docs",
+          "verified": "source-only"
+        },
+        {
+          "id": "tpot-massive-port-fanout",
+          "field": "port_set",
+          "match": "count_gte",
+          "pattern": "12",
+          "weight": 0.35,
+          "evidence": "T-Pot 聚合多容器蜜罐，单 IP 开放端口数异常多",
+          "source": "tpotce 架构",
+          "verified": "source-only"
+        }
+      ]
+    }
+  ]
+}

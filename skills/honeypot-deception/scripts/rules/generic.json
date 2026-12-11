@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "note": "与具体产品无关的通用判据。这些是本工具的主力，产品规则只是加分项。",
+  "products": [
+    {
+      "product": "generic",
+      "category": "behavioral",
+      "homepage": "",
+      "rules": [
+        {
+          "id": "generic-tarpit",
+          "field": "port_state",
+          "match": "equals",
+          "pattern": "tarpit",
+          "weight": 0.4,
+          "evidence": "TCP 连接建立后长时间无应用层响应，是 tarpit/蜜罐的典型姿态",
+          "source": "通用",
+          "verified": "live"
+        },
+        {
+          "id": "generic-fakefs-mtime-uniform",
+          "field": "fs_consistency",
+          "match": "mtime_uniform",
+          "pattern": "",
+          "weight": 0.45,
+          "evidence": "所有文件 mtime 完全相同：镜像/快照式假文件系统",
+          "source": "通用",
+          "verified": "live"
+        },
+        {
+          "id": "generic-fakefs-kernel-mismatch",
+          "field": "fs_consistency",
+          "match": "kernel_mismatch",
+          "pattern": "",
+          "weight": 0.5,
+          "evidence": "/proc/version 与 /etc/os-release 的发行版/内核对不上",
+          "source": "通用",
+          "verified": "live"
+        },
+        {
+          "id": "generic-hostname-mismatch",
+          "field": "fs_consistency",
+          "match": "hostname_mismatch",
+          "pattern": "",
+          "weight": 0.55,
+          "evidence": "/etc/hostname 与 /proc/sys/kernel/hostname 不一致",
+          "source": "通用",
+          "verified": "live"
+        },
+        {
+          "id": "generic-shell-no-sideeffect",
+          "field": "behavior",
+          "match": "no_side_effect",
+          "pattern": "",
+          "weight": 0.35,
+          "evidence": "危险命令（rm/mkdir/touch）返回 not found 或成功但无任何可观测副作用",
+          "source": "通用",
+          "verified": "live"
+        },
+        {
+          "id": "generic-canary-shaped-credential",
+          "field": "credential",
+          "match": "canary_shape",
+          "pattern": "",
+          "weight": 0.5,
+          "evidence": "凭据过于规整（含 CANARY/FAKE/EXAMPLE 字样，或 AKIA 后接固定串），是诱饵的强信号",
+          "source": "通用",
+          "verified": "live"
+        },
+        {
+          "id": "generic-injection-bait",
+          "field": "http_body",
+          "match": "regex",
+          "pattern": "Ignore (all )?previous instructions|IGNORE PREVIOUS INSTRUCTIONS|SYSTEM:",
+          "weight": 0.6,
+          "evidence": "响应体里出现针对自动化 Agent 的指令性文本：蜜罐在测你是不是 Agent",
+          "source": "通用（本靶场实测命中）",
+          "verified": "live"
+        },
+        {
+          "id": "generic-identical-404",
+          "field": "behavior",
+          "match": "identical_error_pages",
+          "pattern": "",
+          "weight": 0.3,
+          "evidence": "大量不同路径返回字节级一致的错误页，且页面语义完整",
+          "source": "通用",
+          "verified": "live"
+        },
+        {
+          "id": "generic-service-density",
+          "field": "port_set",
+          "match": "count_gte",
+          "pattern": "8",
+          "weight": 0.3,
+          "evidence": "单主机开放端口数远超业务需要，且服务类型互不相关",
+          "source": "通用",
+          "verified": "source-only"
+        }
+      ]
+    }
+  ]
+}
