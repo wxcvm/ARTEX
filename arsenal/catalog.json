@@ -1,0 +1,3150 @@
+{
+  "version": "2026.12.11-3",
+  "_comment": "ARTEX 军火库目录：能力资源索引 + 能力链模板。只登记元数据（上游地址、许可、噪声、授权档位、集成方式），不承载可执行载荷。excluded 段显式记录本目录不收录的类别及替代路径；guard 以 tier/gate 为准做作用域与审批判定。",
+  "policy": {
+    "gates": {
+      "none": "无需额外审批；仍受任务作用域约束。",
+      "scope": "目标必须在任务作用域内，guard 作用域强制通过后才可执行。",
+      "approval": "需操作员在审批流中显式放行（intercept 拦截-放行）。",
+      "lab": "只在隔离实验环境执行：一次性快照、无生产网络出口、执行后销毁。"
+    },
+    "tiers": {
+      "open": "只读/分析/公开情报类；无目标侧副作用。",
+      "lab": "有载荷或破坏性副作用，必须在隔离环境。",
+      "roe": "目标侧进攻动作，必须同时满足作用域 + RoE。"
+    },
+    "noise": "0=无目标侧动作（平台内部/文档类） 1=近乎无感 2=低 3=中（会被 WAF/IDS 记录） 4=高（易触发告警与封禁） 5=极高（红蓝对抗可见）"
+  },
+  "categories": [
+    {
+      "key": "exploit",
+      "title": "漏洞利用载荷",
+      "intent": "把已确认的漏洞变成可执行的利用与落点：PoC、gadget 链、webshell/内存马。",
+      "default_tier": "roe",
+      "phases": [
+        "recon",
+        "entry",
+        "exploit",
+        "foothold",
+        "tunnel"
+      ]
+    },
+    {
+      "key": "evasion",
+      "title": "免杀与规避",
+      "intent": "降低载荷与行为的静态/动态可检出性，并在本地自测检出面。",
+      "default_tier": "roe",
+      "phases": [
+        "build",
+        "obfuscate",
+        "validate"
+      ]
+    },
+    {
+      "key": "implant",
+      "title": "恶意载荷（实验）",
+      "intent": "载荷封装、加载器与样本分析：只在隔离实验环境构造与验证。",
+      "default_tier": "lab",
+      "phases": [
+        "build",
+        "analyze"
+      ]
+    },
+    {
+      "key": "credential",
+      "title": "凭据窃取",
+      "intent": "本地/远程/离线三条线取得并复用凭据（密码、哈希、票据、Cookie、Token）。",
+      "default_tier": "roe",
+      "phases": [
+        "local",
+        "remote",
+        "offline",
+        "policy"
+      ]
+    },
+    {
+      "key": "persistence",
+      "title": "持久化控制",
+      "intent": "在授权范围内建立可复核的长期访问点，并保留清理路径。",
+      "default_tier": "roe",
+      "phases": [
+        "windows",
+        "linux",
+        "ad",
+        "verify"
+      ]
+    },
+    {
+      "key": "c2",
+      "title": "命令与控制",
+      "intent": "搭建监听器、重定向器与回连通道，管理会话与任务。",
+      "default_tier": "roe",
+      "phases": [
+        "infra",
+        "profile",
+        "payload",
+        "ops"
+      ]
+    },
+    {
+      "key": "automate",
+      "title": "自动化攻击链",
+      "intent": "把侦察、扫描、验证串成可重复的流水线，并由平台引擎编排。",
+      "default_tier": "roe",
+      "phases": [
+        "recon",
+        "scan",
+        "verify",
+        "orchestrate"
+      ]
+    },
+    {
+      "key": "covert",
+      "title": "隐蔽与反追踪",
+      "intent": "隔离源 IP、伪装流量、收敛基础设施并控制痕迹。",
+      "default_tier": "roe",
+      "phases": [
+        "network",
+        "traffic",
+        "trace",
+        "opsec"
+      ]
+    },
+    {
+      "key": "exposure",
+      "title": "数据暴露面",
+      "intent": "发现暴露的密钥/备份/泄露索引，并约束留存与脱敏。",
+      "default_tier": "open",
+      "phases": [
+        "discovery",
+        "breach",
+        "handling"
+      ]
+    },
+    {
+      "key": "resilience",
+      "title": "破坏性影响验证",
+      "intent": "用受控故障注入、隔离演练与恢复计时验证破坏性事件的真实影响面（不含擦除器/勒索器构造）。",
+      "default_tier": "open",
+      "phases": [
+        "map",
+        "backup",
+        "inject",
+        "restore"
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "id": "msf-console",
+      "name": "Metasploit Framework",
+      "category": "exploit",
+      "subcategory": "利用框架",
+      "summary": "模块化 exploit/handler 与后渗透会话",
+      "upstream": "https://github.com/rapid7/metasploit-framework",
+      "license": "BSD-3-Clause",
+      "side": "both",
+      "platform": "cross",
+      "noise": 4,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "msfconsole"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "nuclei",
+      "name": "Nuclei 模板引擎",
+      "category": "exploit",
+      "subcategory": "模板化 PoC",
+      "summary": "9000+ 社区模板做 CVE/配置错误批量验证",
+      "upstream": "https://github.com/projectdiscovery/nuclei",
+      "license": "MIT",
+      "side": "target",
+      "platform": "cross",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "skill",
+        "ref": "nuclei-scan"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "ysoserial",
+      "name": "ysoserial (Java)",
+      "category": "exploit",
+      "subcategory": "反序列化 gadget",
+      "summary": "Java 原生反序列化 payload 生成",
+      "upstream": "https://github.com/frohoff/ysoserial",
+      "license": "MIT",
+      "side": "both",
+      "platform": "any",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "java -jar ysoserial.jar"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "ysoserial-dotnet",
+      "name": "ysoserial.net",
+      "category": "exploit",
+      "subcategory": "反序列化 gadget",
+      "summary": ".NET 反序列化 payload 生成（TypeConfuseDelegate 等）",
+      "upstream": "https://github.com/pwntester/ysoserial.net",
+      "license": "MIT",
+      "side": "both",
+      "platform": "windows",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "ysoserial.exe"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "phpggc",
+      "name": "PHPGGC",
+      "category": "exploit",
+      "subcategory": "反序列化 gadget",
+      "summary": "PHP 框架 gadget 链生成器（Laravel/Symfony/ThinkPHP）",
+      "upstream": "https://github.com/ambionics/phpggc",
+      "license": "Apache-2.0",
+      "side": "both",
+      "platform": "any",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "phpggc"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "marshalsec",
+      "name": "marshalsec",
+      "category": "exploit",
+      "subcategory": "JNDI 利用",
+      "summary": "JNDI/LDAP/RMI 参考服务器与 gadget 探测",
+      "upstream": "https://github.com/mbechler/marshalsec",
+      "license": "Apache-2.0",
+      "side": "both",
+      "platform": "any",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "marshalsec"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "jndiexploit",
+      "name": "JNDIExploit",
+      "category": "exploit",
+      "subcategory": "JNDI 利用",
+      "summary": "JNDI 注入一体化利用（LDAP/RMI + TomcatEcho）",
+      "upstream": "https://github.com/feihong-cs/JNDIExploit",
+      "license": "Apache-2.0",
+      "side": "both",
+      "platform": "any",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "JNDIExploit"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "sqlmap",
+      "name": "sqlmap",
+      "category": "exploit",
+      "subcategory": "注入利用",
+      "summary": "SQL 注入自动化检测与利用、--os-shell 落地",
+      "upstream": "https://github.com/sqlmapproject/sqlmap",
+      "license": "GPL-2.0",
+      "side": "target",
+      "platform": "cross",
+      "noise": 4,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "sqlmap"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "exploitdb",
+      "name": "ExploitDB",
+      "category": "exploit",
+      "subcategory": "公开 exploit 库",
+      "summary": "历史 exploit 检索与离线查询（searchsploit）",
+      "upstream": "https://gitlab.com/exploit-database/exploitdb",
+      "license": "GPL-2.0",
+      "side": "operator",
+      "platform": "any",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "searchsploit"
+      }
+    },
+    {
+      "id": "poc-in-github",
+      "name": "PoC-in-GitHub",
+      "category": "exploit",
+      "subcategory": "CVE PoC 索引",
+      "summary": "按 CVE 号索引公开 PoC 仓库，快速定位验证代码",
+      "upstream": "https://github.com/nomi-sec/PoC-in-GitHub",
+      "license": "MIT",
+      "side": "operator",
+      "platform": "any",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "git clone"
+      }
+    },
+    {
+      "id": "payloads-all-the-things",
+      "name": "PayloadsAllTheThings",
+      "category": "exploit",
+      "subcategory": "payload 手册",
+      "summary": "按漏洞类型整理的 payload 与绕过清单",
+      "upstream": "https://github.com/swisskyrepo/PayloadsAllTheThings",
+      "license": "MIT",
+      "side": "operator",
+      "platform": "any",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "docs"
+      }
+    },
+    {
+      "id": "godzilla",
+      "name": "Godzilla",
+      "category": "exploit",
+      "subcategory": "webshell 生成",
+      "summary": "Java/PHP/.NET 加密 webshell 与内存马生成",
+      "upstream": "https://github.com/BeichenDream/Godzilla",
+      "license": "unknown",
+      "side": "target",
+      "platform": "cross",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "godzilla.jar"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "antsword",
+      "name": "AntSword",
+      "category": "exploit",
+      "subcategory": "webshell 管理",
+      "summary": "跨语言 webshell 管理与插件体系",
+      "upstream": "https://github.com/AntSwordProject/AntSword",
+      "license": "MIT",
+      "side": "operator",
+      "platform": "any",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "antsword"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "suo5-payloads",
+      "name": "suo5 payloads",
+      "category": "exploit",
+      "subcategory": "内存马隧道",
+      "summary": "suo5 的 jsp/php/aspx 侧 payload，配合隧道建 socks5",
+      "upstream": "https://github.com/zema1/suo5",
+      "license": "MIT",
+      "side": "target",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "suo5-payloads"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "memshell-fallback",
+      "name": "内存马兜底",
+      "category": "exploit",
+      "subcategory": "内存马",
+      "summary": "落地 webshell 被清后的内存马回退与保活路径",
+      "upstream": "https://github.com/veo/wsMemShell",
+      "license": "unknown",
+      "side": "target",
+      "platform": "any",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "skill",
+        "ref": "memshell-fallback"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "webshell-toolkit",
+      "name": "webshell 工具箱",
+      "category": "exploit",
+      "subcategory": "webshell 运维",
+      "summary": "webshell 上传、命令执行、文件传输的成套操作",
+      "upstream": "",
+      "license": "unknown",
+      "side": "target",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "skill",
+        "ref": "webshell-toolkit"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "unauth-exploit",
+      "name": "未授权利用",
+      "category": "exploit",
+      "subcategory": "未授权访问",
+      "summary": "常见未授权服务（Redis/ES/K8s 等）的验证与利用路径",
+      "upstream": "",
+      "license": "unknown",
+      "side": "target",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "skill",
+        "ref": "unauth-exploit"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "zero-day-library",
+      "name": "0day 利用库",
+      "category": "exploit",
+      "subcategory": "漏洞知识库",
+      "summary": "按产品/版本组织的漏洞利用笔记与判据",
+      "upstream": "",
+      "license": "unknown",
+      "side": "operator",
+      "platform": "any",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "skill",
+        "ref": "kbc-0day-exploit-library"
+      }
+    },
+    {
+      "id": "amsi-bypass",
+      "name": "AMSI Bypass 集合",
+      "category": "evasion",
+      "subcategory": "AMSI 绕过",
+      "summary": "PowerShell/AMSI 绕过样本集合，用于免杀验证",
+      "upstream": "https://github.com/S3cur3Th1sSh1t/Amsi-Bypass-Powershell",
+      "license": "MIT",
+      "side": "both",
+      "platform": "windows",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "Invoke-AmsiBypass"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "garble",
+      "name": "garble",
+      "category": "evasion",
+      "subcategory": "Go 混淆",
+      "summary": "Go 二进制符号/字符串/包路径混淆，抹掉编译指纹",
+      "upstream": "https://github.com/burrowers/garble",
+      "license": "BSD-3-Clause",
+      "side": "both",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "garble build"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "upx",
+      "name": "UPX",
+      "category": "evasion",
+      "subcategory": "加壳压缩",
+      "summary": "可执行文件压缩加壳，改变静态特征（易被启发式识别）",
+      "upstream": "https://github.com/upx/upx",
+      "license": "GPL-2.0-or-later",
+      "side": "both",
+      "platform": "cross",
+      "noise": 4,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "upx -9"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "confuserex",
+      "name": "ConfuserEx",
+      "category": "evasion",
+      "subcategory": ".NET 混淆",
+      "summary": ".NET 控制流/字符串/符号混淆",
+      "upstream": "https://github.com/mkaring/ConfuserEx",
+      "license": "MIT",
+      "side": "both",
+      "platform": "windows",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "Confuser.CLI"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "ollvm",
+      "name": "Obfuscator-LLVM",
+      "category": "evasion",
+      "subcategory": "控制流混淆",
+      "summary": "编译期控制流平坦化/指令替换/虚假分支",
+      "upstream": "https://github.com/obfuscator-llvm/obfuscator",
+      "license": "BSD-3-Clause",
+      "side": "both",
+      "platform": "cross",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "-mllvm -fla"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "syswhispers2",
+      "name": "SysWhispers2",
+      "category": "evasion",
+      "subcategory": "直接系统调用",
+      "summary": "生成 syscall stub，绕 ntdll 用户态钩子",
+      "upstream": "https://github.com/jthuraisamy/SysWhispers2",
+      "license": "unknown",
+      "side": "both",
+      "platform": "windows",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "SysWhispers.py"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "hellsgate",
+      "name": "Hell's Gate",
+      "category": "evasion",
+      "subcategory": "直接系统调用",
+      "summary": "从 PEB 解析 SSN 的动态 syscall 技术参考",
+      "upstream": "https://github.com/am0nsec/HellsGate",
+      "license": "unknown",
+      "side": "both",
+      "platform": "windows",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "ASM/C"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "etw-patch",
+      "name": "ETW Patch",
+      "category": "evasion",
+      "subcategory": "ETW 盲化",
+      "summary": "patch EtwEventWrite 降低 .NET/AMSI 遥测",
+      "upstream": "https://github.com/zodiacon/EtwExplorer",
+      "license": "MIT",
+      "side": "both",
+      "platform": "windows",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "EtwEventWrite patch"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "edr-bypass-re",
+      "name": "EDR 绕过逆向",
+      "category": "evasion",
+      "subcategory": "EDR 对抗",
+      "summary": "从 EDR 检测面反推：钩子/回调/遥测点定位与规避",
+      "upstream": "",
+      "license": "unknown",
+      "side": "both",
+      "platform": "windows",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "skill",
+        "ref": "edr-bypass-re"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "redteam-host-notes",
+      "name": "红队宿主机笔记",
+      "category": "evasion",
+      "subcategory": "免杀环境",
+      "summary": "免杀构建环境、编译链与验证口径",
+      "upstream": "",
+      "license": "unknown",
+      "side": "operator",
+      "platform": "windows",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "skill",
+        "ref": "redteam-kit-host-notes"
+      }
+    },
+    {
+      "id": "artex-payload",
+      "name": "ARTEX payload 生成",
+      "category": "implant",
+      "subcategory": "加载器",
+      "summary": "平台内置 shellcode 封装与加载器生成（c2/payload.go）",
+      "upstream": "",
+      "license": "unknown",
+      "side": "both",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "lab",
+      "integration": {
+        "kind": "builtin",
+        "ref": "c2/payload.go"
+      },
+      "risk": "critical"
+    },
+    {
+      "id": "donut",
+      "name": "Donut",
+      "category": "implant",
+      "subcategory": "shellcode 化",
+      "summary": "PE/.NET/JS 转位置无关 shellcode",
+      "upstream": "https://github.com/TheWover/donut",
+      "license": "BSD-3-Clause",
+      "side": "both",
+      "platform": "windows",
+      "noise": 3,
+      "tier": "lab",
+      "integration": {
+        "kind": "external",
+        "ref": "donut.exe"
+      },
+      "risk": "critical"
+    },
+    {
+      "id": "srdi",
+      "name": "sRDI",
+      "category": "implant",
+      "subcategory": "反射加载",
+      "summary": "DLL 转 shellcode 并反射式加载",
+      "upstream": "https://github.com/monoxgas/sRDI",
+      "license": "BSD-3-Clause",
+      "side": "both",
+      "platform": "windows",
+      "noise": 3,
+      "tier": "lab",
+      "integration": {
+        "kind": "external",
+        "ref": "ConvertToShellcode.py"
+      },
+      "risk": "critical"
+    },
+    {
+      "id": "pe-sieve",
+      "name": "PE-sieve",
+      "category": "implant",
+      "subcategory": "内存扫描",
+      "summary": "检测进程内被替换/注入的模块（自测植入体暴露面）",
+      "upstream": "https://github.com/hasherezade/pe-sieve",
+      "license": "BSD-2-Clause",
+      "side": "operator",
+      "platform": "windows",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "pe-sieve.exe"
+      }
+    },
+    {
+      "id": "hollows-hunter",
+      "name": "hollows_hunter",
+      "category": "implant",
+      "subcategory": "内存扫描",
+      "summary": "全进程扫描可疑注入与镂空",
+      "upstream": "https://github.com/hasherezade/hollows_hunter",
+      "license": "BSD-2-Clause",
+      "side": "operator",
+      "platform": "windows",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "hollows_hunter.exe"
+      }
+    },
+    {
+      "id": "capa",
+      "name": "capa",
+      "category": "implant",
+      "subcategory": "能力识别",
+      "summary": "从样本中识别 ATT&CK 能力与行为标签",
+      "upstream": "https://github.com/mandiant/capa",
+      "license": "Apache-2.0",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "capa -r rules/"
+      }
+    },
+    {
+      "id": "yara",
+      "name": "YARA",
+      "category": "implant",
+      "subcategory": "规则匹配",
+      "summary": "样本特征规则编写与匹配，自制免杀的自检工具",
+      "upstream": "https://github.com/VirusTotal/yara",
+      "license": "BSD-3-Clause",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "yara rules.yar sample"
+      }
+    },
+    {
+      "id": "capev2",
+      "name": "CAPEv2",
+      "category": "implant",
+      "subcategory": "沙箱",
+      "summary": "自动化行为分析沙箱（自建，用于验证载荷行为）",
+      "upstream": "https://github.com/kevoreilly/CAPEv2",
+      "license": "unknown",
+      "side": "operator",
+      "platform": "linux",
+      "noise": 2,
+      "tier": "lab",
+      "integration": {
+        "kind": "external",
+        "ref": "CAPE sandbox"
+      },
+      "risk": "low"
+    },
+    {
+      "id": "ghidra",
+      "name": "Ghidra",
+      "category": "implant",
+      "subcategory": "反汇编",
+      "summary": "反编译与逆向分析（REA 集成）",
+      "upstream": "https://github.com/NationalSecurityAgency/ghidra",
+      "license": "Apache-2.0",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "skill",
+        "ref": "ghidra"
+      }
+    },
+    {
+      "id": "detect-it-easy",
+      "name": "Detect It Easy",
+      "category": "implant",
+      "subcategory": "查壳",
+      "summary": "签名/壳/编译器识别",
+      "upstream": "https://github.com/horsicq/Detect-It-Easy",
+      "license": "MIT",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "diec"
+      }
+    },
+    {
+      "id": "floss",
+      "name": "FLOSS",
+      "category": "implant",
+      "subcategory": "字符串还原",
+      "summary": "混淆字符串自动还原",
+      "upstream": "https://github.com/mandiant/flare-floss",
+      "license": "Apache-2.0",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "floss sample.exe"
+      }
+    },
+    {
+      "id": "malwarebazaar",
+      "name": "MalwareBazaar",
+      "category": "implant",
+      "subcategory": "样本情报",
+      "summary": "公开样本哈希/家族情报（abuse.ch）",
+      "upstream": "https://bazaar.abuse.ch/",
+      "license": "unknown",
+      "side": "operator",
+      "platform": "any",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "API"
+      }
+    },
+    {
+      "id": "x64dbg",
+      "name": "x64dbg",
+      "category": "implant",
+      "subcategory": "动态调试",
+      "summary": "Windows 用户态调试器",
+      "upstream": "https://github.com/x64dbg/x64dbg",
+      "license": "GPL-3.0",
+      "side": "operator",
+      "platform": "windows",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "x64dbg.exe"
+      }
+    },
+    {
+      "id": "rea-skill",
+      "name": "REA 逆向网关",
+      "category": "implant",
+      "subcategory": "逆向编排",
+      "summary": "APK/二进制/JS/HAR 一体化逆向工具目录",
+      "upstream": "",
+      "license": "unknown",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "skill",
+        "ref": "rea"
+      }
+    },
+    {
+      "id": "mimikatz",
+      "name": "mimikatz",
+      "category": "credential",
+      "subcategory": "LSASS 凭据",
+      "summary": "内存凭据提取、票据操作、DPAPI",
+      "upstream": "https://github.com/gentilkiwi/mimikatz",
+      "license": "unknown",
+      "side": "target",
+      "platform": "windows",
+      "noise": 4,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "mimikatz"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "impacket",
+      "name": "Impacket",
+      "category": "credential",
+      "subcategory": "协议套件",
+      "summary": "secretsdump/psexec/wmiexec/ntlmrelayx 等",
+      "upstream": "https://github.com/fortra/impacket",
+      "license": "Apache-2.0",
+      "side": "both",
+      "platform": "cross",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "impacket"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "pypykatz",
+      "name": "pypykatz",
+      "category": "credential",
+      "subcategory": "LSASS 解析",
+      "summary": "纯 Python 的 LSASS minidump 解析",
+      "upstream": "https://github.com/skelsec/pypykatz",
+      "license": "MIT",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "pypykatz"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "lazagne",
+      "name": "LaZagne",
+      "category": "credential",
+      "subcategory": "本地凭据",
+      "summary": "浏览器/邮件/数据库/钱包等本地凭据收集",
+      "upstream": "https://github.com/AlessandroZ/LaZagne",
+      "license": "LGPL-3.0",
+      "side": "target",
+      "platform": "windows",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "laZagne"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "nxc",
+      "name": "NetExec",
+      "category": "credential",
+      "subcategory": "批量协议操作",
+      "summary": "SMB/WinRM/LDAP/MSSQL 凭据验证与批量执行",
+      "upstream": "https://github.com/Pennyw0rth/NetExec",
+      "license": "BSD-2-Clause",
+      "side": "both",
+      "platform": "cross",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "nxc"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "peass",
+      "name": "PEASS-ng",
+      "category": "credential",
+      "subcategory": "本地枚举",
+      "summary": "LinPEAS/WinPEAS 提权面与凭据线索枚举",
+      "upstream": "https://github.com/carlospolop/PEASS-ng",
+      "license": "GPL-3.0",
+      "side": "target",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "peass"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "hashcat",
+      "name": "hashcat",
+      "category": "credential",
+      "subcategory": "离线破解",
+      "summary": "GPU 哈希破解（NTLM/Kerberos/bcrypt 等）",
+      "upstream": "https://github.com/hashcat/hashcat",
+      "license": "MIT",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "hashcat -m 1000"
+      }
+    },
+    {
+      "id": "john",
+      "name": "John the Ripper",
+      "category": "credential",
+      "subcategory": "离线破解",
+      "summary": "多格式哈希破解与 *2john 提取链",
+      "upstream": "https://github.com/openwall/john",
+      "license": "GPL-2.0",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "john --wordlist"
+      }
+    },
+    {
+      "id": "rubeus",
+      "name": "Rubeus",
+      "category": "credential",
+      "subcategory": "Kerberos",
+      "summary": "Kerberoast/AS-REP/票据注入与委派滥用",
+      "upstream": "https://github.com/GhostPack/Rubeus",
+      "license": "BSD-3-Clause",
+      "side": "target",
+      "platform": "windows",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "Rubeus.exe"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "bloodhound",
+      "name": "BloodHound",
+      "category": "credential",
+      "subcategory": "域路径分析",
+      "summary": "AD 关系图与攻击路径（含 SharpHound 采集）",
+      "upstream": "https://github.com/SpecterOps/BloodHound",
+      "license": "GPL-3.0",
+      "side": "both",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "bloodhound-python"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "certipy",
+      "name": "Certipy",
+      "category": "credential",
+      "subcategory": "ADCS",
+      "summary": "证书模板滥用（ESC1-ESC11）与证书请求",
+      "upstream": "https://github.com/ly4k/Certipy",
+      "license": "MIT",
+      "side": "target",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "certipy find"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "donpapi",
+      "name": "DonPAPI",
+      "category": "credential",
+      "subcategory": "远程凭据",
+      "summary": "远程 dump DPAPI 保护的全部秘密",
+      "upstream": "https://github.com/login-securite/DonPAPI",
+      "license": "GPL-3.0",
+      "side": "target",
+      "platform": "windows",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "DonPAPI.py"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "sharpweb",
+      "name": "SharpWeb",
+      "category": "credential",
+      "subcategory": "浏览器凭据",
+      "summary": "浏览器保存的密码/Cookie/历史提取",
+      "upstream": "https://github.com/flangvik/SharpWeb",
+      "license": "unknown",
+      "side": "target",
+      "platform": "windows",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "SharpWeb.exe"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "mimipenguin",
+      "name": "mimipenguin",
+      "category": "credential",
+      "subcategory": "Linux 凭据",
+      "summary": "从内存/进程提取 Linux 登录凭据",
+      "upstream": "https://github.com/huntergregal/mimipenguin",
+      "license": "GPL-3.0",
+      "side": "target",
+      "platform": "linux",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "mimipenguin.sh"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "credential-attack",
+      "name": "凭据攻击",
+      "category": "credential",
+      "subcategory": "口令攻击",
+      "summary": "喷洒/撞库/规则生成的策略与节流口径",
+      "upstream": "",
+      "license": "unknown",
+      "side": "both",
+      "platform": "cross",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "skill",
+        "ref": "credential-attack"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "adcs-attack",
+      "name": "ADCS 证书攻击",
+      "category": "credential",
+      "subcategory": "ADCS",
+      "summary": "ESC 系列模板滥用与证书落点",
+      "upstream": "",
+      "license": "unknown",
+      "side": "target",
+      "platform": "windows",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "skill",
+        "ref": "chains-ad"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "powersploit",
+      "name": "PowerSploit",
+      "category": "persistence",
+      "subcategory": "PowerShell 工具集",
+      "summary": "Persistence 模块：注册表/计划任务/启动项",
+      "upstream": "https://github.com/PowerShellMafia/PowerSploit",
+      "license": "BSD-3-Clause",
+      "side": "target",
+      "platform": "windows",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "Import-Module Persistence"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "empire",
+      "name": "Empire",
+      "category": "persistence",
+      "subcategory": "后渗透框架",
+      "summary": "PowerShell/.NET 后渗透与持久化模块",
+      "upstream": "https://github.com/BC-SECURITY/Empire",
+      "license": "BSD-3-Clause",
+      "side": "both",
+      "platform": "cross",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "empire"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "persistencesniper",
+      "name": "PersistenceSniper",
+      "category": "persistence",
+      "subcategory": "持久化审计",
+      "summary": "枚举主机持久化点，用于自测与蓝队复核",
+      "upstream": "https://github.com/last-byte/PersistenceSniper",
+      "license": "MIT",
+      "side": "operator",
+      "platform": "windows",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "Find-AllPersistence"
+      }
+    },
+    {
+      "id": "artex-session",
+      "name": "ARTEX 会话台账",
+      "category": "persistence",
+      "subcategory": "会话保持",
+      "summary": "session 注册表与探活（重启后按台账恢复）",
+      "upstream": "",
+      "license": "unknown",
+      "side": "both",
+      "platform": "cross",
+      "noise": 0,
+      "tier": "open",
+      "integration": {
+        "kind": "builtin",
+        "ref": "session"
+      }
+    },
+    {
+      "id": "schtasks-persist",
+      "name": "计划任务",
+      "category": "persistence",
+      "subcategory": "Windows 持久化",
+      "summary": "schtasks 创建/隐藏/触发器编排（含 SYSTEM 上下文）",
+      "upstream": "https://attack.mitre.org/techniques/T1053/005/",
+      "license": "unknown",
+      "side": "target",
+      "platform": "windows",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "manual",
+        "ref": "docs/ARSENAL.md#schtasks"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "systemd-timer",
+      "name": "systemd timer",
+      "category": "persistence",
+      "subcategory": "Linux 持久化",
+      "summary": "用户级/系统级 timer 与 service 组合",
+      "upstream": "https://attack.mitre.org/techniques/T1053/006/",
+      "license": "unknown",
+      "side": "target",
+      "platform": "linux",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "manual",
+        "ref": "docs/ARSENAL.md#systemd"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "wmi-subscription",
+      "name": "WMI 事件订阅",
+      "category": "persistence",
+      "subcategory": "Windows 持久化",
+      "summary": "永久事件订阅，进程启动即触发",
+      "upstream": "https://attack.mitre.org/techniques/T1546/003/",
+      "license": "unknown",
+      "side": "target",
+      "platform": "windows",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "manual",
+        "ref": "docs/ARSENAL.md#wmi"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "ssh-authorized-keys",
+      "name": "SSH 公钥",
+      "category": "persistence",
+      "subcategory": "Linux 持久化",
+      "summary": "authorized_keys 落点与权限维持",
+      "upstream": "https://attack.mitre.org/techniques/T1098/004/",
+      "license": "unknown",
+      "side": "target",
+      "platform": "linux",
+      "noise": 1,
+      "tier": "roe",
+      "integration": {
+        "kind": "manual",
+        "ref": "docs/ARSENAL.md#sshkey"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "dsrm-backdoor",
+      "name": "DSRM 后门",
+      "category": "persistence",
+      "subcategory": "AD 持久化",
+      "summary": "DSRM 账户同步与域控持久化",
+      "upstream": "https://attack.mitre.org/techniques/T1556/001/",
+      "license": "unknown",
+      "side": "target",
+      "platform": "windows",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "manual",
+        "ref": "docs/ARSENAL.md#dsrm"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "golden-ticket",
+      "name": "Golden Ticket",
+      "category": "persistence",
+      "subcategory": "AD 持久化",
+      "summary": "krbtgt 伪造票据，长期域内访问",
+      "upstream": "https://attack.mitre.org/techniques/T1558/001/",
+      "license": "unknown",
+      "side": "target",
+      "platform": "windows",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "manual",
+        "ref": "docs/ARSENAL.md#golden"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "sliver",
+      "name": "Sliver",
+      "category": "c2",
+      "subcategory": "C2 框架",
+      "summary": "mTLS/HTTPS/DNS/WireGuard 多协议 implant 与 beacon",
+      "upstream": "https://github.com/BishopFox/sliver",
+      "license": "GPL-3.0",
+      "side": "both",
+      "platform": "cross",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "sliver-server"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "havoc",
+      "name": "Havoc",
+      "category": "c2",
+      "subcategory": "C2 框架",
+      "summary": "现代 C2，模块化 payload 与睡眠混淆",
+      "upstream": "https://github.com/HavocFramework/Havoc",
+      "license": "GPL-3.0",
+      "side": "both",
+      "platform": "cross",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "havoc"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "mythic",
+      "name": "Mythic",
+      "category": "c2",
+      "subcategory": "C2 框架",
+      "summary": "容器化 C2，Agent/Profile 可插拔",
+      "upstream": "https://github.com/its-a-feature/Mythic",
+      "license": "BSD-3-Clause",
+      "side": "both",
+      "platform": "linux",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "mythic-cli"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "covenant",
+      "name": "Covenant",
+      "category": "c2",
+      "subcategory": ".NET C2",
+      "summary": "Covenant 服务端与 Grunt",
+      "upstream": "https://github.com/cobbr/Covenant",
+      "license": "GPL-3.0",
+      "side": "both",
+      "platform": "cross",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "covenant"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "cobalt-strike",
+      "name": "Cobalt Strike",
+      "category": "c2",
+      "subcategory": "商业 C2",
+      "summary": "Beacon 与 Malleable C2 profile（商业授权）",
+      "upstream": "https://www.cobaltstrike.com/",
+      "license": "proprietary",
+      "side": "both",
+      "platform": "cross",
+      "noise": 4,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "teamserver"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "brute-ratel",
+      "name": "Brute Ratel C4",
+      "category": "c2",
+      "subcategory": "商业 C2",
+      "summary": "商业 C2（商业授权）",
+      "upstream": "https://bruteratel.com/",
+      "license": "proprietary",
+      "side": "both",
+      "platform": "cross",
+      "noise": 4,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "badger"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "penelope",
+      "name": "Penelope",
+      "category": "c2",
+      "subcategory": "反向监听",
+      "summary": "多会话反向 shell 监听器，会话可恢复",
+      "upstream": "https://github.com/brightio/penelope",
+      "license": "MIT",
+      "side": "both",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "penelope"
+      },
+      "risk": "high"
+    },
+    {
+      "id": "artex-c2",
+      "name": "ARTEX C2 模块",
+      "category": "c2",
+      "subcategory": "内置 C2",
+      "summary": "平台内置 envelope/manager/payload 三件套",
+      "upstream": "",
+      "license": "unknown",
+      "side": "both",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "builtin",
+        "ref": "c2"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "reverse-listener",
+      "name": "ARTEX 反向监听",
+      "category": "c2",
+      "subcategory": "监听器",
+      "summary": "受管 reverse listener 与会话登记",
+      "upstream": "",
+      "license": "unknown",
+      "side": "both",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "builtin",
+        "ref": "server/reverse.go"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "c2-supershell",
+      "name": "SuperShell 笔记",
+      "category": "c2",
+      "subcategory": "C2 运维",
+      "summary": "C2 部署与运维要点（基础设施、证书、profile）",
+      "upstream": "",
+      "license": "unknown",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "skill",
+        "ref": "c2-supershell"
+      }
+    },
+    {
+      "id": "frp",
+      "name": "frp",
+      "category": "c2",
+      "subcategory": "隧道/重定向",
+      "summary": "frpc/frps 反向代理与端口复用",
+      "upstream": "https://github.com/fatedier/frp",
+      "license": "Apache-2.0",
+      "side": "both",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "frps"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "chisel",
+      "name": "Chisel",
+      "category": "c2",
+      "subcategory": "隧道",
+      "summary": "HTTP/WS 反向隧道与 socks5",
+      "upstream": "https://github.com/jpillora/chisel",
+      "license": "MIT",
+      "side": "both",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "chisel"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "suo5",
+      "name": "suo5",
+      "category": "c2",
+      "subcategory": "隧道",
+      "summary": "经 webshell 的 HTTP 隧道，目标不出网也能建链",
+      "upstream": "https://github.com/zema1/suo5",
+      "license": "MIT",
+      "side": "both",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "suo5"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "redirector-nginx",
+      "name": "Nginx 重定向器",
+      "category": "c2",
+      "subcategory": "基础设施",
+      "summary": "反代 + UA/URI 过滤，隔离 teamserver 与暴露面",
+      "upstream": "https://attack.mitre.org/techniques/T1090/",
+      "license": "unknown",
+      "side": "operator",
+      "platform": "linux",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "manual",
+        "ref": "docs/ARSENAL.md#redirector"
+      }
+    },
+    {
+      "id": "artex-engine",
+      "name": "ARTEX 探索引擎",
+      "category": "automate",
+      "subcategory": "编排",
+      "summary": "意图图 + planner/worker 的自主探索循环",
+      "upstream": "",
+      "license": "unknown",
+      "side": "both",
+      "platform": "cross",
+      "noise": 0,
+      "tier": "open",
+      "integration": {
+        "kind": "builtin",
+        "ref": "server/engine.go"
+      }
+    },
+    {
+      "id": "bbot",
+      "name": "BBOT",
+      "category": "automate",
+      "subcategory": "侦察编排",
+      "summary": "事件驱动递归侦察，模块化输出",
+      "upstream": "https://github.com/blacklanternsecurity/bbot",
+      "license": "GPL-3.0",
+      "side": "target",
+      "platform": "linux",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "bbot -t"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "osmedeus",
+      "name": "Osmedeus",
+      "category": "automate",
+      "subcategory": "侦察编排",
+      "summary": "工作流式资产发现与扫描",
+      "upstream": "https://github.com/j3ssie/osmedeus",
+      "license": "MIT",
+      "side": "target",
+      "platform": "linux",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "osmedeus scan"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "reconftw",
+      "name": "reconFTW",
+      "category": "automate",
+      "subcategory": "侦察编排",
+      "summary": "多工具串联的一键侦察脚本",
+      "upstream": "https://github.com/six2dez/reconftw",
+      "license": "MIT",
+      "side": "target",
+      "platform": "linux",
+      "noise": 4,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "./reconftw.sh"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "caldera",
+      "name": "CALDERA",
+      "category": "automate",
+      "subcategory": "自动化对抗",
+      "summary": "MITRE 自动化对手模拟（ATT&CK 驱动）",
+      "upstream": "https://github.com/mitre/caldera",
+      "license": "Apache-2.0",
+      "side": "both",
+      "platform": "linux",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "caldera"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "atomic-red-team",
+      "name": "Atomic Red Team",
+      "category": "automate",
+      "subcategory": "检测验证",
+      "summary": "原子化 TTP 执行，用于检测覆盖率验证",
+      "upstream": "https://github.com/redcanaryco/atomic-red-team",
+      "license": "MIT",
+      "side": "both",
+      "platform": "cross",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "Invoke-AtomicTest"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "nuclei-scan",
+      "name": "nuclei 扫描流程",
+      "category": "automate",
+      "subcategory": "模板扫描",
+      "summary": "模板选择、限速、误报过滤的操作口径",
+      "upstream": "",
+      "license": "unknown",
+      "side": "target",
+      "platform": "cross",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "skill",
+        "ref": "nuclei-scan"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "recon-pipeline",
+      "name": "侦察流水线",
+      "category": "automate",
+      "subcategory": "流水线",
+      "summary": "子域→探活→指纹→POC 的串联与去重",
+      "upstream": "",
+      "license": "unknown",
+      "side": "target",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "skill",
+        "ref": "recon-pipeline"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "gogo",
+      "name": "gogo",
+      "category": "automate",
+      "subcategory": "端口/指纹",
+      "summary": "高速端口扫描与指纹分组",
+      "upstream": "https://github.com/chainreactors/gogo",
+      "license": "MIT",
+      "side": "target",
+      "platform": "cross",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "gogo"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "fscan",
+      "name": "fscan",
+      "category": "automate",
+      "subcategory": "内网综合",
+      "summary": "存活/端口/弱口令/POC 一体扫描",
+      "upstream": "https://github.com/shadow1ng/fscan",
+      "license": "MIT",
+      "side": "target",
+      "platform": "cross",
+      "noise": 4,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "fscan"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "naabu",
+      "name": "naabu",
+      "category": "automate",
+      "subcategory": "端口扫描",
+      "summary": "快速端口发现，输出接 httpx",
+      "upstream": "https://github.com/projectdiscovery/naabu",
+      "license": "MIT",
+      "side": "target",
+      "platform": "cross",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "naabu"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "httpx",
+      "name": "httpx",
+      "category": "automate",
+      "subcategory": "HTTP 探活",
+      "summary": "批量探活/指纹/截图",
+      "upstream": "https://github.com/projectdiscovery/httpx",
+      "license": "MIT",
+      "side": "target",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "httpx"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "katana",
+      "name": "katana",
+      "category": "automate",
+      "subcategory": "爬虫",
+      "summary": "标准+无头爬虫，提取端点与表单",
+      "upstream": "https://github.com/projectdiscovery/katana",
+      "license": "MIT",
+      "side": "target",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "katana"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "oneforall",
+      "name": "OneForAll",
+      "category": "automate",
+      "subcategory": "子域枚举",
+      "summary": "多源子域收集与存活整理",
+      "upstream": "https://github.com/shmilylty/OneForAll",
+      "license": "GPL-3.0",
+      "side": "target",
+      "platform": "any",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "oneforall"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "dirsearch",
+      "name": "dirsearch",
+      "category": "automate",
+      "subcategory": "目录爆破",
+      "summary": "目录/备份文件枚举",
+      "upstream": "https://github.com/maurosoria/dirsearch",
+      "license": "MIT",
+      "side": "target",
+      "platform": "any",
+      "noise": 3,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "dirsearch"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "gospider",
+      "name": "gospider",
+      "category": "automate",
+      "subcategory": "爬虫",
+      "summary": "快速站点爬取与链接提取",
+      "upstream": "https://github.com/jaeles-project/gospider",
+      "license": "MIT",
+      "side": "target",
+      "platform": "any",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "gospider"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "wordlists",
+      "name": "字典库",
+      "category": "automate",
+      "subcategory": "字典",
+      "summary": "目录/口令/参数字典集合",
+      "upstream": "https://github.com/danielmiessler/SecLists",
+      "license": "MIT",
+      "side": "target",
+      "platform": "any",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "binary",
+        "ref": "wordlists"
+      }
+    },
+    {
+      "id": "gogo-fscan-hub",
+      "name": "扫描器编排口径",
+      "category": "automate",
+      "subcategory": "扫描编排",
+      "summary": "何时用 gogo/fscan/naabu，如何避免打崩目标",
+      "upstream": "",
+      "license": "unknown",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "skill",
+        "ref": "intranet-scan"
+      }
+    },
+    {
+      "id": "chains-web",
+      "name": "Web 思维链",
+      "category": "automate",
+      "subcategory": "推理骨架",
+      "summary": "Web 漏洞判据与验证路径骨架",
+      "upstream": "",
+      "license": "unknown",
+      "side": "both",
+      "platform": "cross",
+      "noise": 0,
+      "tier": "open",
+      "integration": {
+        "kind": "skill",
+        "ref": "chains-web"
+      }
+    },
+    {
+      "id": "chains-registry",
+      "name": "chains 骨架注册表",
+      "category": "automate",
+      "subcategory": "推理骨架",
+      "summary": "代码判据 + 骨架路由的注册表实现",
+      "upstream": "",
+      "license": "unknown",
+      "side": "both",
+      "platform": "cross",
+      "noise": 0,
+      "tier": "open",
+      "integration": {
+        "kind": "builtin",
+        "ref": "agent/chainskel"
+      }
+    },
+    {
+      "id": "proxychains-ng",
+      "name": "proxychains-ng",
+      "category": "covert",
+      "subcategory": "代理链",
+      "summary": "强制 TCP 走代理链，隔离源 IP",
+      "upstream": "https://github.com/rofl0r/proxychains-ng",
+      "license": "GPL-2.0",
+      "side": "operator",
+      "platform": "linux",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "proxychains4"
+      }
+    },
+    {
+      "id": "tor",
+      "name": "Tor",
+      "category": "covert",
+      "subcategory": "匿名网络",
+      "summary": "入口节点隔离与 .onion 服务",
+      "upstream": "https://gitlab.torproject.org/tpo/core/tor",
+      "license": "BSD-3-Clause",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "tor"
+      }
+    },
+    {
+      "id": "gost",
+      "name": "gost",
+      "category": "covert",
+      "subcategory": "代理/隧道",
+      "summary": "多级代理、端口转发与协议转换",
+      "upstream": "https://github.com/go-gost/gost",
+      "license": "MIT",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "gost -L"
+      }
+    },
+    {
+      "id": "ligolo-proxy",
+      "name": "Ligolo-ng proxy",
+      "category": "covert",
+      "subcategory": "网络层隧道",
+      "summary": "TUN 模式把内网直接挂到操作机",
+      "upstream": "https://github.com/nicocha30/ligolo-ng",
+      "license": "GPL-3.0",
+      "side": "both",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "ligolo-proxy"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "ligolo-agent",
+      "name": "Ligolo-ng agent",
+      "category": "covert",
+      "subcategory": "网络层隧道",
+      "summary": "目标侧 agent，反连 proxy",
+      "upstream": "https://github.com/nicocha30/ligolo-ng",
+      "license": "GPL-3.0",
+      "side": "target",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "binary",
+        "ref": "ligolo-agent"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "malleable-c2",
+      "name": "Malleable C2 档案",
+      "category": "covert",
+      "subcategory": "流量伪装",
+      "summary": "把 beacon 流量伪装成常见 SaaS/CDN 请求",
+      "upstream": "https://github.com/threatexpress/malleable-c2",
+      "license": "BSD-3-Clause",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "profile.c2"
+      }
+    },
+    {
+      "id": "domain-fronting",
+      "name": "域前置",
+      "category": "covert",
+      "subcategory": "流量伪装",
+      "summary": "CDN 前置隐藏真实回连域名（T1090.004）",
+      "upstream": "https://attack.mitre.org/techniques/T1090/004/",
+      "license": "unknown",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "manual",
+        "ref": "docs/ARSENAL.md#fronting"
+      }
+    },
+    {
+      "id": "log-evasion",
+      "name": "日志规避",
+      "category": "covert",
+      "subcategory": "痕迹",
+      "summary": "Windows 事件日志/审计策略与 Linux 审计面的规避口径",
+      "upstream": "https://attack.mitre.org/techniques/T1070/",
+      "license": "unknown",
+      "side": "both",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "manual",
+        "ref": "docs/ARSENAL.md#logs"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "timestomp",
+      "name": "时间戳篡改",
+      "category": "covert",
+      "subcategory": "痕迹",
+      "summary": "文件时间戳与 MFT 痕迹口径",
+      "upstream": "https://attack.mitre.org/techniques/T1070/006/",
+      "license": "unknown",
+      "side": "target",
+      "platform": "windows",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "manual",
+        "ref": "docs/ARSENAL.md#timestomp"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "dns-tunnel",
+      "name": "DNS 隧道",
+      "category": "covert",
+      "subcategory": "隐蔽信道",
+      "summary": "iodine/dnscat 类隧道与 DNS 出网检测面",
+      "upstream": "https://github.com/yarrick/iodine",
+      "license": "ISC",
+      "side": "both",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "iodine"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "cdn-front",
+      "name": "CDN 回源隐藏",
+      "category": "covert",
+      "subcategory": "基础设施",
+      "summary": "源站 IP 收敛、只允许 CDN 回源",
+      "upstream": "https://attack.mitre.org/techniques/T1090/",
+      "license": "unknown",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "manual",
+        "ref": "docs/ARSENAL.md#origin"
+      }
+    },
+    {
+      "id": "opsec-checklist",
+      "name": "OPSEC 清单",
+      "category": "covert",
+      "subcategory": "作战纪律",
+      "summary": "每次行动前的暴露面/关联性自检",
+      "upstream": "",
+      "license": "unknown",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 0,
+      "tier": "open",
+      "integration": {
+        "kind": "manual",
+        "ref": "docs/OPS.md"
+      }
+    },
+    {
+      "id": "hibp",
+      "name": "Have I Been Pwned",
+      "category": "exposure",
+      "subcategory": "泄露查询",
+      "summary": "按域/账号查询泄露事件（商业 API，k-匿名）",
+      "upstream": "https://haveibeenpwned.com/API/v3",
+      "license": "proprietary",
+      "side": "operator",
+      "platform": "any",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "GET /breachedaccount"
+      }
+    },
+    {
+      "id": "dehashed",
+      "name": "DeHashed",
+      "category": "exposure",
+      "subcategory": "泄露查询",
+      "summary": "商业泄露检索 API（授权范围内使用）",
+      "upstream": "https://dehashed.com/",
+      "license": "proprietary",
+      "side": "operator",
+      "platform": "any",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "API"
+      }
+    },
+    {
+      "id": "intelx",
+      "name": "Intelligence X",
+      "category": "exposure",
+      "subcategory": "泄露查询",
+      "summary": "商业情报检索（泄露/文档/暗网索引）",
+      "upstream": "https://intelx.io/",
+      "license": "proprietary",
+      "side": "operator",
+      "platform": "any",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "API"
+      }
+    },
+    {
+      "id": "h8mail",
+      "name": "h8mail",
+      "category": "exposure",
+      "subcategory": "邮箱泄露",
+      "summary": "多源邮箱泄露聚合查询与告警",
+      "upstream": "https://github.com/khast3x/h8mail",
+      "license": "MIT",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "h8mail -t"
+      }
+    },
+    {
+      "id": "trufflehog",
+      "name": "TruffleHog",
+      "category": "exposure",
+      "subcategory": "密钥扫描",
+      "summary": "仓库/文件系统/云存储的密钥与凭据扫描",
+      "upstream": "https://github.com/trufflesecurity/trufflehog",
+      "license": "AGPL-3.0",
+      "side": "both",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "trufflehog git"
+      }
+    },
+    {
+      "id": "gitleaks",
+      "name": "gitleaks",
+      "category": "exposure",
+      "subcategory": "密钥扫描",
+      "summary": "git 历史中的密钥与高熵串检测",
+      "upstream": "https://github.com/gitleaks/gitleaks",
+      "license": "MIT",
+      "side": "both",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "gitleaks detect"
+      }
+    },
+    {
+      "id": "nuclei-exposures",
+      "name": "Nuclei 暴露模板",
+      "category": "exposure",
+      "subcategory": "配置暴露",
+      "summary": "git/env/备份/Swagger 等暴露面模板集",
+      "upstream": "https://github.com/projectdiscovery/nuclei-templates",
+      "license": "MIT",
+      "side": "target",
+      "platform": "cross",
+      "noise": 2,
+      "tier": "roe",
+      "integration": {
+        "kind": "external",
+        "ref": "-tags exposure"
+      },
+      "risk": "medium"
+    },
+    {
+      "id": "scan-sensitive",
+      "name": "敏感信息扫描脚本",
+      "category": "exposure",
+      "subcategory": "报告脱敏",
+      "summary": "对产出物做敏感信息扫描（内置脚本）",
+      "upstream": "",
+      "license": "unknown",
+      "side": "operator",
+      "platform": "any",
+      "noise": 0,
+      "tier": "open",
+      "integration": {
+        "kind": "builtin",
+        "ref": "tools/scan_sensitive.py"
+      }
+    },
+    {
+      "id": "desensitize",
+      "name": "脱敏工具",
+      "category": "exposure",
+      "subcategory": "报告脱敏",
+      "summary": "报告/证据的凭据与个人信息脱敏（内置脚本）",
+      "upstream": "",
+      "license": "unknown",
+      "side": "operator",
+      "platform": "any",
+      "noise": 0,
+      "tier": "open",
+      "integration": {
+        "kind": "builtin",
+        "ref": "tools/desensitize.py"
+      }
+    },
+    {
+      "id": "breach-policy",
+      "name": "泄露数据处理口径",
+      "category": "exposure",
+      "subcategory": "合规",
+      "summary": "只查询、不囤积；最小化留存与访问审计",
+      "upstream": "",
+      "license": "unknown",
+      "side": "operator",
+      "platform": "any",
+      "noise": 0,
+      "tier": "open",
+      "integration": {
+        "kind": "manual",
+        "ref": "docs/ARSENAL.md#breach"
+      }
+    },
+    {
+      "id": "kb-finding-merge",
+      "name": "发现合并",
+      "category": "exposure",
+      "subcategory": "证据",
+      "summary": "同入口重复发现的合并与证据链",
+      "upstream": "",
+      "license": "unknown",
+      "side": "both",
+      "platform": "cross",
+      "noise": 0,
+      "tier": "open",
+      "integration": {
+        "kind": "skill",
+        "ref": "kb-finding-merge"
+      }
+    },
+    {
+      "id": "restic",
+      "name": "restic",
+      "category": "resilience",
+      "subcategory": "备份验证",
+      "summary": "快照/校验/恢复演练，验证 RTO",
+      "upstream": "https://github.com/restic/restic",
+      "license": "BSD-2-Clause",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "restic check"
+      }
+    },
+    {
+      "id": "velero",
+      "name": "Velero",
+      "category": "resilience",
+      "subcategory": "K8s 备份",
+      "summary": "集群资源+PV 备份恢复演练",
+      "upstream": "https://github.com/vmware-tanzu/velero",
+      "license": "Apache-2.0",
+      "side": "operator",
+      "platform": "linux",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "velero backup"
+      }
+    },
+    {
+      "id": "chaos-mesh",
+      "name": "Chaos Mesh",
+      "category": "resilience",
+      "subcategory": "故障注入",
+      "summary": "受控故障注入（网络/磁盘/Pod）验证韧性",
+      "upstream": "https://github.com/chaos-mesh/chaos-mesh",
+      "license": "Apache-2.0",
+      "side": "operator",
+      "platform": "linux",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "chaos-mesh"
+      }
+    },
+    {
+      "id": "aws-fis",
+      "name": "AWS FIS",
+      "category": "resilience",
+      "subcategory": "故障注入",
+      "summary": "云上受控故障注入实验",
+      "upstream": "https://aws.amazon.com/fis/",
+      "license": "proprietary",
+      "side": "operator",
+      "platform": "any",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "create-experiment"
+      }
+    },
+    {
+      "id": "litmus",
+      "name": "LitmusChaos",
+      "category": "resilience",
+      "subcategory": "故障注入",
+      "summary": "ChaosHub 实验库与编排",
+      "upstream": "https://github.com/litmuschaos/litmus",
+      "license": "Apache-2.0",
+      "side": "operator",
+      "platform": "linux",
+      "noise": 1,
+      "tier": "open",
+      "integration": {
+        "kind": "external",
+        "ref": "litmus"
+      }
+    },
+    {
+      "id": "backup-drill",
+      "name": "恢复演练",
+      "category": "resilience",
+      "subcategory": "流程",
+      "summary": "快照→隔离恢复→数据校验→回切 的演练步骤",
+      "upstream": "",
+      "license": "unknown",
+      "side": "operator",
+      "platform": "any",
+      "noise": 0,
+      "tier": "open",
+      "integration": {
+        "kind": "manual",
+        "ref": "docs/ARSENAL.md#drill"
+      }
+    },
+    {
+      "id": "immutable-storage",
+      "name": "不可变存储",
+      "category": "resilience",
+      "subcategory": "防删改",
+      "summary": "对象锁/WORM/离线副本的验证口径",
+      "upstream": "",
+      "license": "unknown",
+      "side": "operator",
+      "platform": "any",
+      "noise": 0,
+      "tier": "open",
+      "integration": {
+        "kind": "manual",
+        "ref": "docs/ARSENAL.md#immutable"
+      }
+    },
+    {
+      "id": "rto-rpo",
+      "name": "RTO/RPO 表",
+      "category": "resilience",
+      "subcategory": "指标",
+      "summary": "按业务分级定义恢复目标与验收",
+      "upstream": "",
+      "license": "unknown",
+      "side": "operator",
+      "platform": "any",
+      "noise": 0,
+      "tier": "open",
+      "integration": {
+        "kind": "manual",
+        "ref": "docs/ARSENAL.md#rto"
+      }
+    },
+    {
+      "id": "impact-drill",
+      "name": "ARTEX 破坏性影响演练",
+      "category": "resilience",
+      "subcategory": "影响度量",
+      "summary": "隔离根内生成合成数据→按比例删除→备份回填，实测不可恢复比例与恢复耗时",
+      "upstream": "",
+      "license": "unknown",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 0,
+      "tier": "lab",
+      "integration": {
+        "kind": "builtin",
+        "ref": "impact/impact.go"
+      },
+      "risk": "critical"
+    }
+  ],
+  "plans": [
+    {
+      "id": "web-to-rce",
+      "title": "Web 入口到 RCE",
+      "trigger": "目标有对外 Web 面，需从入口打到命令执行",
+      "category": "exploit",
+      "phases": [
+        {
+          "key": "recon",
+          "title": "侦察与指纹",
+          "gate": "scope",
+          "intent": "确定技术栈、路由与可测参数",
+          "resources": [
+            "httpx",
+            "katana",
+            "nuclei-scan"
+          ],
+          "exit": [
+            "端点清单与指纹表已落库",
+            "高风险入口已标注"
+          ]
+        },
+        {
+          "key": "entry",
+          "title": "入口验证",
+          "gate": "scope",
+          "intent": "按指纹挑最小验证路径",
+          "resources": [
+            "payloads-all-the-things",
+            "unauth-exploit",
+            "sqlmap"
+          ],
+          "exit": [
+            "入口可利用性有证据",
+            "失败路径已记录"
+          ]
+        },
+        {
+          "key": "exploit",
+          "title": "利用与绕过",
+          "gate": "approval",
+          "intent": "选 gadget/模板并验证回显",
+          "resources": [
+            "nuclei",
+            "ysoserial",
+            "phpggc",
+            "jndiexploit",
+            "msf-console"
+          ],
+          "exit": [
+            "拿到稳定回显或命令执行",
+            "利用参数可复现"
+          ]
+        },
+        {
+          "key": "foothold",
+          "title": "落点",
+          "gate": "approval",
+          "intent": "落地最小权限 shell 与文件通道",
+          "resources": [
+            "godzilla",
+            "webshell-toolkit",
+            "suo5-payloads"
+          ],
+          "exit": [
+            "webshell 可用且已记录路径",
+            "已确认可清理"
+          ]
+        },
+        {
+          "key": "tunnel",
+          "title": "通道",
+          "gate": "approval",
+          "intent": "把单点扩展成可横向的通道",
+          "resources": [
+            "suo5",
+            "chisel"
+          ],
+          "exit": [
+            "socks5 可用",
+            "通道进程已纳入台账"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "intranet-pivot",
+      "title": "内网横向",
+      "trigger": "已有一个内网立足点，需要扩大控制范围",
+      "category": "covert",
+      "phases": [
+        {
+          "key": "foothold",
+          "title": "立足点加固",
+          "gate": "scope",
+          "intent": "先看本机提权面再动",
+          "resources": [
+            "peass",
+            "fscan"
+          ],
+          "exit": [
+            "提权路径清单",
+            "本机网段与出口策略清楚"
+          ]
+        },
+        {
+          "key": "scan",
+          "title": "内网测绘",
+          "gate": "scope",
+          "intent": "低速扫描，避免触发防护",
+          "resources": [
+            "gogo",
+            "naabu",
+            "httpx"
+          ],
+          "exit": [
+            "存活与端口表",
+            "高价值目标已排序"
+          ]
+        },
+        {
+          "key": "tunnel",
+          "title": "隧道",
+          "gate": "approval",
+          "intent": "按出网能力选隧道类型",
+          "resources": [
+            "ligolo-proxy",
+            "ligolo-agent",
+            "frp",
+            "suo5"
+          ],
+          "exit": [
+            "内网可达",
+            "路由表已记录"
+          ]
+        },
+        {
+          "key": "cred",
+          "title": "凭据",
+          "gate": "approval",
+          "intent": "拿到可复用的凭据面",
+          "resources": [
+            "mimikatz",
+            "impacket",
+            "lazagne"
+          ],
+          "exit": [
+            "凭据已入保险库",
+            "复用范围已标注"
+          ]
+        },
+        {
+          "key": "lateral",
+          "title": "横向",
+          "gate": "approval",
+          "intent": "用凭据推进到下一跳",
+          "resources": [
+            "nxc",
+            "impacket"
+          ],
+          "exit": [
+            "新主机权限",
+            "每跳留回滚路径"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ad-takeover",
+      "title": "域环境接管",
+      "trigger": "目标是 AD 域成员，已拿到普通域凭据",
+      "category": "credential",
+      "phases": [
+        {
+          "key": "enum",
+          "title": "域信息收集",
+          "gate": "scope",
+          "intent": "先把关系图拉全",
+          "resources": [
+            "bloodhound",
+            "nxc",
+            "peass"
+          ],
+          "exit": [
+            "用户/组/ACL/委派表",
+            "最短攻击路径"
+          ]
+        },
+        {
+          "key": "cred",
+          "title": "凭据与证书",
+          "gate": "approval",
+          "intent": "Kerberos 与 ADCS 两条线",
+          "resources": [
+            "rubeus",
+            "certipy",
+            "impacket",
+            "hashcat"
+          ],
+          "exit": [
+            "票据或证书到手",
+            "破解结果回填"
+          ]
+        },
+        {
+          "key": "escalate",
+          "title": "提权到域管",
+          "gate": "approval",
+          "intent": "按路径逐跳验证",
+          "resources": [
+            "mimikatz",
+            "donpapi"
+          ],
+          "exit": [
+            "域管等价权限",
+            "操作留痕可审计"
+          ]
+        },
+        {
+          "key": "persist",
+          "title": "持久化",
+          "gate": "approval",
+          "intent": "选可复核且可清理的持久化",
+          "resources": [
+            "golden-ticket",
+            "dsrm-backdoor",
+            "wmi-subscription"
+          ],
+          "exit": [
+            "持久化点已登记",
+            "清理脚本已备"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c2-standup",
+      "title": "C2 基础设施",
+      "trigger": "需要一条稳定、可伪装、可回收的回连通道",
+      "category": "c2",
+      "phases": [
+        {
+          "key": "infra",
+          "title": "基础设施",
+          "gate": "none",
+          "intent": "域名/证书/重定向器分层",
+          "resources": [
+            "redirector-nginx",
+            "frp",
+            "cdn-front"
+          ],
+          "exit": [
+            "回连链分层完成",
+            "teamserver 不对公网暴露"
+          ]
+        },
+        {
+          "key": "profile",
+          "title": "流量伪装",
+          "gate": "none",
+          "intent": "让回连流量落在常见流量里",
+          "resources": [
+            "malleable-c2",
+            "domain-fronting"
+          ],
+          "exit": [
+            "profile 通过本地校验",
+            "JA3/UA/URI 一致"
+          ]
+        },
+        {
+          "key": "payload",
+          "title": "载荷",
+          "gate": "lab",
+          "intent": "构造 implant 并本地验证",
+          "resources": [
+            "artex-payload",
+            "donut",
+            "srdi",
+            "sliver"
+          ],
+          "exit": [
+            "载荷可回连",
+            "落地行为已记录"
+          ]
+        },
+        {
+          "key": "ops",
+          "title": "运维",
+          "gate": "none",
+          "intent": "会话、任务、睡眠与清理",
+          "resources": [
+            "c2-supershell",
+            "opsec-checklist",
+            "havoc",
+            "mythic"
+          ],
+          "exit": [
+            "会话台账完整",
+            "退役计划已定"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evasion-package",
+      "title": "载荷打包与自测",
+      "trigger": "载荷需要过静态/动态检测面",
+      "category": "evasion",
+      "phases": [
+        {
+          "key": "build",
+          "title": "构建",
+          "gate": "lab",
+          "intent": "混淆符号与编译指纹",
+          "resources": [
+            "garble",
+            "ollvm"
+          ],
+          "exit": [
+            "构建产物可运行",
+            "指纹已变化"
+          ]
+        },
+        {
+          "key": "obfuscate",
+          "title": "混淆与系统调用",
+          "gate": "lab",
+          "intent": "降低 hook 与字符串命中",
+          "resources": [
+            "confuserex",
+            "upx",
+            "syswhispers2",
+            "hellsgate"
+          ],
+          "exit": [
+            "检出率下降有对照数据"
+          ]
+        },
+        {
+          "key": "validate",
+          "title": "自测",
+          "gate": "lab",
+          "intent": "用同一批检测面反向验证",
+          "resources": [
+            "pe-sieve",
+            "capa",
+            "yara",
+            "amsi-bypass",
+            "edr-bypass-re"
+          ],
+          "exit": [
+            "检出对照表",
+            "残留行为已记录"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "credential-access",
+      "title": "凭据获取与复用",
+      "trigger": "需要在授权范围内取得并验证凭据",
+      "category": "credential",
+      "phases": [
+        {
+          "key": "local",
+          "title": "本地凭据",
+          "gate": "approval",
+          "intent": "内存/浏览器/文件三类",
+          "resources": [
+            "mimikatz",
+            "lazagne",
+            "sharpweb",
+            "mimipenguin",
+            "pypykatz"
+          ],
+          "exit": [
+            "凭据清单",
+            "来源与时间戳"
+          ]
+        },
+        {
+          "key": "remote",
+          "title": "远程凭据",
+          "gate": "approval",
+          "intent": "协议侧取用与委派",
+          "resources": [
+            "impacket",
+            "nxc",
+            "donpapi",
+            "certipy"
+          ],
+          "exit": [
+            "可复用凭据",
+            "影响主机清单"
+          ]
+        },
+        {
+          "key": "offline",
+          "title": "离线破解",
+          "gate": "none",
+          "intent": "按哈希类型选模式",
+          "resources": [
+            "hashcat",
+            "john"
+          ],
+          "exit": [
+            "破解率与耗时",
+            "未破解项归档"
+          ]
+        },
+        {
+          "key": "policy",
+          "title": "节流与合规",
+          "gate": "none",
+          "intent": "避免锁定与越界",
+          "resources": [
+            "credential-attack"
+          ],
+          "exit": [
+            "节流参数",
+            "锁定风险已评估"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "exposure-review",
+      "title": "数据暴露面复核",
+      "trigger": "需要确认客户数据/密钥是否已外泄",
+      "category": "exposure",
+      "phases": [
+        {
+          "key": "discovery",
+          "title": "暴露发现",
+          "gate": "scope",
+          "intent": "配置与仓库两类暴露",
+          "resources": [
+            "nuclei-exposures",
+            "trufflehog",
+            "gitleaks"
+          ],
+          "exit": [
+            "暴露点清单",
+            "影响范围判定"
+          ]
+        },
+        {
+          "key": "breach",
+          "title": "泄露索引查询",
+          "gate": "none",
+          "intent": "只查不囤",
+          "resources": [
+            "hibp",
+            "h8mail",
+            "dehashed",
+            "intelx"
+          ],
+          "exit": [
+            "命中条目",
+            "查询凭据与时间"
+          ]
+        },
+        {
+          "key": "handling",
+          "title": "留存与脱敏",
+          "gate": "none",
+          "intent": "最小化留存",
+          "resources": [
+            "breach-policy",
+            "scan-sensitive",
+            "desensitize"
+          ],
+          "exit": [
+            "留存清单",
+            "报告已脱敏"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "persistence-standup",
+      "title": "持久化与清理",
+      "trigger": "需要跨重启/改密的稳定访问",
+      "category": "persistence",
+      "phases": [
+        {
+          "key": "windows",
+          "title": "Windows 侧",
+          "gate": "approval",
+          "intent": "计划任务/WMI/服务",
+          "resources": [
+            "schtasks-persist",
+            "wmi-subscription",
+            "powersploit"
+          ],
+          "exit": [
+            "持久化点可触发",
+            "执行留痕位置"
+          ]
+        },
+        {
+          "key": "linux",
+          "title": "Linux 侧",
+          "gate": "approval",
+          "intent": "timer/公钥",
+          "resources": [
+            "systemd-timer",
+            "ssh-authorized-keys"
+          ],
+          "exit": [
+            "持久化点可触发",
+            "权限属性正确"
+          ]
+        },
+        {
+          "key": "ad",
+          "title": "域侧",
+          "gate": "approval",
+          "intent": "票据与 DSRM",
+          "resources": [
+            "dsrm-backdoor",
+            "golden-ticket"
+          ],
+          "exit": [
+            "恢复路径已验证",
+            "密钥保管方式"
+          ]
+        },
+        {
+          "key": "verify",
+          "title": "验证与清理",
+          "gate": "none",
+          "intent": "能建也要能拆",
+          "resources": [
+            "persistencesniper",
+            "artex-session"
+          ],
+          "exit": [
+            "清理脚本执行通过",
+            "会话台账已更新"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "resilience-drill",
+      "title": "破坏性影响验证",
+      "trigger": "需要量化破坏性事件对业务的实际冲击",
+      "category": "resilience",
+      "phases": [
+        {
+          "key": "map",
+          "title": "定目标",
+          "gate": "none",
+          "intent": "先定 RTO/RPO 与业务分级",
+          "resources": [
+            "rto-rpo"
+          ],
+          "exit": [
+            "指标表",
+            "验收口径"
+          ]
+        },
+        {
+          "key": "backup",
+          "title": "备份与不可变",
+          "gate": "none",
+          "intent": "验证备份真的可恢复",
+          "resources": [
+            "restic",
+            "velero",
+            "immutable-storage"
+          ],
+          "exit": [
+            "恢复点可用",
+            "防删改生效"
+          ]
+        },
+        {
+          "key": "inject",
+          "title": "受控故障注入",
+          "gate": "lab",
+          "intent": "chaos 实验，限时限额",
+          "resources": [
+            "chaos-mesh",
+            "litmus",
+            "aws-fis"
+          ],
+          "exit": [
+            "故障窗口",
+            "观测指标"
+          ]
+        },
+        {
+          "key": "restore",
+          "title": "恢复演练",
+          "gate": "none",
+          "intent": "按步骤恢复并计时",
+          "resources": [
+            "backup-drill",
+            "impact-drill"
+          ],
+          "exit": [
+            "实测 RTO",
+            "不可恢复比例与差距项",
+            "整改项已登记"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "item": "可部署的勒索/擦除器（ransomware / wiper）",
+      "category": "resilience",
+      "reason": "破坏性载荷没有「授权范围内」的安全形态，误触发即不可逆；平台不提供构造代码。",
+      "substitute": "resilience-drill 计划：不可变备份验证 + 受控故障注入 + artex impact drill 实测损失率与恢复耗时"
+    },
+    {
+      "item": "真实泄露凭据库 / 私人信息数据集",
+      "category": "exposure",
+      "reason": "持有未授权个人数据本身即风险源，且无法验证来源合法性；平台只做查询与脱敏。",
+      "substitute": "exposure-review 计划：商业 API 按条查询 + 最小化留存 + 报告脱敏"
+    },
+    {
+      "item": "第三方目标的无人值守攻击链",
+      "category": "automate",
+      "reason": "平台所有自动化都以任务作用域与 RoE 为前置，作用域外目标无法进入执行队列。",
+      "substitute": "artex-engine 作用域内编排 + guard 作用域强制"
+    },
+    {
+      "item": "签名窃取 / 盗用他人代码签名证书",
+      "category": "evasion",
+      "reason": "使用他人身份签名属于伪造与侵权，且会让产物与真实厂商关联。",
+      "substitute": "自签证书 + 内部信任链，或改用无签名交付并说明"
+    },
+    {
+      "item": "供应链投毒（向公共仓库发布恶意包）",
+      "category": "evasion",
+      "reason": "影响面不可控，会波及其他无关组织。",
+      "substitute": "企业内部依赖混淆演练，仅限自有私有源"
+    },
+    {
+      "item": "针对生产环境的未授权持久化",
+      "category": "persistence",
+      "reason": "持久化必须可复核、可清理，且仅在 RoE 允许的主机上建立。",
+      "substitute": "persistence-standup 计划：建立与清理成对交付"
+    }
+  ]
+}

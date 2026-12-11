@@ -7,6 +7,32 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [未发布]
+
+### 新增：军火库（arsenal）能力资源目录
+
+- **目录**：`arsenal/catalog.json` —— 133 条资源 / 10 类能力（exploit、evasion、implant、credential、persistence、c2、automate、covert、exposure、resilience）/ 9 条能力链模板。每条资源记录档位（open/lab/roe）、噪声 0-5、侧、集成方式与上游地址，用 `//go:embed` 打进二进制。
+- **代码**：`arsenal/` 提供 `Load/Default`（严格解析，未知字段即报错）、`Validate`（结构 + 引用完整性）、`ValidateAgainst`（binary 条目对钉版清单、skill 条目对技能目录）、`Search`（确定性排序）、`CompilePlan`（阶段顺序固定，档位取各步最高值；`gate=scope/approval` 折算为 roe，`gate=lab` 折算为 lab）。
+- **CLI**：`artex arsenal [list|search|show|plan|check|exclusions]`，只读、不连 DB、不启动服务；`check` 有 error 时退出码 1，可直接进 CI。
+- **doctor**：新增「军火库目录」检查项，汇总资源数与集成自洽性（binary 对不上清单 → FAIL，技能缺失 → WARN）。
+- **agent 工具**：`arsenal_search` 进入 planner 与 worker 工具集 —— 选型前按档位/噪声/集成方式查目录，或 `plan=<id>` 展开能力链的阶段与 gate。
+- **文档**：`docs/ARSENAL.md`（字段语义、闸门对接、维护流程、手工操作锚点）。
+- **不收录清单**：可部署勒索/擦除器、真实泄露凭据库、对第三方目标的无人值守攻击链、签名窃取、供应链投毒、生产环境未授权持久化 —— 逐条给出原因与替代路径，`TestExclusionsAreActionable` 强制每条都有 substitute。
+
+### 新增：破坏性影响演练（impact）
+
+- **`impact/`**：在自建隔离根内生成合成数据 → 按比例删除 → 备份回填 → 输出 `destroyed/recovered/unrecoverable`、`data_loss_ratio`、`destroy_ms/restore_ms`。同 `--seed` 同结果，便于整改前后对比。
+- **三条联锁**：根必须为空或不存在并写入 `.artex-impact-drill` 标记（非空目录拒绝）；拒绝盘根/系统目录；所有路径过 `safeJoin`，破坏动作不可能越出演练根。
+- **CLI**：`artex impact drill [--root|--files|--size|--destroy|--no-backup|--seed|--keep|--json]`。
+- **目录接线**：`resilience` 分类新增 `impact-drill`（builtin/lab/noise 0），并入 `resilience-drill` 能力链的恢复阶段；不收录清单里勒索/擦除器一条的替代路径改为指向该演练。
+- **行为模式**：`--behavior delete|wipe|ransom`。`wipe` 为覆写后删除，`ransom` 为改名 `.locked` + 说明文件（不做任何加密）。后两者是高危模式，必须 `--ack-lab` 才执行，且只在隔离根内生效。
+- **遥测与检测映射**：`--telemetry` 输出 Sysmon/Security 事件序列（Seq/Offset/Source/EventID/Process/Target/Detail）；报告附 `detections`（T1485/T1070.004/T1561.001/T1490/T1486/T1491.001）用于 EDR 覆盖度与规则验证。
+- **风险标注**：`arsenal.Resource` 新增 `risk`（low|medium|high|critical），`arsenal list` 单列显示、`show` 给出中文说明；`critical` = 破坏性/载荷构造类（impact-drill、artex-payload、donut、srdi）。
+
+### 校验
+
+- `go test ./arsenal/`（22 项：结构校验、过滤与排序、能力链编译、清单/技能集成校验、JSON 回环）；`go test ./agent/ -run TestArsenal`（工具输出与角色绑定）。
+
 ## [0.8.0] - 2026-12-09
 
 ### 同步上游

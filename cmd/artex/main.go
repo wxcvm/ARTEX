@@ -103,6 +103,14 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "doctor" {
 		os.Exit(runDoctor(os.Args[2:]))
 	}
+	// 军火库目录：同样在启动任何监听/数据库之前返回，只读内嵌 catalog.json。
+	if len(os.Args) > 1 && os.Args[1] == "arsenal" {
+		os.Exit(runArsenal(os.Args[2:]))
+	}
+	// 破坏性影响演练：同样只读本地、不启动服务，且只在自建隔离目录里动文件。
+	if len(os.Args) > 1 && os.Args[1] == "impact" {
+		os.Exit(runImpact(os.Args[2:]))
+	}
 	// Self-update bootstrap. This is the only place a downloaded release is
 	// installed (artex.new → artex after checksum + smoke), and the place that
 	// confirms or rolls back the previous swap. It must run before any listener or

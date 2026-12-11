@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Autumn-27/artex/arsenal"
 	"github.com/Autumn-27/artex/config"
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/tools"
@@ -159,6 +160,44 @@ func runDoctor(args []string) int {
 		default:
 			check(docWarn, "军火库工具", fmt.Sprintf("存在 %d/%d（缺失: %s)——按需补齐到 %s",
 				len(present), total, strings.Join(missing, ", "), filepath.Join(*dataDir, "tools")))
+		}
+	}
+
+	// 5b. 军火库目录（内嵌 arsenal/catalog.json）：结构已在 Load 时校验，这里核对
+	// 与部署实况是否自洽——binary 条目要在钉版清单里，skill 条目要在技能目录里。
+	{
+		cat, cErr := arsenal.Default()
+		switch {
+		case cErr != nil:
+			check(docFail, "军火库目录", "内嵌目录不可用: "+cErr.Error())
+		default:
+			st := cat.Stats()
+			note := fmt.Sprintf("%d 条资源 / %d 条能力链 / %d 分类 / 不收录 %d 条",
+				st.Resources, st.Plans, st.Categories, st.Excluded)
+			if manifest == nil {
+				check(docWarn, "军火库目录", note+"；钉版清单缺失，跳过集成校验")
+				break
+			}
+			sd := ""
+			if d, err := config.SkillDir(); err == nil {
+				sd = d
+			}
+			errs, warns := 0, 0
+			for _, p := range cat.ValidateAgainst(manifest, sd) {
+				if p.Severity == "error" {
+					errs++
+				} else {
+					warns++
+				}
+			}
+			switch {
+			case errs > 0:
+				check(docFail, "军火库目录", fmt.Sprintf("%s；%d 个集成项与钉版清单不符（artex arsenal check 看明细）", note, errs))
+			case warns > 0:
+				check(docWarn, "军火库目录", fmt.Sprintf("%s；%d 个技能目录缺失（技能可裁剪）", note, warns))
+			default:
+				check(docOK, "军火库目录", note)
+			}
 		}
 	}
 
