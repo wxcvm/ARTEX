@@ -1,0 +1,1013 @@
+{
+  "id": "pojun",
+  "name": "Pojun",
+  "repo_url": "https://github.com/chu0119/Pojun",
+  "tier": "S",
+  "family": [
+    "artex-family",
+    "c2"
+  ],
+  "aliases": [
+    "pojun"
+  ],
+  "notes": "ARTEX 0.3.15-derived offensive platform with C2 and many backport branches.",
+  "stars_snapshot": 516,
+  "status": "ok",
+  "pinned_sha": "4add13058ee84d05b68014a605759b5d73806c16",
+  "default_branch": "main",
+  "license": "AGPL-3.0",
+  "license_path": "LICENSE",
+  "branches": [
+    {
+      "branch": "feat/backport-async-cleanup",
+      "tip_sha": "21f216195789e2cf686e56789e79545915eeddff",
+      "last_commit_at": "2026-11-26T17:55:19+08:00",
+      "author": "xingchuan",
+      "category": "feature",
+      "ahead": 6,
+      "behind": 46,
+      "files_changed": 29,
+      "dirs_changed": [
+        "db",
+        "server",
+        "traffic",
+        "web",
+        "."
+      ],
+      "commits_preview": [
+        "fix(server): 留存未配置时跳过定时清理，避免无意义告警",
+        "docs: 记录异步清理队列与流量/LLM 留存治理",
+        "feat(web): 后台清理横幅与留存治理设置",
+        "feat(server): 任务删除改为异步清理队列并接入留存治理",
+        "feat(traffic): 流量批量删除与证据模式留存",
+        "feat(db): 新增异步清理队列表与 LLM 审计留存"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "fix(server): 留存未配置时跳过定时清理，避免无意义告警 / docs: 记录异步清理队列与流量/LLM 留存治理",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/backport-internal-batch1",
+      "tip_sha": "5456d88691c6b6c37875bf6e940f8f3a6b4f8c8c",
+      "last_commit_at": "2026-11-26T12:29:29+08:00",
+      "author": "xingchuan",
+      "category": "feature",
+      "ahead": 1,
+      "behind": 48,
+      "files_changed": 25,
+      "dirs_changed": [
+        "db",
+        "agent",
+        "server",
+        ".",
+        "skills",
+        "web",
+        "cmd",
+        "eval"
+      ],
+      "commits_preview": [
+        "feat: 下放内部版安全与稳定性首批（任务隔离/证据WAL/归档经验/依赖安全）"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "feat: 下放内部版安全与稳定性首批（任务隔离/证据WAL/归档经验/依赖安全）",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/backport-internal-batch2",
+      "tip_sha": "ed22dce95bf553ee53d77b0da36c50e2e670075e",
+      "last_commit_at": "2026-11-26T16:52:14+08:00",
+      "author": "xingchuan",
+      "category": "feature",
+      "ahead": 4,
+      "behind": 47,
+      "files_changed": 33,
+      "dirs_changed": [
+        "agent",
+        "db",
+        "server",
+        "web",
+        "llmrec",
+        "vulnintel",
+        "."
+      ],
+      "commits_preview": [
+        "test: 修复白盒路径逃逸用例的跨平台期望",
+        "feat: LLM 正文策略、任务 Playbook v4 与白盒/triage 收尾",
+        "fix: RawInput 容错、暂停预算与 KEV 检索下放",
+        "feat: 下放白盒审计五件套、triage 与 MCP 工具指纹"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "test: 修复白盒路径逃逸用例的跨平台期望 / feat: LLM 正文策略、任务 Playbook v4 与白盒/triage 收尾",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/backport-kb",
+      "tip_sha": "dda8d091a34dcf00ab3681bda11284d3cc48b787",
+      "last_commit_at": "2026-11-26T19:35:41+08:00",
+      "author": "xingchuan",
+      "category": "feature",
+      "ahead": 7,
+      "behind": 44,
+      "files_changed": 29,
+      "dirs_changed": [
+        "db",
+        "skills",
+        "agent",
+        "cmd",
+        "web",
+        "server",
+        "eval"
+      ],
+      "commits_preview": [
+        "fix(kb): 回退 legacy 时只记一条最终结果日志",
+        "feat(kb): 知识库 API 与管理页",
+        "feat(kb): 检索评测与 pojun-maint bench retrieval",
+        "feat(kb): pojun-maint library lint/import",
+        "feat(kb): 随包分发 3 个高价值知识包",
+        "feat(kb): kb_search / kb_get / kb_mark_used 工具",
+        "feat(kb): 知识库 schema、条目存储与检索 v2"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "fix(kb): 回退 legacy 时只记一条最终结果日志 / feat(kb): 知识库 API 与管理页",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/backport-m-remaining",
+      "tip_sha": "092a50f3ea1de482762957b8f00ba268b576a74d",
+      "last_commit_at": "2026-11-26T20:49:27+08:00",
+      "author": "xingchuan",
+      "category": "feature",
+      "ahead": 3,
+      "behind": 41,
+      "files_changed": 30,
+      "dirs_changed": [
+        "server",
+        "web",
+        "vulnintel",
+        ".",
+        "llmpresets",
+        "agent",
+        "db",
+        "\"docs"
+      ],
+      "commits_preview": [
+        "feat(update): 更新进度跨刷新 + 更新专用代理",
+        "feat(llm): Base URL 归一、协议建议与自动探测",
+        "feat(vulnintel): 下放 FIRST EPSS 每日评分同步与排序"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "feat(update): 更新进度跨刷新 + 更新专用代理 / feat(llm): Base URL 归一、协议建议与自动探测",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/backport-resource",
+      "tip_sha": "8aed0f75b5ad092e7efe14cc244118d60f317921",
+      "last_commit_at": "2026-11-26T19:49:21+08:00",
+      "author": "xingchuan",
+      "category": "feature",
+      "ahead": 7,
+      "behind": 43,
+      "files_changed": 30,
+      "dirs_changed": [
+        "web",
+        "resource",
+        "server",
+        "agent",
+        ".",
+        "scripts",
+        "vulnintel",
+        ".github"
+      ],
+      "commits_preview": [
+        "test(server): 资源 API 测试使用可取消 context",
+        "docs: 资源自适应默认策略、部署与回滚说明",
+        "feat(web): 设置页新增资源自适应卡片",
+        "feat(deploy): systemd 资源护栏与存量 drop-in 脚本",
+        "feat(agent): 作业闸门与扫描限速接入资源计划",
+        "feat(server): 接入资源自适应 API 与启动接线",
+        "feat(resource): 新增容量探测与资源计划包"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "test(server): 资源 API 测试使用可取消 context / docs: 资源自适应默认策略、部署与回滚说明",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/backport-tls",
+      "tip_sha": "9f3bf7fc10eecdceb8c80edd61862918c1f217e9",
+      "last_commit_at": "2026-11-26T18:14:07+08:00",
+      "author": "xingchuan",
+      "category": "feature",
+      "ahead": 13,
+      "behind": 45,
+      "files_changed": 27,
+      "dirs_changed": [
+        "tlsmgr",
+        ".",
+        "web",
+        "hostd",
+        "server",
+        "cmd",
+        "\"docs"
+      ],
+      "commits_preview": [
+        "fix(web): TLSCard 改用 order-17，避免与留存卡片同序",
+        "Merge remote-tracking branch 'origin/main' into feat/backport-tls",
+        "docs(web): 证书卡说明改为「默认不启用 HTTPS」",
+        "docs: HTTPS 默认 HTTP，需在设置页显式启用",
+        "feat(web): off 状态提供「启用 HTTPS（自签）」向导",
+        "feat(server)!: HTTPS 改为显式 opt-in（默认 off）",
+        "fix(web): 保存监听地址后保留新值，确保显示待重启",
+        "test(tls): 自签/导入/嗅探/重定向/ACME 挑战/租约/迁移",
+        "docs: 内置 HTTPS 与证书管理（迁移/Firewall/回滚）",
+        "feat(web): 设置页「HTTPS 与证书」卡片"
+      ],
+      "relevance": 4,
+      "feature_hypothesis": "fix(web): TLSCard 改用 order-17，避免与留存卡片同序 / Merge remote-tracking branch 'origin/main' into feat/backport-tls",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/backport-vision",
+      "tip_sha": "7669cc6b8c1edfef7d74d70513dd56073337ef17",
+      "last_commit_at": "2026-11-26T19:42:50+08:00",
+      "author": "xingchuan",
+      "category": "feature",
+      "ahead": 11,
+      "behind": 44,
+      "files_changed": 37,
+      "dirs_changed": [
+        "agent",
+        "server",
+        "web",
+        "db",
+        ".",
+        "llmpresets",
+        "llmrec",
+        "mcphttp"
+      ],
+      "commits_preview": [
+        "test(server): 保存配置缺省/显式清空 vision_mode 的兼容性用例",
+        "fix(server): 保存配置缺省 vision_mode 时保留原值",
+        "fix(agent): view_image 不入 tools 目录，避免 chat 自定义 agent 被 ToolResolve 丢弃",
+        "fix(llmrec): 图片脱敏只替换 data 载荷，保留块类型与媒体类型",
+        "docs: LLM 接入层补充原生视觉章节（判定顺序/守卫/view_image/探测/MCP）",
+        "feat(web): LLM 配置页「视觉」三态/实际结论/测试视觉 + 卡片徽标",
+        "feat(server): 视觉探测 API/自动探测缓存 + 配置同源解析",
+        "feat(mcp/llmrec): MCP 图片保留 + 审计日志清洗 base64",
+        "feat(agent): 视觉请求守卫 + view_image 工具",
+        "feat(llm): 视觉能力解析与持久化（三态/预设/模型名/探测缓存）"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "test(server): 保存配置缺省/显式清空 vision_mode 的兼容性用例 / fix(server): 保存配置缺省 vision_mode 时保留原值",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/chain-page-redesign",
+      "tip_sha": "28a0f1883807f2059c8e6b370b3bb67cceef53b5",
+      "last_commit_at": "2026-11-28T10:24:58+08:00",
+      "author": "芙兰朵布丁",
+      "category": "feature",
+      "ahead": 10,
+      "behind": 41,
+      "files_changed": 36,
+      "dirs_changed": [
+        "web",
+        "server",
+        "db",
+        ".",
+        "agent",
+        "\"docs"
+      ],
+      "commits_preview": [
+        "feat: 独立提示词拆为配置默认与 (Agent × 配置) 覆盖 (#89)",
+        "fix: 修评审发现的链页竞态与键盘可达性",
+        "fix(web): 清单与关系图互切不再要求确认草稿",
+        "fix(web): 测量容器常驻，修关系图静默不渲染",
+        "fix(web): 修装配链页交互自检发现的四处问题",
+        "feat(web): 全链路页重构为清单与关系图两种读法",
+        "feat(web): 装配链模型与关系图几何抽成纯函数",
+        "fix: 按评审校正三态文案、上限测试口径与前端预校验归一",
+        "feat(server,web): 技能描述不再按字符截断，速查块三态如实下发",
+        "feat(server,web): 独立提示词上限提升到 65535，上限值由接口下发"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "feat: 独立提示词拆为配置默认与 (Agent × 配置) 覆盖 (#89) / fix: 修评审发现的链页竞态与键盘可达性",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/egress-receipt",
+      "tip_sha": "2232ca1dc99b17003eeb7b581e1ee83755a1203b",
+      "last_commit_at": "2026-11-23T23:01:52+08:00",
+      "author": "FldBudin",
+      "category": "feature",
+      "ahead": 0,
+      "behind": 87,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "[?]",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/llm-effort-backend",
+      "tip_sha": "6075561ddc4cbe25ebfb7e26925dd4a032f64732",
+      "last_commit_at": "2026-11-25T19:24:46+08:00",
+      "author": "FldBudin",
+      "category": "feature",
+      "ahead": 19,
+      "behind": 54,
+      "files_changed": 47,
+      "dirs_changed": [
+        "server",
+        "agent",
+        "db",
+        "\"docs",
+        ".",
+        "sidequestion"
+      ],
+      "commits_preview": [
+        "docs: effort 解耦、回退链与路由 API 契约",
+        "refactor(server): 装配链投影按 agent 分发到共享 TailOptions 构造器",
+        "feat(server): LLM 路由与回退链只读投影",
+        "feat(server): reasoning effort 与 LLM 配置解耦（override → profile → unset）",
+        "refactor(agent): TailOptions 构造器成为运行时装配的唯一来源",
+        "feat(db): effort 覆盖查询、路由事件过滤与最近使用记账",
+        "feat(db): 新增 Agent×LLM 配置的 reasoning effort 覆盖存储",
+        "test(server): 校验链路投影与真实装配一致及覆盖来源边界",
+        "refactor(agent): 运行时装配与链路投影共用单一装配入口",
+        "chore: 目标版本改为 v0.4.121"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "docs: effort 解耦、回退链与路由 API 契约 / refactor(server): 装配链投影按 agent 分发到共享 TailOptions 构造器",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/llm-effort-web",
+      "tip_sha": "33a110d8a1d5ba7d4ead56f4b8b3917ebedb6e15",
+      "last_commit_at": "2026-11-25T21:51:31+08:00",
+      "author": "FldBudin",
+      "category": "feature",
+      "ahead": 33,
+      "behind": 53,
+      "files_changed": 19,
+      "dirs_changed": [
+        "web",
+        ".github",
+        "."
+      ],
+      "commits_preview": [
+        "docs(web): 记录全链路收尾修复；声明前端测试所需 Node 版本",
+        "fix(web): mock 与真实端点同语义，演示保存立即生效",
+        "fix(web): 全链路收尾修复：焦点可见、两列胶囊、态势段与键盘焦点归还",
+        "fix(web): 详情面板收窄到 340px，1440 打开面板时保持两列",
+        "docs: 记录交互与高度修复",
+        "feat(web): 态势带可折叠、告警默认收起，把高度让给图",
+        "fix(web): 高度只随视口变化；单列胶囊与两列连接线不再越界",
+        "fix(web): 路由历史区分未记录目标；演示数据 effort 可清除且与配置一致",
+        "fix(web): effort 档位复用共享常量，SVG 节点补焦点可见样式",
+        "fix(web): 消除面板与画布的宽度反馈环，修复高度链与若干交互缺陷"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "docs(web): 记录全链路收尾修复；声明前端测试所需 Node 版本 / fix(web): mock 与真实端点同语义，演示保存立即生效",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/llm-profile-prompt",
+      "tip_sha": "61ee4bf38ca9ad8ef16399d9ce75c04a4a39b44d",
+      "last_commit_at": "2026-11-25T10:08:47+08:00",
+      "author": "FldBudin",
+      "category": "feature",
+      "ahead": 13,
+      "behind": 59,
+      "files_changed": 31,
+      "dirs_changed": [
+        "server",
+        "agent",
+        "web",
+        "db",
+        ".",
+        "\"docs"
+      ],
+      "commits_preview": [
+        "fix(web): 容错空链与 mock 响应",
+        "docs: 标注工具可见性上限的静态视图边界",
+        "chore: 对齐上游版本号占用",
+        "docs: 补充装配链只读边界与审计范围",
+        "fix(web): 归一化装配链数据并区分 MCP 排除态",
+        "fix(prompt-chain): 收紧只读投影与提示词读取",
+        "fix(agent): chat 渲染回退改用 Agent 内置提示词",
+        "docs: 同步装配链前端设计与未生效原文契约",
+        "feat(web): 重构 Agent 装配链为单路径门控视图",
+        "fix(prompt-chain): 投影未生效原文与替换正文长度"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "fix(web): 容错空链与 mock 响应 / docs: 标注工具可见性上限的静态视图边界",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/mcp-asset-presets",
+      "tip_sha": "68cb06f2f20ec627d00948a38dd309d085a5adcf",
+      "last_commit_at": "2026-12-01T08:30:38+08:00",
+      "author": "xingchuan",
+      "category": "feature",
+      "ahead": 1,
+      "behind": 29,
+      "files_changed": 2,
+      "dirs_changed": [
+        ".",
+        "web"
+      ],
+      "commits_preview": [
+        "feat(mcp): 资产测绘/空间引擎官方 MCP 预设——Quake/Censys/ZoomEye（issue #103）"
+      ],
+      "relevance": 0,
+      "feature_hypothesis": "feat(mcp): 资产测绘/空间引擎官方 MCP 预设——Quake/Censys/ZoomEye（issue #103）",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/peak-valley-and-auto-resume",
+      "tip_sha": "201a57ceb3af66735994d17959727ae57fdb46f3",
+      "last_commit_at": "2026-11-29T10:34:39+08:00",
+      "author": "xingchuan",
+      "category": "feature",
+      "ahead": 2,
+      "behind": 36,
+      "files_changed": 7,
+      "dirs_changed": [
+        "server",
+        "db",
+        "."
+      ],
+      "commits_preview": [
+        "fix(db): taskCols 去除重复 peak_hold 列、scanTask 补 PeakHold 扫描",
+        "feat: 峰谷价调度与断网断电自动恢复 (#99)"
+      ],
+      "relevance": 3,
+      "feature_hypothesis": "fix(db): taskCols 去除重复 peak_hold 列、scanTask 补 PeakHold 扫描 / feat: 峰谷价调度与断网断电自动恢复 (#99)",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/peak-valley-ui",
+      "tip_sha": "df999ec59959a4808bca181de62aa43df3497b8d",
+      "last_commit_at": "2026-11-29T10:59:03+08:00",
+      "author": "xingchuan",
+      "category": "feature",
+      "ahead": 1,
+      "behind": 34,
+      "files_changed": 3,
+      "dirs_changed": [
+        "web"
+      ],
+      "commits_preview": [
+        "feat(web): 设置页新增峰谷调度与自动恢复卡片"
+      ],
+      "relevance": 1,
+      "feature_hypothesis": "feat(web): 设置页新增峰谷调度与自动恢复卡片",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/prompt-limit-and-skill-index",
+      "tip_sha": "5962f1ac814a8cc1bd26c362a723069b6c052446",
+      "last_commit_at": "2026-11-28T10:24:36+08:00",
+      "author": "芙兰朵布丁",
+      "category": "feature",
+      "ahead": 4,
+      "behind": 41,
+      "files_changed": 29,
+      "dirs_changed": [
+        "web",
+        "server",
+        "db",
+        ".",
+        "\"docs"
+      ],
+      "commits_preview": [
+        "feat(web): 全链路页重构为清单与关系图两种读法 (#88)",
+        "fix: 按评审校正三态文案、上限测试口径与前端预校验归一",
+        "feat(server,web): 技能描述不再按字符截断，速查块三态如实下发",
+        "feat(server,web): 独立提示词上限提升到 65535，上限值由接口下发"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "feat(web): 全链路页重构为清单与关系图两种读法 (#88) / fix: 按评审校正三态文案、上限测试口径与前端预校验归一",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/prompt-scope-two-layers",
+      "tip_sha": "459f072805a9a13023bfdad980f93074d0a5bb08",
+      "last_commit_at": "2026-11-28T10:25:20+08:00",
+      "author": "芙兰朵布丁",
+      "category": "feature",
+      "ahead": 14,
+      "behind": 41,
+      "files_changed": 54,
+      "dirs_changed": [
+        "web",
+        "server",
+        "db",
+        ".",
+        "agent",
+        "docs",
+        "\"docs"
+      ],
+      "commits_preview": [
+        "fix(webui): 静态产物按命名空间提供，换装后旧标签页可自检过期 (#90)",
+        "fix: 影响面未知时拒绝保存、DELETE 幂等、覆盖表补不变式",
+        "docs: 独立提示词两层三态的设计与变更记录",
+        "feat(web): 链页编辑本 Agent 覆盖，配置页只改默认",
+        "feat(server,db): 独立提示词拆为配置默认与 (Agent × 配置) 覆盖",
+        "fix: 修评审发现的链页竞态与键盘可达性",
+        "fix(web): 清单与关系图互切不再要求确认草稿",
+        "fix(web): 测量容器常驻，修关系图静默不渲染",
+        "fix(web): 修装配链页交互自检发现的四处问题",
+        "feat(web): 全链路页重构为清单与关系图两种读法"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "fix(webui): 静态产物按命名空间提供，换装后旧标签页可自检过期 (#90) / fix: 影响面未知时拒绝保存、DELETE 幂等、覆盖表补不变式",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/s1-fixes-and-quota",
+      "tip_sha": "d0b99f3c7831e47d48ac73d20fc1b4eecb8c2018",
+      "last_commit_at": "2026-12-01T00:45:18+08:00",
+      "author": "xingchuan",
+      "category": "feature",
+      "ahead": 12,
+      "behind": 32,
+      "files_changed": 46,
+      "dirs_changed": [
+        "server",
+        "web",
+        "llmquota",
+        "db",
+        "hostd",
+        "traffic",
+        "llmpresets",
+        "mihomo"
+      ],
+      "commits_preview": [
+        "test(proxypool): 全无效行的 replace 导入期望 400",
+        "feat(web): 帮助与快速开始页",
+        "feat(web): LLM 页新增「额度」页签（额度卡片 + 进度条）",
+        "feat(llm): 供应商额度卡片（llmquota）后端",
+        "chore(deps): npm audit 修复生产依赖漏洞（source-map-js 1.3.0 / baseline-browser-mapping 2.11.41）",
+        "fix(security): 工作区文件管理器拦截平台密钥删除",
+        "fix(proxy): 录制代理失败/端口被占/自环配置不再让流量录制失效",
+        "fix(proxy): 保存代理池不再丢熔断/sticky 状态；mihomo 重启不换端口",
+        "fix(hostd): 取消杀整个进程组 + WaitDelay；排队取消立即生效；装完复检",
+        "fix(task): 详情接口补齐漏洞/token/目标/意图聚合"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "test(proxypool): 全无效行的 replace 导入期望 400 / feat(web): 帮助与快速开始页",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/s2-batch-tasks-webshell-skills",
+      "tip_sha": "6e1450d52311005fbf62a259fdcaec6d628498bc",
+      "last_commit_at": "2026-12-01T01:06:20+08:00",
+      "author": "xingchuan",
+      "category": "feature",
+      "ahead": 7,
+      "behind": 31,
+      "files_changed": 74,
+      "dirs_changed": [
+        "skills",
+        "web",
+        "server",
+        "db",
+        "agent"
+      ],
+      "commits_preview": [
+        "fix: 清理 schema 冲突残留标记；侧栏补 c2_online（衔接 S3 原生 C2）",
+        "test: 批量建任务端点（部分失败/上限 50）",
+        "feat: 下放场景专项 7 技能（S2）",
+        "feat: WebShell 台账（S2 下放 528cc464 + 985ec9a5 + f0435532）",
+        "feat: 规划纠偏（S2 下放 528cc464 规划部分）",
+        "fix(task): 详情接口补齐漏洞/token/目标/意图聚合（S2 下放 d48ea7da）",
+        "feat: 批量建任务与侧栏实时计数（S2 下放 908b1eee/d474c53d）"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "fix: 清理 schema 冲突残留标记；侧栏补 c2_online（衔接 S3 原生 C2） / test: 批量建任务端点（部分失败/上限 50）",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/s3-c2-payload-lab",
+      "tip_sha": "87dd406096df96c0bb3fbbfccc41f8f4064104c7",
+      "last_commit_at": "2026-12-01T00:10:16+08:00",
+      "author": "xingchuan",
+      "category": "feature",
+      "ahead": 7,
+      "behind": 33,
+      "files_changed": 32,
+      "dirs_changed": [
+        "c2",
+        "db",
+        "server",
+        "web",
+        "agent",
+        "payload",
+        ".",
+        "intercept"
+      ],
+      "commits_preview": [
+        "docs(changelog): 记录原生 C2 与 Payload Lab（S3 批）",
+        "feat(web): C2 原生卡片（中文审批 UI）+ 载荷实验室页",
+        "feat(agent): c2_* 与 payload_* 领域工具",
+        "feat(server): 原生 C2 / Payload Lab 管理面 API 与装配",
+        "feat(db): 原生 C2/载荷构建表 + 任务删除清理 + 拦截审批规则 v6",
+        "feat(payload): Payload Lab 载荷生成包（模板/编码/哈希/自检闸门）",
+        "feat(c2): 原生 C2 协议层与监听器（植入体注册审批流）"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "docs(changelog): 记录原生 C2 与 Payload Lab（S3 批） / feat(web): C2 原生卡片（中文审批 UI）+ 载荷实验室页",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/timeout-task-restart",
+      "tip_sha": "154bc94b818af4cf6fb34836ecfa993b9f5ae594",
+      "last_commit_at": "2026-12-01T08:39:25+08:00",
+      "author": "xingchuan",
+      "category": "feature",
+      "ahead": 1,
+      "behind": 28,
+      "files_changed": 9,
+      "dirs_changed": [
+        "server",
+        "web",
+        ".",
+        "db"
+      ],
+      "commits_preview": [
+        "feat: 超时任务可重新启动（timeout → running 续跑）(#110)"
+      ],
+      "relevance": 4,
+      "feature_hypothesis": "feat: 超时任务可重新启动（timeout → running 续跑）(#110)",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "fix/confirm-dialog",
+      "tip_sha": "3095b931e1930d9f13023c54cfd2e8bd1a0a3aa7",
+      "last_commit_at": "2026-11-26T20:42:08+08:00",
+      "author": "FldBudin",
+      "category": "fix",
+      "ahead": 20,
+      "behind": 41,
+      "files_changed": 66,
+      "dirs_changed": [
+        "web",
+        "server",
+        "db",
+        ".",
+        "agent",
+        "docs",
+        "\"docs"
+      ],
+      "commits_preview": [
+        "fix(web): 确认框退场闪空白、Esc 重复触发与危险按钮配色",
+        "docs(changelog): 确认框一行改为应用内 AlertDialog 的实际行为",
+        "fix(web): 用应用内 AlertDialog 替换全部 10 处 window.confirm",
+        "fix: 重载冷却跨载入、资源失败不抢草稿、更新基线取服务端、meta 注入边界",
+        "docs(webui): 静态产物 HTTP 契约、CHANGELOG 与真实产物冒烟测试",
+        "fix(web): 换装后旧标签页能判定自己过期，并给出可见的恢复入口",
+        "fix(webui): 静态产物按命名空间提供，缺失资源即 404 且不再长缓存",
+        "fix: 影响面未知时拒绝保存、DELETE 幂等、覆盖表补不变式",
+        "docs: 独立提示词两层三态的设计与变更记录",
+        "feat(web): 链页编辑本 Agent 覆盖，配置页只改默认"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "fix(web): 确认框退场闪空白、Esc 重复触发与危险按钮配色 / docs(changelog): 确认框一行改为应用内 AlertDialog 的实际行为",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "fix/finding-expand-readability",
+      "tip_sha": "203e206c6814c840544d99ac9a3342c14bcc2d8d",
+      "last_commit_at": "2026-12-05T18:10:33+08:00",
+      "author": "FldBudin",
+      "category": "fix",
+      "ahead": 1,
+      "behind": 5,
+      "files_changed": 6,
+      "dirs_changed": [
+        "web",
+        "."
+      ],
+      "commits_preview": [
+        "fix(ui): 发现展开区完整显示证据并自动换行 (#142)"
+      ],
+      "relevance": 2,
+      "feature_hypothesis": "fix(ui): 发现展开区完整显示证据并自动换行 (#142)",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "fix/install-robustness",
+      "tip_sha": "73a9ab499da0797aa99dc2da64043a3edbf5d36f",
+      "last_commit_at": "2026-12-04T00:57:40+08:00",
+      "author": "xingchuan",
+      "category": "fix",
+      "ahead": 1,
+      "behind": 10,
+      "files_changed": 4,
+      "dirs_changed": [
+        "server",
+        ".",
+        "web"
+      ],
+      "commits_preview": [
+        "fix: 一键装齐 skipped null 前端崩溃 + install.sh 宝塔式预检与分组交互"
+      ],
+      "relevance": 1,
+      "feature_hypothesis": "fix: 一键装齐 skipped null 前端崩溃 + install.sh 宝塔式预检与分组交互",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "fix/issue-batch-20261130",
+      "tip_sha": "d7a0dc6a2ce7fb78334064422fae955624a028d9",
+      "last_commit_at": "2026-12-01T08:01:21+08:00",
+      "author": "xingchuan",
+      "category": "fix",
+      "ahead": 1,
+      "behind": 30,
+      "files_changed": 2,
+      "dirs_changed": [
+        "hosttools",
+        "web"
+      ],
+      "commits_preview": [
+        "fix: #105 模板下拉滚动 + #106 macOS PATH 增强"
+      ],
+      "relevance": 0,
+      "feature_hypothesis": "fix: #105 模板下拉滚动 + #106 macOS PATH 增强",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "fix/land-stack-88-91",
+      "tip_sha": "5de47b56c5b2c6a74643927785e3e7aec4da4dbf",
+      "last_commit_at": "2026-11-28T19:15:20+08:00",
+      "author": "芙兰朵布丁",
+      "category": "fix",
+      "ahead": 4,
+      "behind": 36,
+      "files_changed": 64,
+      "dirs_changed": [
+        "web",
+        "server",
+        "db",
+        ".",
+        "agent",
+        "docs",
+        "\"docs"
+      ],
+      "commits_preview": [
+        "fix(web): 用应用内 AlertDialog 替换 window.confirm，修正危险按钮配色 (#91)",
+        "fix(webui): 静态产物按命名空间提供，换装后旧标签页可自检过期 (#90)",
+        "feat: 独立提示词拆为配置默认与 (Agent × 配置) 覆盖 (#89)",
+        "feat(web): 全链路页重构为清单与关系图两种读法 (#88)"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "fix(web): 用应用内 AlertDialog 替换 window.confirm，修正危险按钮配色 (#91) / fix(webui): 静态产物按命名空间提供，换装后旧标签页可自检过期 (#90)",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "fix/reflection-utf8-20261126",
+      "tip_sha": "6ffe97f6bd3c2861ad1dd1ae5dc4ed92f6c120ac",
+      "last_commit_at": "2026-11-26T01:53:37+08:00",
+      "author": "xingchuan",
+      "category": "fix",
+      "ahead": 1,
+      "behind": 50,
+      "files_changed": 3,
+      "dirs_changed": [
+        "server",
+        "."
+      ],
+      "commits_preview": [
+        "fix: 终态经验按 UTF-8 边界截断，避免 SQLSTATE 22021 (#75)"
+      ],
+      "relevance": 1,
+      "feature_hypothesis": "fix: 终态经验按 UTF-8 边界截断，避免 SQLSTATE 22021 (#75)",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "fix/update-check-token",
+      "tip_sha": "ce5171dcf030d6e0327f4142a14d82372fffd53d",
+      "last_commit_at": "2026-11-28T10:33:13+08:00",
+      "author": "xingchuan",
+      "category": "fix",
+      "ahead": 1,
+      "behind": 38,
+      "files_changed": 3,
+      "dirs_changed": [
+        "selfupdate",
+        "server"
+      ],
+      "commits_preview": [
+        "fix(update): 更新检查复用 vulnintel GitHub token，避免匿名 60/hour 限流 (#95)"
+      ],
+      "relevance": 0,
+      "feature_hypothesis": "fix(update): 更新检查复用 vulnintel GitHub token，避免匿名 60/hour 限流 (#95)",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "fix/webui-static-and-stale-tab",
+      "tip_sha": "33e2f96b88cc199595c198ca404f6204a6dce031",
+      "last_commit_at": "2026-11-28T10:25:41+08:00",
+      "author": "芙兰朵布丁",
+      "category": "fix",
+      "ahead": 18,
+      "behind": 41,
+      "files_changed": 66,
+      "dirs_changed": [
+        "web",
+        "server",
+        "db",
+        ".",
+        "agent",
+        "docs",
+        "\"docs"
+      ],
+      "commits_preview": [
+        "fix(web): 用应用内 AlertDialog 替换 window.confirm，修正危险按钮配色 (#91)",
+        "fix: 重载冷却跨载入、资源失败不抢草稿、更新基线取服务端、meta 注入边界",
+        "docs(webui): 静态产物 HTTP 契约、CHANGELOG 与真实产物冒烟测试",
+        "fix(web): 换装后旧标签页能判定自己过期，并给出可见的恢复入口",
+        "fix(webui): 静态产物按命名空间提供，缺失资源即 404 且不再长缓存",
+        "fix: 影响面未知时拒绝保存、DELETE 幂等、覆盖表补不变式",
+        "docs: 独立提示词两层三态的设计与变更记录",
+        "feat(web): 链页编辑本 Agent 覆盖，配置页只改默认",
+        "feat(server,db): 独立提示词拆为配置默认与 (Agent × 配置) 覆盖",
+        "fix: 修评审发现的链页竞态与键盘可达性"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "fix(web): 用应用内 AlertDialog 替换 window.confirm，修正危险按钮配色 (#91) / fix: 重载冷却跨载入、资源失败不抢草稿、更新基线取服务端、meta 注入边界",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "fix/windows-start-launcher",
+      "tip_sha": "62c5f0d2dee7ef28bd2f477317048c671b89e203",
+      "last_commit_at": "2026-11-25T23:13:49+08:00",
+      "author": "xingchuan",
+      "category": "fix",
+      "ahead": 1,
+      "behind": 51,
+      "files_changed": 1,
+      "dirs_changed": [
+        "."
+      ],
+      "commits_preview": [
+        "fix: Windows start.bat 改为 Docker Desktop 启动器"
+      ],
+      "relevance": 0,
+      "feature_hypothesis": "fix: Windows start.bat 改为 Docker Desktop 启动器",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "main",
+      "tip_sha": "4add13058ee84d05b68014a605759b5d73806c16",
+      "last_commit_at": "2026-12-08T19:26:14+08:00",
+      "author": "xingchuan",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    },
+    {
+      "branch": "release/v0.4.121",
+      "tip_sha": "35e5eced8ea8449d28407c09ffff41e3312cc843",
+      "last_commit_at": "2026-11-25T22:11:25+08:00",
+      "author": "xingchuan",
+      "category": "release",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "metadata_only"
+    },
+    {
+      "branch": "release/v0.4.122",
+      "tip_sha": "b0c2d82f471be5b5f135668fa0aa445732de6283",
+      "last_commit_at": "2026-11-26T01:58:45+08:00",
+      "author": "xingchuan",
+      "category": "release",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "metadata_only"
+    },
+    {
+      "branch": "release/v0.4.123",
+      "tip_sha": "05b9fafff04fed626c276f82e42b90f7b6170c0f",
+      "last_commit_at": "2026-11-26T21:02:07+08:00",
+      "author": "xingchuan",
+      "category": "release",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "metadata_only"
+    }
+  ],
+  "branch_summary": {
+    "total": 35,
+    "feature": 22,
+    "fix": 9,
+    "default": 1,
+    "release": 3
+  },
+  "files": 1491,
+  "bytes": 0,
+  "languages": {
+    ".go": 893,
+    ".tsx": 170,
+    ".md": 155,
+    ".json": 60,
+    ".ts": 51,
+    ".md\"": 47,
+    ".sh": 25,
+    ".png": 21,
+    "(none)": 11,
+    ".py": 11,
+    ".mjs": 10,
+    ".yml": 9
+  },
+  "top_dirs": [
+    "server",
+    "web",
+    "agent",
+    "skills",
+    "db",
+    "\"docs",
+    "vulnintel",
+    "eval",
+    "traffic",
+    "notify",
+    ".",
+    "screenshots",
+    "egress",
+    "report",
+    "scripts",
+    "hostd",
+    "selfupdate",
+    "egress-guard",
+    "intercept",
+    "sidequestion",
+    "cmd",
+    "llmpresets",
+    "tlsmgr",
+    "c2",
+    "honeyguard"
+  ],
+  "readme_head": "<div align=\"center\">\n\n<img src=\"screenshots/pojun-logo.png\" width=\"96\" alt=\"Pojun\"/>\n\n# 破军 Pojun\n\n**AI 自主渗透测试平台 · 从一句话目标到可交付漏洞报告**\n\n> 破军，北斗第七星，主杀伐、主变局。<br/>\n> 找到防线的破口，并把破口证明给你看。\n\n[![Release](https://img.shields.io/github/v/release/chu0119/Pojun?label=%E7%89%88%E6%9C%AC&color=red)](https://github.com/chu0119/Pojun/releases)\n[![CI](https://github.com/chu0119/Pojun/actions/workflows/ci.yml/badge.svg)](https://github.com/chu0119/Pojun/actions/workflows/ci.yml)\n[![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)\n![Go](https://img.shields.io/badge/Go-1.24+-00ADD8?logo=go&logoColor=white)\n![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Docker-lightgrey)\n![Docker](https://img.shields.io/badge/Docker-ghcr.io-2496ED?logo=docker&logoColor=white)\n\n**Go 单体后端** · **Next.js 内嵌前端** · **PostgreSQL** · **多 Agent 自主推进** · **全程证据留痕**\n\n📦 [一条命令安装](#快速开始) · 🧠 [单技能版 pojun-skill](https://github.com/chu0119/pojun-skill) —— 本平台方法论的单 skill 版，任意 AI Agent 即装即用\n\n</div>\n\n---\n\n## 快速开始\n\n> 依赖 **PostgreSQL**（安装脚本/Compose 自动处理）；探索需在 UI 里配置 **LLM**\n> （Anthropic / OpenAI / 任意兼容网关，多通道轮询）。详细安装方式、系统选择、\n> 公网部署与升级 → [安装详解](#安装详解)。\n\n**Linux（Debian / Ubuntu / RHEL / Kali 等，root 执行，全自动交互安装）：**\n\n```bash\ncurl -fsSL https://github.com/chu0119/Pojun/releases/latest/download/install.sh | sudo bash\n```\n\n**macOS 13+（Apple Silicon / Intel，一条命令，不需要 sudo）：**\n\n```bash\ncurl -fsSL https://github.com/chu0119/Pojun/releases/latest/download/install.sh | bash\n```\n\n自动完成：Homebrew 检测（没有就装）→ PostgreSQL 16 安装与服务化 → 下载并\n校验 darwin 包 → 生成 config.json → 注册 launchd 用户级服务（开机自启 +\n崩溃自动拉起）→ 健康检查。渗透工具与 LibreOffice 等 `brew install` 按需装\n（缺失工具在「宿主环境」页如实显示），详见[安装详解](#安装详解)。\n\n**Windows / 已有 Docker（工具链全在镜像里，宿主机零安装）：**\n\n```bash\ngit clone --depth 1 https://github.com/chu0119/Pojun.git pojun && cd pojun\ncp .env.example .env    # Windows 用 copy；至少改 POSTGRES_PASSWORD\n# Windows（Docker Desktop，WSL2 后端）：\ndocker compose -f docker-compose.yml -f docker-compose.windows.yml up -d\n# macOS（Docker Desktop / OrbStack）：\ndocker compose -f docker-compose.yml -f docker-compose.macos.yml up -d\n# Linux / 其他：\ndocker compose up -d\n# → http://127.0.0.1:8787\n```\n\n> **远程主机（VPS / 云服务器）**：控制台默认只绑 `127.0.0.1`，装完在远端直接打开\n> 会「拒绝连接」。先建隧道 `ssh -L 8787:127.0.0.1:8787 <user>@<host>`，再访问\n> `http://127.0.0.1:8787`；或在安装时显式 `--listen=0.0.0.0:8787`（会告警，需自配\n> 防火墙；公网优先走 HTTPS 反向代理，见「监听地址与暴露面」）。\n\n**装好之后（3 分钟上手）：**\n\n1. 浏览器打开 `http://127.0.0.1:8787` → 初始化管理员密码（≥8 位）\n   （默认仅本机；跨机访问需显式放开或反向代理，见「监听地址与暴露面」）\n2. 「LLM 配置」页配模型通道（≥2 个通道 + 开启轮询 = 实战推荐）；Anthropic/OpenAI/\n   DeepSeek 等 OpenAI 兼容端点直接填 base_url + key + model（如 DeepSeek：\n   `https://api.deepseek.com` + `deepseek-chat`/`deepseek-reasoner`）\n3. 「宿主环境」页按需装工具（Docker 镜像已内置常用工具链，实际可用项以页面体检为准）\n4. 新建任务，给一句话目标\n\n---\n\n## 目录\n\n| | |\n|---|---|\n| **🚀 部署** | [快速开始](#快速开始) · [安装详解](#安装详解) · [配置速查](#配置速查) |\n| **🧭 先读** | [为什么是破军](#为什么是破军) · [60 秒看懂](#60-秒看懂) · [界面速览](#界面速览) |\n| **🧠 能力** | [核心能力总览](#核心能力总览) · [特色能力深潜](#特色能力深潜) · [能力深潜](#能力深潜) · [系统架构](#系统架构) |\n| **📱 专项** | [微信小程序](#13-微信小程序渗透包是入口后端才是主战场) · [APK/移动端](#14-移动端与二进制apk-只是入口之一) · [源码/JS/契约](#15-源码--前端--api-契约把看不见的接口挖出来) · [出口基础设施](#17-出口基础设施代理池clashssh-跳板c2) |\n| **⚖️ 差异** | [关键设计取舍](#关键设计取舍与不变量) · [与同类项目的差异](#与同类项目的差异) · [适用与不适用](#适用与不适用) |\n| **🧰 资产** | [内置资产清单](#内置资产清单技能--mcp--工具) · [实战纪律](#实战纪律与安全边界) |\n| **👥 参与** | [开发与贡献](#开发与贡献) · [文档索引](#文档索引) · [来源声明](#来源声明) · [许可与免责声明](#许可与免责声明) |\n\n---\n\n## 为什么是破军\n\n自主渗透 Agent 最容易被误解成「让大模型连续调用扫描器」。真正跑过授权项目的人\n都知道，难点不在发起扫描，而在下面四个问题：\n\n1. **它知道自己做完了吗？** 大多数 Agent 把「模型说完成」当成完成，报告里全是\n   「疑似」「可能存在」，客户无法验收。\n2. **它拿得出证据吗？** 扫描器命中、版本匹配、模型推断都可以生成一条 finding，\n   但拿不出可机械复现的请求/响应、命令输出与影响证明。\n3. **它能在长任务里保持纪律吗？** 上下文一长就丢失目标、重复踩坑、忘记范围；\n   上下文一短又接不上攻击链。\n4. **它的边界可信吗？** 说「只测授权范围」，但 Bash、MCP、浏览器、代理各走各的，\n   平台根本不知道真实出口和真实请求。\n\n破军的设计目标不是「让 AI 多打几个工具」，而是把一名守纪律的渗透测试工程师的\n工作方式拆成可执行的机制：**目标要可验收、发现要可证明、攻击链要能续跳、\n范围要能落到代码、长任务要能收得住、成本要能算得清。**\n\n### 它和「AI + 扫描器」的根本区别\n\n| | 常见做法 | 破军 |\n|---|---|---|\n| 任务完成 | 模型自评 / 轮数用完即停 | 目标 + 验收标准 + `goal_met` 闸门；未达成强制记「未完成」 |\n| 漏洞确认 | 扫描器输出直接入库 | 证据分级 + 机械验证 + 对抗式自检；critical/high 必须可复现 |\n| 报告 | 把 finding 列表拼成 Markdown | Word 公文级交付：目标达成情况、流量证据、复测记录、修复路线图 |\n| 长任务 | 上下文超限就遗忘 | Index / Summary / Raw 三层上下文 + 压缩 + 价值看门狗 |\n| 范围控制 | 提示词里写「不要越界」 | 任务范围 + 写回守卫 + Program Profile 原生 HTTP 硬约束 |\n| 出口 | 不知道流量最终从哪出去 | 每个任务构建时落只读出口回执：角色、捕获、代理池、UA |\n| 质量回归 | 靠人工重跑 | 20 个内置评测场景 + 确定性 finding 回归库 |\n| 攻击面 | Web 扫描为主 | 小程序 / APK / 源码 / JS / LLM / 云 / AD / 中间件 / 无线 / 合约 |\n| 成本 | 单通道烧到限流 | 多通道轮询 + 熔断 + 角色路由 + 预算闸门 + 工具路由学习 |\n\n> 破军不追求「一键打穿所有目标」。它追求的是：**在授权范围内，把能证明的漏洞\n> 打深、把不能证明的结论降级、把没做完的任务如实标成没做完。**\n\n单机实测基线（真实授权项目数据，Kali 部署）：12 个任务、56,000+ 次工具调用、\n**295 个确认漏洞**（严重 28 / 高危 140）、2,752 个资产节点，全程无人值守。\n\n### 六个别人很难一次复制的点\n\n1. **微信小程序全链路**：不是「送一个解包脚本」，而是 wxapkg 安全解包 + 质量门禁 +\n   `miniapp_audit` + A/B 越权 + 云开发/支付/开放能力 + 证据/报告。\n2. **移动端/源码/JS/契约**：APK 逆向、sourcemap 还原、OpenAPI 契约枚举，最后都能回到\n   平台原生 HTTP 与证据链。\n3. **多攻击面**：AI/LLM、云/K8s、Windows AD、MQTT/AMQP/Kafka 等 15 个协议库、无线/硬件、\n   智能合约，不是只有 Web 扫描。\n4. **出口基础设施**：代理池 + Clash/mihomo + SSH 跳板 + C2 三形态 + 每任务出口回执。\n5. **可组装平台**：24 Skill / 10 MCP / 92 工具 / 5 Playbook / 自定义工具与 Agent，\n   全部 UI 配置，下一次装配生效。\n6. **质量闭环**：目标闸门 + 证据分级 + 确定性回归 + 20 个评测场景 + OTel/命令/日志审计。\n\n---\n\n## 60 秒看懂\n\n| 阶段 | 破军做了什么 |\n|---|---|\n| **输入** | 一句话目标 + 授权范围（域名/IP/企业主体）；可选 SRC Program Profile（平台、scope、excluded、RPS、时间窗、并发、dry-run） |\n| **专项面** | 小程序（wxapkg）/ APK / 源码 / JS / AI-LLM / 云-K8s / AD / 中间件协议 / 无线 / 合约，分别加载对应 Skill 与工具链，不强行套 Web 流程 |\n| **拆解** | goals Agent 产出「最终可验收目标 + criteria」，禁止把「侦察/扫描/验证漏洞」这类过程写成最终目标 |\n| **编排** | planner 读取双图态势，向 frontier 派 0–4 条带锚定资产的意图；worker 用 CAS 领取，一次只做一条 |\n| **执行** | 原生 `http_request` / `session_login` / 后台 job / 任务级脚本 / Bash / MCP；HTTP(S) 默认经 MITM 逐请求留痕 |\n| **写回** | fact / asset / finding / hint 写回探索图与资产图；证据绑定 baseline / proof / verification / supporting 四类流量 |\n| **续跳** | high/critical 确认后按漏洞类别自动派继任意图：注入→外带→登录→横向；上传→落地→能力边界；未授权→越权对照→影响评估 |\n| **收尾** | 全部目标 `met` 才落 `done`；否则 timeout（未完成），列表/详情/报告三处一致标注 |\n| **交付** | Word / Markdown / 一漏洞一 docx；报告附目标达成情况、证据、复测入口与修复建议 |\n| **复盘** | activity 全链路可回放；评测 harness 打分；finding 回归库可手动重放 proof 流量 |\n\n---\n\n## 界面速览\n\n> 以下截图全部来自 `NEXT_PUBLIC_MOCK=1` 的**纯合成演示数据**：域名统一使用 RFC\n> 保留域（`*.acme.example` / `*.acme-lab.test`），IP 使用 TEST-NET / 私网网段，企业、人员、账号、口令、漏洞、\n> 流量均为虚构。截图仅用于展示界面与信息结构，不代表任何真实目标或真实项目数据。\n\n**全局态势**\n\n| 总览：任务 / 发现 / 资产 / 流量 / Token 全局态势 | 任务列表：状态、目标进度、漏洞分布一屏可见 |\n| :---: | :---: |\n| ![总览](screenshots/pojun-dashboard.png) | ![任务列表](screenshots/pojun-tasks.png) |\n\n**任务执行与人在环路**\n\n| 任务详情：多 Agent 会话，planner 态势研判实时可见 | 对话工作台：跨 Agent 对话、引用漏洞/资产、工具触发回放 |\n| :---: | :---: |\n| ![任务详情](screenshots/pojun-task-detail.png) | ![对话工作台](screenshots/pojun-chat.png) |\n\n**任务治理：目标、约束、范围、出口**\n\n| 任务总览：描述、出口回执、Program Profile、目标与覆盖率 | 目标与操作约束：逐条验收标准 + allow/deny 边界 |\n| :---: | :---: |\n| ![任务总览](screenshots/pojun-task-overview.png) | ![目标与约束](screenshots/pojun-task-goals.png) |\n\n| SRC / 众测 Program Profile：scope、excluded、RPS、时间窗、并发、dry-run | 漏洞详情：摘要、复现命令、证据 PoC、状态卡 |\n| :---: | :---: |\n| ![Program Profile](screenshots/pojun-program-profile.png) | ![漏洞详情](screenshots/pojun-finding-detail.png) |\n\n**发现、证据与回归**\n\n| 跨任务发现：严重度统计、任务归属、复测/深入入口 | 确定性回归：从 finding 的 proof 流量生成可重放断言 |\n| :---: | :---: |\n| ![发现](screenshots/pojun-findings.png) | ![确定性回归](screenshots/pojun-regression.png) |\n\n| 资产覆盖图：六类资产节点 + 已测/未测 + 覆盖缺口 | 全局流量：所有 HTTP(S) 往来逐请求留存 |\n| :---: | :---: |\n| ![资产覆盖图](screenshots/pojun-assets-graph.png) | ![流量](screenshots/pojun-traffic.png) |\n\n**平台配置与质量运营**\n\n| 漏洞情报：NVD / KEV / GHSA / PoC 时间流与同步水位 | 技能库：32 个方法论技能（含小程序 / APK / 云 / AD / 中间件 / 黑灰产） |\n| :---: | :---: |\n| ![漏洞情报](screenshots/pojun-vulnintel.png) | ![技能库](screenshots/pojun-skills.png) |\n\n| MCP：预设、按 Agent 授权、启动健康检查与延迟 | Agent：按角色配模型、Skill、MCP 与工具可见性 |\n| :---: | :---: |\n| ![MCP](screenshots/pojun-mcp.png) | ![Agent](screenshots/pojun-agents.png) |\n\n| LLM：多通道轮询、熔断、故障转移 | 宿主环境：92 项工具/协议库体检 + 按需安装 |\n| :---: | :---: |\n| ![LLM](screenshots/pojun-llm.png) | ![宿主环境](screenshots/pojun-hostenv.png) |\n\n---\n\n## 核心能力总览\n\n| # | 能力 | 一句话 |\n|---|---|---|\n| 1 | 多 Agent 自主推进 | planner 派意图、worker 执行、mainagent 接管对话；图变更驱动闭环 |\n| 2 | 目标闸门 | 每条目标带可核验 crit",
+  "fetched_at": "2026-12-11T10:38:42+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\chu0119__Pojun.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}

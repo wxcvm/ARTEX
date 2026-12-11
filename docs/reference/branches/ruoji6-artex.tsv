@@ -1,0 +1,25 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+RuoJi6/feat/issue-188-default-enable-screenshot-settings	b23d1776c706e07e2203f716f38ba45954503790	2026-11-26T00:54:12+08:00	ji ruo	feature	0	64	0		0	[?]
+RuoJi6/feat/issue-189-ai-auto-merge-findings	257b1585289a6063e438e2ed111d1384c1726500	2026-11-26T00:54:28+08:00	ji ruo	feature	0	64	0		0	[?]
+RuoJi6/feat/issue-194-memory-limit	ea4377ef9a4c85ac911c58ccdf99300ce5cc0f77	2026-11-27T15:20:52+08:00	ji ruo	feature	0	64	0		0	[?]
+RuoJi6/feat/issue-198-finding-remark-edit	835e289ee27b712eb00ebb78ef4032bfaf586e6f	2026-11-27T15:06:07+08:00	ji ruo	feature	0	64	0		0	[?]
+RuoJi6/fix/issue-184-opencode-go-quota-failover	48ae0ef22ece2e8b3308cc19806c0c0e53246619	2026-11-27T14:47:47+08:00	ji ruo	fix	0	64	0		0	[?]
+RuoJi6/fix/issue-186-intercept-polling-count	ea49ba0a3ad474889b00158f3f2901bef95648a0	2026-11-26T00:54:26+08:00	ji ruo	fix	0	64	0		0	[?]
+RuoJi6/fix/issue-196-mainagent-reopen-task	f7bf75f535ede6ab511c8cc80912643cbc397c78	2026-11-27T15:31:16+08:00	ji ruo	fix	0	64	0		0	[?]
+RuoJi6/fix/issue-196-read-only-review	e2433c67860714f6315329a69c784a36d1bae6cd	2026-11-27T15:00:37+08:00	ji ruo	fix	1	65	4	server,agent	2	feat: add read-only review for existing tasks
+RuoJi6/fix/issue-199-archive-skip-unix-socket	6af65b622dc58ad11384b6697e05d28bf809260f	2026-11-27T14:31:52+08:00	ji ruo	fix	0	64	0		0	[?]
+RuoJi6/gemini	044f420c48db124952057f4c0da0b43710d774f9	2026-11-23T18:35:27+08:00	ji ruo	other	0	71	0		0	[?]
+RuoJi6/issue-160-one-click-backup	566c53305243c1927c00ad33ae5304acfec36b27	2026-11-23T18:38:26+08:00	ji ruo	other	0	67	0		0	[?]
+RuoJi6/issue-171-hot-reload-worker-concurrency	e65c0b09a3df7cdf462c2b463013c968227e5ef5	2026-11-23T18:28:50+08:00	ji ruo	other	0	81	0		0	[?]
+RuoJi6/issue-235-docker-proxy	449d9bfe1249759e32fcbc8edd603f9a4d358325	2026-12-07T18:42:21+08:00	ji ruo	other	0	14	0		0	[?]
+agent/agent/github-10	570dc1a14cd130a1765abce0f2108324aefd0472	2026-11-11T19:21:05+08:00	ji ruo	other	0	98	0		0	[?]
+agent/mika/github-5	0d1b0425f1dacb9dc1c41cb32eabd1ede7acf0c2	2026-11-11T15:56:18+08:00	ji ruo	other	2	102	1	.	0	chore(release): prepare v0.3.29 release notes (GITHUB-5) / chore(agent): baseline — the task worktree started here
+codex/fix-date-filter-layout	08eb01b1442b4015c3c3563fa06dec5b3e3678b9	2026-10-29T08:44:34-07:00	RuoJi6	other	4	192	4	web	2	fix: pass date range to flat findings query / fix: improve date filter spacing and repeater response colors
+codex/fix-issue-35	b9a59e022d4da737a05123660e0093dff6c3c9f9	2026-10-23T02:14:47Z	he bing	other	1	290	4	.,.github	0	fix: enforce eMudhra CA distrust in release images
+docs/fix-readme-mistakes	0f468383c1a7164ed1bf05255f9a65dff9d702da	2026-11-14T20:31:24+08:00	ji ruo	docs	0	0	0		0	
+feat/issue-157-findings-one-click-cleanup	e196a06aa9e5da5a3e9e42cd9c16f812e3aee08a	2026-11-23T18:20:33+08:00	ji ruo	feature	0	79	0		0	[?]
+feat/issue-217-sandbox-container-isolation	f5b446e3bf55fd544128a1078e46d13d50cb7dae	2026-12-04T15:14:06+08:00	ji ruo	feature	0	30	0		0	[?]
+feat/proxy-auto-resume-on-reconnect	497f1282840861cbf743293e6d7979722934d17d	2026-11-01T23:39:03-08:00	RuoJi6	feature	6	146	20	server,web,agent,cmd	5	Merge pull request #107 from RuoJi6/feat/proxy-pool / fix: 清空运行时代理后转发器直连并门控恢复、跳过空地址成员、补测
+fix/issue-163-repeater-raw-url	bedc8721b417f812f69c5a23f552a084fef9ce74	2026-11-23T18:17:45+08:00	ji ruo	fix	0	79	0		0	[?]
+main	c556195791832f207986059bbac46abf7737696e	2026-12-09T14:18:36+08:00	ji ruo	default	0	0	0		0	
+mcp-server-implementation	0a0158a4ab9d285688e77361f0747d0b89dd951e	2026-11-14T14:32:39+08:00	ji ruo	other	0	99	0		0	[?]

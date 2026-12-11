@@ -1,0 +1,24 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+backup/fix/first-install-port-full-20261122	cf0c7a371a9bbc1724424b2ff72b1888a051f991	2026-11-22T16:08:18+01:00	MBK-fr	fix	5	18	70	conf,mcp,tools,.,docs	5	fix(agents): native sub-agent dispatch, no agent registry / feat(agents): shipped agents come from the image, darkmoon-settings/agents is a user overlay
+docs/audit-corrections-20261120	051773a5d9f53edf67522c903efaf4cbf2e71201	2026-11-20T22:22:32+01:00	MBK-fr	docs	0	0	0		0	
+docs/full-md-sync	89cd4b457641908a530cb3fea0542add75191ced	2026-11-20T19:11:18+01:00	MBK-fr	docs	0	0	0		0	
+docs/native-agents-overlay	b4a72ca10334f6a3d02d1d149443f14fb2091a18	2026-11-22T20:31:57+01:00	MBK-fr	docs	0	0	0		0	
+docs/readme-dashboard-3-projects	b515416639b9e1b1b6cd4cd7e36bbc6b30d3a716	2026-11-22T12:54:00+01:00	MBK-fr	docs	0	0	0		0	
+docs/readme-frameworks-v3	3aac0979bfc658fa549519e46ac7743dab89e5b4	2026-11-22T15:38:42+01:00	MBK-fr	docs	0	0	0		0	
+docs/readme-history-sunburst	4059afa70cc7cd6a04a5bc027701e2243ca0f4e2	2026-11-21T02:12:37+01:00	MBK-fr	docs	0	0	0		0	
+docs/readme-juiceshop-captures-v3	8580994f7280e5464fc0af085507ecf9e9f323f7	2026-11-22T13:34:57+01:00	MBK-fr	docs	0	0	0		0	
+docs/readme-order	7851bf939443c163f81f3a649630229a79b8ae69	2026-11-20T22:40:04+01:00	MBK-fr	docs	0	0	0		0	
+docs/readme-research	59170caa6c4beb13551d0565d7bb420c6f9cc33a	2026-11-20T21:37:33+01:00	MBK-fr	docs	0	0	0		0	
+docs/readme-showcase-views	5f8778cfeb65fc5226ae4b972ef454ea6e2f3a51	2026-11-21T00:24:29+01:00	MBK-fr	docs	0	0	0		0	
+docs/ship-20261122	e2da6f086ccc5c544e2d691c5ddaf74fe477719d	2026-11-22T18:53:13+01:00	MBK-fr	docs	0	0	0		0	
+docs/sunburst-no-markers	fe57ec8ddf88653909b4fe7453d4c706cda501bc	2026-11-21T12:23:26+01:00	MBK-fr	docs	0	0	0		0	
+docs/terminal-explorer-screens	7f317314b5df1ff5895eac1e1517af3a202f7b26	2026-11-20T18:34:11+01:00	MBK-fr	docs	0	0	0		0	
+feat/community-attack-paths-tui	cd33fe3be010e46219b75c342b3164c711619516	2026-11-19T12:57:32+01:00	MBK-fr	feature	0	76	0		0	[?]
+feat/community-report-parity	0aa006b91b7c4dd4dcddcb6ef047c0522685f9c7	2026-11-19T14:10:26+01:00	MBK-fr	feature	0	72	0		0	[?]
+feat/executive-security-v2	ae24c7c89c8c6538003ff51c21565d267346c203	2026-11-20T13:16:49+01:00	MBK-fr	feature	0	36	0		0	[?]
+fix/first-install-native-agents	b46e6c3c4dcff1f516d1e7a3a8b8600e07e381c2	2026-11-22T16:57:53+01:00	MBK-fr	fix	0	12	0		0	[?]
+fix/first-install-port	265fa3e095af275ce01a67c6a4cc31a3853d79d1	2026-11-22T16:30:57+01:00	MBK-fr	fix	0	15	0		0	[?]
+fix/install-reinstall-warning	3e6dea1bb8e0abfb6a115d71b7a3b72e1acfa081	2026-11-22T18:12:49+01:00	MBK-fr	fix	0	13	0		0	[?]
+fix/tui-80col-legend	8ebff39f5b7e6ae5c341b23e4f410b93a3f0ce8a	2026-11-20T16:54:26+01:00	MBK-fr	fix	0	33	0		0	[?]
+master	69b83b2a05b7397b3deef50ece878aa8349e9941	2026-12-08T15:47:23+01:00	ASC-IT	default	0	0	0		0	
+release/community-public2	61efca7411f38633035b1407ef3e2f0258bab4cc	2026-12-07T15:46:12+01:00	MBK-fr	release	0	0	0		0	

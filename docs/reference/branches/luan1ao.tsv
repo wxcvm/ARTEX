@@ -1,0 +1,5 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+codex/fix-traffic-capture-permissions	491e59ff4084d2265b3ad64106dd5d5f6fba245f	2026-09-15T00:36:10+08:00	5x	other	0	7	0		0	[?]
+main	78c1d38948c77788a89a8a49923bd200d0c6789c	2026-12-04T16:30:43+08:00	5x	default	0	0	0		0	
+v1	27a4310d82fc75a0fce8351ab48dba88a1ebe4cc	2026-07-14T02:14:19+08:00	5x	other	0	51	0		0	[?]
+worktree-fix-gateway-tun-synack	425da8d98550c8ca3d28562f29827efdfb7e724f	2026-09-14T21:52:15+08:00	5x	other	0	9	0		0	[?]

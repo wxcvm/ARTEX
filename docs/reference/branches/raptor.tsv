@@ -1,0 +1,8 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+dev	c5884eab4851b73f1180e0f268d4a9515ad0dd33	2026-11-16T00:04:01Z	John Cartwright	default	0	0	0		0	
+feat/openai-skills-support	a9cd5bfe7d7a0dbc4307f656618751f39c9d2fdc	2026-11-16T00:17:42Z	John Cartwright	feature	116	1351	232	libexec,.agents,core,.codex,.,.github,docs,packages	5	test(codex): clarify parent launch-state isolation / test(codex): isolate stop bootstrap scratch state
+feat/zkpox-sp1-tier3	70ea7e60837adb69804a5643a9cd42eb72285a02	2026-10-05T20:51:00+01:00	danielcuthbert	feature	2463	8819	3321	core,packages,.github,.claude,engine,libexec,docs,.	5	feat(zkpox): land Tier 2/3 zero-knowledge proof of exploit (reland of #470) / fix(test): extract class-scoped fixtures to module scope
+fix/native-structured-ollama-972	1d7f2d926f74353bb2bc48ee44f2202573009204	2026-11-16T11:26:54Z	John Cartwright	fix	8	1351	5	core	0	fix(llm): prevent think-block stripping from corrupting structured JSON values / fix(llm): turn_stream think-block filter + adversarial review fixes
+hardware-phun	e65b263e1a6c183eb6c80228ea29302536b73cd2	2026-11-16T10:01:20Z	John Cartwright	other	17	1351	56	packages,.claude,core,.github,.,engine,libexec,bin	5	fixup: report-writer closure — AllowlistEntry + baseline entries / fixup: ensure_ascii=False on json.dump calls
+main	31669dbac50ef6250e728679270323a482eb04a6	2026-12-09T14:27:04Z	github-actions[bot]	default	0	0	0		0	
+test/local-model-fixes	7c1014f59c82f7bb98b7ae883001259645bb2156	2026-10-02T16:06:23+01:00	danielcuthbert	other	20	8819	23	core,packages,bin,docs,.	0	Merge branch 'feat/exhaustive-local-findings' into test/local-model-fixes / feat(agentic): exhaustive analysis by default for local (free) models

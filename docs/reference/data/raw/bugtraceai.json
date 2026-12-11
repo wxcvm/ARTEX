@@ -1,0 +1,87 @@
+{
+  "id": "bugtraceai",
+  "name": "BugTraceAI",
+  "repo_url": "https://github.com/BugTraceAI/BugTraceAI",
+  "tier": "B",
+  "family": [
+    "web-suite",
+    "self-hosted"
+  ],
+  "aliases": [
+    "bugtraceai"
+  ],
+  "notes": "Self-hosted Web security suite with CLI/WEB/API submodules.",
+  "stars_snapshot": 389,
+  "status": "ok",
+  "pinned_sha": "016697fb84b076c6fe1d5f8d582d341dcf53766f",
+  "default_branch": "master",
+  "license": "Apache-2.0",
+  "license_path": "LICENSE",
+  "branches": [
+    {
+      "branch": "data-votes",
+      "tip_sha": "3b2637db0b4ccf22c1306288a65a4f209ff8d7ee",
+      "last_commit_at": "2026-03-21T11:21:06Z",
+      "author": "bugtrace-bot",
+      "category": "other",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": true,
+      "detail_status": "unrelated"
+    },
+    {
+      "branch": "master",
+      "tip_sha": "016697fb84b076c6fe1d5f8d582d341dcf53766f",
+      "last_commit_at": "2026-10-19T12:28:01+02:00",
+      "author": "Albert",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    }
+  ],
+  "branch_summary": {
+    "total": 2,
+    "other": 1,
+    "default": 1
+  },
+  "files": 73,
+  "bytes": 0,
+  "languages": {
+    ".md": 35,
+    "(none)": 12,
+    ".png": 8,
+    ".webp": 4,
+    ".yml": 2,
+    ".json": 2,
+    ".ts": 2,
+    ".mdx": 2,
+    ".sh": 2,
+    ".mjs": 1,
+    ".svg": 1,
+    ".astro": 1
+  },
+  "top_dirs": [
+    "Documentation",
+    ".",
+    "assets",
+    ".github",
+    "scripts"
+  ],
+  "readme_head": "<p align=\"center\">\n  <img src=\"BTAI_Logo_GitHub.png\" alt=\"BugTraceAI\" width=\"180\"/>\n</p>\n\n<h1 align=\"center\">BugTraceAI</h1>\n\n<p align=\"center\">\n  <strong>Open-source, self-hosted web pentesting suite.</strong><br/>\n  Agentic scanning, analyst tools, API testing and specialized security models.\n</p>\n\nBugTraceAI brings web and API testing engines, an analyst workspace, published model checkpoints and MCP integrations into one modular suite. Run the components you need on your own infrastructure and inspect the evidence behind each finding.\n\n<p align=\"center\">\n  <a href=\"#quick-start\">Install with Launcher</a> ·\n  <a href=\"#documentation\">Read the docs</a> ·\n  <a href=\"https://demo.bugtraceai.com/bugtraceai\">Explore a sample report</a> ·\n  <a href=\"https://huggingface.co/BugTraceAI\">Browse BugTraceAI models</a> ·\n  <a href=\"https://discord.gg/g48NcdGme\">Join the community</a>\n</p>\n\n<p align=\"center\">\n  <a href=\"https://www.youtube.com/watch?v=FCoQNgO8hmM\">\n    <img src=\"video_dc34.png\" alt=\"Watch the public BugTraceAI DEF CON 34 product demo on YouTube\" width=\"720\"/>\n  </a>\n</p>\n\n## Choose Your Workflow\n\n| I want to… | Start with |\n| --- | --- |\n| Run an agentic web assessment in a terminal, or automate it through REST/MCP | [BugTraceAI-CLI](https://github.com/BugTraceAI/BugTraceAI-CLI) |\n| Investigate HTTP traffic, use analyst tools, follow scans and review reports in a browser | [BugTraceAI-WEB](https://github.com/BugTraceAI/BugTraceAI-WEB) |\n| Assess an API target with contract-aware discovery and evidence review | [BugTraceAI-API](https://github.com/BugTraceAI/BugTraceAI-API) |\n| Select modules, configure services and install the suite | [BugTraceAI-Launcher](https://github.com/BugTraceAI/BugTraceAI-Launcher) |\n| Explore the published BugTraceAI model checkpoints | [BugTraceAI Models](https://huggingface.co/BugTraceAI) |\n| Connect additional security tools through MCP | [ReconFTW MCP](https://github.com/BugTraceAI/reconftw-mcp) |\n| Practice against a deliberately vulnerable target | [BugStore](https://github.com/BugTraceAI/BugStore) |\n\nWEB can connect to the CLI engine for web scans and the API engine for API-target scans. The Launcher lets you choose WEB, CLI, API or a combination.\n\n## Jump To\n\n- [Proven in the Security Community](#proven-in-the-security-community)\n- [What is BugTraceAI?](#what-is-bugtraceai)\n- [The Ecosystem](#the-ecosystem)\n- [Models and ModelLab](#models-and-modellab)\n- [Architecture](#architecture)\n- [Scanning Pipeline](#scanning-pipeline)\n- [Current Public Releases](#current-public-releases)\n- [Demo Report](#demo-report)\n- [CI/CD Integration Proposal](#cicd-integration-proposal)\n- [Quick Start](#quick-start)\n- [Documentation](#documentation)\n- [Community & Support](#community--support)\n\n---\n\n## Proven in the Security Community\n\n### CVEs Disclosed\n\n| Product | CVE | CVSS |\n| ------- | --- | ---- |\n| Wallos | [CVE-2026-27479](https://www.cve.org/CVERecord?id=CVE-2026-27479) | 7.7 High |\n| ZoneMinder | [CVE-2026-27470](https://www.cve.org/CVERecord?id=CVE-2026-27470) | 8.8 High |\n| Piwigo | [CVE-2026-27834](https://www.cve.org/CVERecord?id=CVE-2026-27834) | 7.2 High |\n\n### Presented On Stage\n\n- [RootedCON 2026](https://reg.rootedcon.com/cfp/speaker/795), Madrid, Spain\n- [HKOSCon 2026](https://hkoscon.org/2026/topic/bugtraceai-open-source-agentic-ai-for-autonomous-multi-agent-bug-bounty-pentesting/), Hong Kong\n- [DEF CON 34](https://defcon.org/html/defcon-34/dc-34-speakers.html#content_66648), Las Vegas, USA\n\n### See It Working\n\n**CLI 4.0.16-beta · interactive terminal workspace**\n\n![BugTraceAI terminal workspace with Recon, Discovery, Strategy, Exploit, Validate and Report](assets/tui-pipeline.png)\n\nThe real TUI has five views: **Pipeline, Findings, Agents, Timeline and Logs**.\nConfigure the target, crawl limits, Provider/F7 and Auth/F8 from the workspace.\nThe terminal capture uses the built-in offline demo with sample data.\n[Open the CLI screenshot gallery and installation guide](https://github.com/BugTraceAI/BugTraceAI-CLI#terminal-workspace).\n\n<table>\n  <tr>\n    <td width=\"50%\"><strong>WEB · API discovery</strong><br/><img src=\"assets/api-discovery.webp\" alt=\"BugTraceAI WEB API discovery workspace\"/></td>\n    <td width=\"50%\"><strong>WEB · specialist graph</strong><br/><img src=\"assets/swarm-graph.webp\" alt=\"BugTraceAI WEB graph showing scan phases and specialist activity\"/></td>\n  </tr>\n  <tr>\n    <td width=\"50%\"><strong>WEB · scan console</strong><br/><img src=\"assets/console.webp\" alt=\"BugTraceAI WEB target controls, scan pipeline and event console\"/></td>\n    <td width=\"50%\"><strong>WEB · report explorer</strong><br/><img src=\"assets/report-findings.webp\" alt=\"BugTraceAI WEB findings explorer displaying a practice-target report\"/></td>\n  </tr>\n</table>\n\nWEB captures show the scan and reporting interfaces using the BugStore practice\ntarget. Report counts in screenshots describe those example sessions.\n\nBugTraceAI combines AI-guided investigation with deterministic security tools. The AI prioritizes and reasons about hypotheses; tools and evidence validate what is real.\n\n## Disclaimer\n\nThis platform is provided for **educational and authorized security testing purposes only**.\n\n- Only test applications for which you have **explicit, written authorization**\n- AI output may contain inaccuracies, false positives, or false negatives\n- It is **not** a substitute for professional security auditing\n- The creators assume no liability for misuse or damage\n\n**Always verify findings manually.**\n\n---\n\n## What is BugTraceAI?\n\n**BugTraceAI** is an **open-source, self-hosted web pentesting suite** for authorized security research. It combines agentic scanning, an analyst workspace, an independent API-testing engine, published model checkpoints and extensible tools. Its scanning engines connect AI investigation with security checks, validation and reporting.\n\nIts agents plan and prioritize checks, route work to specialists and collect evidence through the scanning tools and validation stages.\n\n### Core Principles\n\n| Principle         | Description                                                             |\n| ----------------- | ----------------------------------------------------------------------- |\n| **Privacy-First** | Self-hosted scanning and report storage; analysis uses your configured LLM provider |\n| **Opensource**    | Apache-2.0 licensed public product repositories |\n| **Self-Hosted**   | Scan reports and local services stay on your infrastructure                                  |\n| **Modular**       | Use components independently or together                                |\n| **Deployment**   | Local or Docker CLI profiles; full-platform setup through Launcher                                     |\n\n---\n\n## The Ecosystem\n\nThe suite includes **four independently deployable product components**, published model checkpoints, MCP integrations and a dedicated practice target:\n\n| Component | Description | Repository |\n| --- | --- | --- |\n| **BugTraceAI-API** | Standalone evidence-first API security testing service over REST and MCP | [BugTraceAI-API](https://github.com/BugTraceAI/BugTraceAI-API) |\n| **BugTraceAI-CLI** | Autonomous security scanner with a Textual terminal workspace, REST API and MCP. Multi-agent pipeline with specialist tools and browser validation | [BugTraceAI-CLI](https://github.com/BugTraceAI/BugTraceAI-CLI) |\n| **BugTraceAI-WEB** | Web dashboard with 20+ AI security tools, real-time scan monitoring, and CLI control center | [BugTraceAI-WEB](https://github.com/BugTraceAI/BugTraceAI-WEB) |\n| **BugTraceAI-Launcher** | Guided deployment with CLI TUI/API profiles, local or Docker runtime, optional global btai, service management and an optional AI Setup & Repair Assistant | [BugTraceAI-Launcher](https://github.com/BugTraceAI/BugTraceAI-Launcher) |\n| **MCP Ecosystem** | Extensible agent framework using the Model Context Protocol. Includes integrated Kali Linux and ReconFTW agents | [reconftw-mcp](https://github.com/B",
+  "fetched_at": "2026-12-11T10:08:13+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\BugTraceAI__BugTraceAI.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}

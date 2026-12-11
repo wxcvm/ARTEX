@@ -68,3 +68,29 @@
 - A nil exploration store or a task with no usable goal context is rejected before compaction or model invocation and emits an error activity; database read errors propagate.
 - The graph overview omits blank goal nodes and empty root fields so the planner cannot mistake placeholder data for a real objective.
 - Regression tests cover nil stores, empty roots, blank goal nodes, and trimmed non-empty goal fallback.
+
+## 深度索引（2026-12-11）
+
+完整目录见 [docs/reference/INDEX.md](docs/reference/INDEX.md)，横向分析见 [docs/reference/LANDSCAPE.md](docs/reference/LANDSCAPE.md)，项目证据与分支清单分别在 `docs/reference/projects/` 与 `docs/reference/branches/`。本批入册 80 个项目/快照、2698 条分支记录；Tier S/A 共 38 个项目有深档，每个深档带 `repo@sha:path#Lx-Ly` 证据。
+
+以下只记录**已核查、值得进入下一轮设计评估**的项目；状态“仅参考/待决策”表示尚未移植，也不表示本批修改了运行时。固定 SHA 以 2026-12-11 抓取为准，完整 SHA 见 `docs/reference/data/sources.lock.json`。
+
+| 来源 | 固定快照（短 SHA） | 索引结论 | 与 ARTEX 的对接点 |
+|---|---|---|---|
+| [Decepticon](https://github.com/BitterSecurity/Decepticon) | `f5321cc2c64e` | 已核查；仅参考 | 104 个分支中的 bounty-hunter/blue-cell/quantum 系列可对照 `agent/`、`intercept/` |
+| [AntiFox](https://github.com/AntiFox-AI/antifox) | `deef065c4bff` | 已核查；部分设计已实现于专题 PR | 证据驱动报告、复现与流量绑定对照 `report/`、`db/finding_traffic.go` |
+| [Parrier](https://github.com/ichioda/parrier) | `2f6edecca637` | 已核查；仅参考（PolyForm-NC） | proof-first 与 Android/Frida 对照 `agent/`、`tools/`、`skills/` |
+| [PentAGI](https://github.com/vxcontrol/pentagi) | `bfe9bf15a574` | 已核查；仅参考 | pgvector 三臂记忆与执行监控对照 `knowledgeindex/`、`agent/` |
+| [Pojun](https://github.com/chu0119/Pojun) | `4add13058ee8` | 已核查；待决策 | 原生 C2/Payload Lab/峰谷调度对照 `c2/`、`server/engine.go` |
+| [ScopeWeaver](https://github.com/cskwork/scopeweaver) | `a4815b69f5cc` | 已核查；仅参考 | 8 个外部 Agent 适配器（读默认/写显式）与六语言本地化对照 `agent/`、`web/src/i18n/`；注意其 RoE scope 已从 guard 移除 |
+| [RuoJi6/ARTEX](https://github.com/RuoJi6/ARTEX) | `c55619579183` | 已核查；待决策 | 对外 MCP 服务端作用域令牌/来源白名单、sandbox/gateway 分层对照 `mcpx/`、`sandbox/` |
+| [Strix](https://github.com/usestrix/strix) | `a760d50dcefd` | 已核查；仅参考 | 动作审批判据与子 Agent 模型选择对照 `intercept/`、`llmpool/` |
+| [Shannon](https://github.com/KeygraphHQ/shannon) | `ccd96a286f63` | 已核查；仅参考（AGPL） | 白盒源码分析到利用验证对照 `agent/`、`skills/` |
+| [Cairn](https://github.com/oritera/Cairn) | `8e7e0ea67552` | 已核查；仅参考（AGPL） | Fact/Intent/Hint 状态空间搜索对照 `db/exploration.go` |
+| [RedAmon](https://github.com/samugit83/redamon) | `a9476576fb2d` | 已核查；仅参考 | RoE 强制、append-only 审计与攻击面图对照 `guard/`、`db/audit` |
+| [Xalgorix](https://github.com/xalgorix/xalgorix) | `b6ac72baa39e` | 已核查；仅参考 | 22 阶段方法论与独立 verifier 对照 `agent/`、`report/` |
+| [RAPTOR](https://github.com/gadievron/raptor) | `31669dbac50e` | 已核查；仅参考 | 静态/二进制分析到 PoC 对照 `skills/`、`tools/` |
+| [cyber-harness](https://github.com/chainreactors/cyber-harness) | `9b0d42a64c66` | 已核查；仅参考（AGPL） | 一切皆 extension 的 harness 抽象对照 `agent/toolcatalog.go`、`mcpx/` |
+| [Cybermes](https://github.com/Zyrexnn/Cybermes) | `657b5b27947c` | 已核查；仅参考 | 200+ 技能手册、secret_scan、Go 工具链对照 `skills/`、`tools/` |
+
+边界：本批只建立索引与证据，不复制第三方源码、不增加运行时依赖、不改认证契约；AGPL/GPL 项目仅作阅读与设计参考。后续若要移植，必须另开变更，满足“固定输入/输出契约、失败语义、重复/取消/大输出测试、依赖增量、回退方案”的准入模板。

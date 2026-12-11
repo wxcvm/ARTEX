@@ -1,0 +1,64 @@
+{
+  "id": "ai-vapt",
+  "name": "AI-VAPT",
+  "repo_url": "https://github.com/vikramrajkumarmajji/AI-VAPT",
+  "tier": "B",
+  "family": [
+    "vapt"
+  ],
+  "aliases": [
+    "ai-vapt"
+  ],
+  "notes": "AI vulnerability assessment and penetration testing framework.",
+  "stars_snapshot": 108,
+  "status": "ok",
+  "pinned_sha": "36b603f8cc67236a25a679884123954ab611daf6",
+  "default_branch": "main",
+  "license": "NOASSERTION",
+  "license_path": "",
+  "branches": [
+    {
+      "branch": "main",
+      "tip_sha": "36b603f8cc67236a25a679884123954ab611daf6",
+      "last_commit_at": "2025-10-07T13:46:32+05:30",
+      "author": "Majji Vikram Raj Kumar",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    }
+  ],
+  "branch_summary": {
+    "total": 1,
+    "default": 1
+  },
+  "files": 103,
+  "bytes": 0,
+  "languages": {
+    ".tsx": 87,
+    ".json": 5,
+    ".ts": 3,
+    ".png": 2,
+    ".js": 2,
+    ".md": 1,
+    ".html": 1,
+    ".svg": 1,
+    ".css": 1
+  },
+  "top_dirs": [
+    "src",
+    ".",
+    "public"
+  ],
+  "readme_head": "# AI-VAPT\n🧠 AI-VAPT\nAutonomous AI-Driven Vulnerability Assessment & Penetration Testing Framework\n\nAI-VAPT (Artificial Intelligence – Vulnerability Assessment and Penetration Testing) is a next-generation, fully automated cybersecurity framework that merges artificial intelligence, automation, and traditional penetration testing methodologies to deliver a self-learning, adaptive, and accurate security assessment engine.\n\nIt’s designed for pentesters, red teams, and security researchers who want to move beyond manual recon and exploit discovery — into an AI-augmented security testing era.\n\n![AI-VAPT Dashboard](Dashboard.png)\n\n⚡ Key Highlights\n\n🤖 AI-Augmented Reconnaissance — Uses neural pattern recognition to find hidden assets, misconfigured endpoints, and shadow subdomains.\n\n🔍 Automated Multi-Vector Scanning — Performs Web, Network, API, Cloud, and IoT scans with intelligent prioritization.\n\n🔬 Machine Learning Exploit Prediction — Detects exploitability levels using ML-based vulnerability scoring models.\n\n📊 Smart Reporting Engine — Generates detailed PDF/HTML reports with severity ranking, impact mapping, and remediation paths.\n\n🔒 Privacy by Design — Zero data stored, zero data reused. Fully offline-capable operation mode.\n\n🧩 Modular & Extensible Architecture — Easily plug in new scanners, ML models, or third-party tools.\n\n⚙️ Continuous Security Validation — Supports automated periodic testing pipelines through CI/CD integration.\n\n🧠 Architecture Overview\nLayer\tDescription\nAI Layer\tNLP-driven analysis for exploit prediction, CVE correlation, and anomaly detection.\nRecon Layer\tSubdomain, DNS, Port, Directory, and Service enumeration using hybrid AI+dictionary techniques.\nVulnerability Layer\tCVE mapping, version fingerprinting, misconfiguration detection, and exploit validation.\nExploitation Layer\tControlled exploitation simulation and payload validation (safe mode).\nReporting Layer\tRisk-based visual reporting engine with auto-generated insights and recommendations.\n🧰 Integrated Tools\n\nReconnaissance: Amass, Subfinder, Nmap, Shodan API, CRT.sh\n\nWeb Scanning: Nikto, Dirsearch, Wapiti, BurpSuite API\n\nExploit Mapping: CVE Trends, Exploit-DB, ML-based CVE Exploitability Model\n\nPost-Exploitation: Metasploit integration, local privilege check, token dumping modules\n\nReporting: AI-generated executive and technical summaries\n\n![AI-VAPT Flowchart](Flowchart.png)\n\n🧑‍💻 Use Cases\n\nAutomated Red Team Assessments\n\nContinuous Vulnerability Management\n\nAI-assisted Bug Bounty Recon\n\nSOC Validation Testing\n\nCompliance Audits (ISO 27001, NIST, PCI-DSS, etc.)\n\n🧩 1. Prerequisites\n\n#Make sure you have Node.js and npm (or yarn/pnpm) installed:\nnode -v\nnpm -v\n\n\n#If not installed, run:\nsudo apt update\nsudo apt install nodejs npm -y\n\n🚀 Getting Started\n# Clone the repository\ngit clone https://github.com/vikramrajkumarmajji/AI-VAPT.git\n\n# Navigate to project folder\ncd AI-VAPT\n\n# Install dependencies\nnpm install\n\n# or (if using yarn)\nyarn install\n\n# Start the development server\nnpm run dev\n\n\nThen open the displayed local URL (usually http://localhost:5173) in your browser.\n\n# (Optional) Build for production\nnpm run build\n\n📈 Future Roadmap\n\n🔹 Integration with LLM-based reasoning engines for contextual vulnerability explanation\n\n🔹 Real-time exploit chain mapping visualization\n\n🔹 Threat intelligence enrichment through OSINT automation\n\n🔹 Cloud-native agent for AWS, Azure, and GCP audits\n\n🛡️ Philosophy\n\n“Security is no more an option — Privacy by design, trust by vision.”\n— Vikram Raj Kumar Majji\n",
+  "fetched_at": "2026-12-11T10:08:16+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\vikramrajkumarmajji__AI-VAPT.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}

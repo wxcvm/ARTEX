@@ -1,0 +1,123 @@
+{
+  "id": "luan1ao",
+  "name": "LuaN1aoAgent",
+  "repo_url": "https://github.com/SanMuzZzZz/LuaN1aoAgent",
+  "tier": "A",
+  "family": [
+    "network-kill-chain",
+    "autonomous"
+  ],
+  "aliases": [
+    "luan1ao"
+  ],
+  "notes": "Autonomous pentest agent; XBOW results self-reported.",
+  "stars_snapshot": 1500,
+  "status": "ok",
+  "pinned_sha": "78c1d38948c77788a89a8a49923bd200d0c6789c",
+  "default_branch": "main",
+  "license": "AGPL-3.0",
+  "license_path": "LICENSE",
+  "branches": [
+    {
+      "branch": "codex/fix-traffic-capture-permissions",
+      "tip_sha": "491e59ff4084d2265b3ad64106dd5d5f6fba245f",
+      "last_commit_at": "2026-09-15T00:36:10+08:00",
+      "author": "5x",
+      "category": "other",
+      "ahead": 0,
+      "behind": 7,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "[?]",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "main",
+      "tip_sha": "78c1d38948c77788a89a8a49923bd200d0c6789c",
+      "last_commit_at": "2026-12-04T16:30:43+08:00",
+      "author": "5x",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    },
+    {
+      "branch": "v1",
+      "tip_sha": "27a4310d82fc75a0fce8351ab48dba88a1ebe4cc",
+      "last_commit_at": "2026-07-14T02:14:19+08:00",
+      "author": "5x",
+      "category": "other",
+      "ahead": 0,
+      "behind": 51,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "[?]",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "worktree-fix-gateway-tun-synack",
+      "tip_sha": "425da8d98550c8ca3d28562f29827efdfb7e724f",
+      "last_commit_at": "2026-09-14T21:52:15+08:00",
+      "author": "5x",
+      "category": "other",
+      "ahead": 0,
+      "behind": 9,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "[?]",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    }
+  ],
+  "branch_summary": {
+    "total": 4,
+    "other": 3,
+    "default": 1
+  },
+  "files": 220,
+  "bytes": 0,
+  "languages": {
+    ".ts": 126,
+    ".tsx": 29,
+    ".go": 27,
+    ".py": 12,
+    "(none)": 5,
+    ".json": 4,
+    ".md": 3,
+    ".png": 3,
+    ".sh": 3,
+    ".mod": 3,
+    ".sum": 2,
+    ".example": 1
+  },
+  "top_dirs": [
+    "src",
+    "test",
+    "web",
+    "network-image",
+    "traffic-proxy",
+    ".",
+    "docs",
+    "executor-image",
+    "scripts"
+  ],
+  "readme_head": "<h1 align=\"center\">LuaN1aoAgent</h1>\n\n<h2 align=\"center\">\n\n**Cognitive-Driven Autonomous Security Agent**\n\n</h2>\n\n<div align=\"center\">\n\n[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0.html)\n[![GitHub Release](https://img.shields.io/github/v/release/SanMuzZzZz/LuaN1aoAgent?sort=semver)](https://github.com/SanMuzZzZz/LuaN1aoAgent/releases/latest)\n[![Node.js 25+](https://img.shields.io/badge/Node.js-25%2B-339933.svg?logo=node.js&logoColor=white)](https://nodejs.org/)\n[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)\n[![Runtime: Pi SDK](https://img.shields.io/badge/Runtime-Pi%20SDK-111827.svg)](#system-architecture)\n[![Architecture: P-E-O](https://img.shields.io/badge/Architecture-P--E--O-7C3AED.svg)](#core-innovations)\n\n</div>\n\n<div align=\"center\">\n\n<a href=\"https://zc.tencent.com/competition/competitionHackathon?code=cha004\"><img src=\"docs/assets/tch.png\" alt=\"Top-Ranked Intelligent Pentest Project\" width=\"250\" /></a>\n\n---\n\n**🧠 Think in Graphs** • **⚙️ Act Autonomously** • **🔎 Preserve Evidence** • **🧭 Stay Observable**\n\n[🚀 Quick Start](#quick-start) • [✨ Core Innovations](#core-innovations) • [🖥️ Showcase](#showcase) • [🧩 Skills](#recommended-skills) • [🏗️ Architecture](#system-architecture) • [🗓️ Roadmap](#roadmap)\n\n[🌐 中文版](README_CN.md) • [English](README.md)\n\n</div>\n\n---\n\n> 🌐 **Media Coverage**: LuaN1aoAgent was featured in Cloudflare's [comparison of the top five LLM penetration and exploitation orchestrators](https://blog.cloudflare.com/adapting-to-ai-penetration-testing-orchestrators/) (November 13, 2026). The table compares architectures and capabilities.\n\n## 📖 Introduction\n\n**LuaN1aoAgent v2** is a complete rewrite of LuaN1aoAgent, built on TypeScript and the Pi SDK for autonomous, authorized security research.\n\nv2 keeps the original project's cognitive-driven direction while rebuilding its runtime around explicit Agent boundaries, durable events and artifacts, evidence-backed graph memory, and observable tool actions.\n\nLuaN1aoAgent v2 separates responsibility into three roles:\n\n- **Planner** controls goals, scope, dependencies, task budgets, and graph-level scheduling.\n- **Executor** autonomously decides how to complete one bounded task and performs tool loops in an isolated workspace.\n- **Observer** runs as two independent modes: a hot-path **Supervisor** for control decisions and an asynchronous **Projector** for durable graph updates.\n\nThe system is designed around one principle: every important conclusion must remain traceable to persisted events, artifacts, and graph evidence.\n\n> [!IMPORTANT]\n> LuaN1aoAgent v2 is not an in-place refactor of the Python v1 runtime. It is a new implementation with different configuration, persistence, Agent lifecycle, and observability contracts.\n\n> [!NOTE]\n> Benchmark results reported by v1 are not automatically attributed to v2. v2 benchmark results will be published only after reproducible reruns on a frozen release.\n\n<p align=\"center\">\n  <a href=\"https://github.com/SanMuzZzZz/LuaN1aoAgent\">\n    <img src=\"https://img.shields.io/badge/Star-LuaN1aoAgent-yellow?style=for-the-badge&logo=github\" alt=\"Star LuaN1aoAgent\" />\n  </a>\n</p>\n\n---\n\n## <a id=\"showcase\"></a>🖥️ Showcase\n\nhttps://github.com/user-attachments/assets/85febe15-0644-496a-888d-905fbf5f4d5f\n<p align=\"center\"><strong>Demo video</strong></p>\n\n<p align=\"center\">\n  <img src=\"docs/assets/workbench-live-trace.png\" alt=\"LuaN1aoAgent v2 live Agent trace with reasoning, actions, artifacts, and runtime inspection\" width=\"100%\" />\n</p>\n\n<p align=\"center\"><strong>Live Trace</strong> — inspect what each Agent is reasoning about, which action it takes, the associated task, and persisted artifacts.</p>\n\n<p align=\"center\">\n  <img src=\"docs/assets/workbench-reasoning-graph.png\" alt=\"LuaN1aoAgent v2 causal reasoning graph connecting evidence, hypotheses, vulnerabilities, and exploits\" width=\"100%\" />\n</p>\n\n<p align=\"center\"><strong>Causal Reasoning Graph</strong> — trace evidence into hypotheses, confirmed vulnerabilities, and successful exploits.</p>\n\n---\n\n## <a id=\"core-innovations\"></a>🚀 Core Innovations\n\n### 1️⃣ **Planner-Executor-Observer Collaboration** ⭐⭐⭐\n\nv2 replaces the shared-history P-E-R loop with explicit runtime boundaries.\n\n#### Planner\n\n- Reads compact task, reasoning, and operation graph views.\n- Creates or patches goal-level tasks instead of prescribing low-level actions.\n- Controls dependencies, priority, independent-task concurrency, scope, and task budgets.\n- Reconciles ready tasks against available capacity after graph changes and task handoffs, without waiting for an entire parallel wave to finish.\n- Submits decisions through the structured `planner_submit` terminating tool.\n\n#### Executor\n\n- Receives a bounded `TaskEnvelope` and independently chooses its tool strategy.\n- Records public intent, tool input, tool output, usage, errors, and final task results.\n- Preserves large outputs as immutable artifacts instead of inflating Agent context.\n- Reuses the same persisted Pi session lineage and workspace across epochs of one Task; different Tasks remain isolated.\n- Submits results through the structured `task_result_submit` terminating tool.\n\n#### Observer\n\n- **Supervisor mode** inspects recent Executor actions and decides whether to continue, checkpoint, stop, or return control to Planner.\n- **Projector mode** asynchronously converts normalized observations into evidence-backed reasoning and operation graph deltas.\n- Each invocation uses a fresh Pi session without sharing hidden model history.\n- Supervisor and Projector submit through `control_submit` and `graph_delta_submit`.\n\n### 2️⃣ **Causal Graph Reasoning** ⭐⭐⭐\n\nLuaN1ao turns observations into explicit, traceable reasoning chains instead of relying on conclusions hidden in model history:\n\n```mermaid\nflowchart LR\n    Evidence[Evidence] -->|supports / contradicts| Hypothesis[Hypothesis]\n    Hypothesis -->|confirms| Vulnerability[Vulnerability]\n    Vulnerability -->|exploited by| Exploit[Exploit]\n    Evidence -. observed on .-> Endpoint[WebEndpoint / Service]\n```\n\n- **Evidence first**: reasoning nodes and edges preserve references to the events that support them.\n- **Explicit uncertainty**: hypotheses remain distinct from confirmed vulnerabilities and successful exploits.\n- **Enforced provenance**: confirmed `Vulnerability` nodes and successful `Exploit` nodes cannot be written without evidence references.\n- **Asynchronous projection**: Observer Projector converts normalized execution observations into graph deltas without blocking the Executor loop.\n- **Cross-graph context**: the Reasoning Graph links conclusions to concrete entities in the Operation Graph.\n\n### 3️⃣ **Plan-on-Graph Dynamic Task Planning** ⭐⭐⭐\n\nThe Planner maintains an evolving Task Graph rather than regenerating a linear checklist:\n\n```mermaid\nflowchart LR\n    Goal --> Recon[Recon Task]\n    Goal --> Auth[Auth Task]\n    Recon --> Milestone[Service Profile]\n    Milestone --> Validate[Validation Task]\n    Auth --> Validate\n    Blocker -. blocks .-> Validate\n```\n\n- **Structured graph operations**: `create_tasks`, `patch_task`, `replace_dependencies`, `set_task_status`, and `set_node_status` form the planning language.\n- **Local adaptation**: new evidence patches the relevant tasks and dependencies instead of discarding the whole plan.\n- **Dependency-aware scheduling**: only ready tasks enter a deterministic admitted wave; independent tasks may run concurrently.\n- **Evidence-backed decisions**: every Planner command carries a reason and can cite the graph nodes or events it is based on.\n- **Task/action separation**: goals, tasks, milestones, blockers, and scope live in the Task Graph; low-level tool actions remain in the append-only ExecutionLog.\n\n| Capability | Linear task list | LuaN1ao PoG |\n|---|---|---|\n| Plan structure | Ordered steps | Dependency graph |\n| Adaptation ",
+  "fetched_at": "2026-12-11T10:08:00+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\SanMuzZzZz__LuaN1aoAgent.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}

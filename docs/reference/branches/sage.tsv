@@ -1,0 +1,6 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+dev	f02ed19a00452fe1e5f469111c25a8536faaf5c6	2026-12-10T18:00:56-06:00	Russel Van Tuyl	default	0	0	0		0	
+feature/chat-container	eda94b096973876f106cde77ca5a1d4f5a56b7f5	2026-07-12T09:12:53-05:00	Russel Van Tuyl	feature	0	518	0		0	[?]
+main	cbff42f0abc54d3c64b40d3a71cffce01a057023	2026-11-23T20:04:27-06:00	Russel Van Tuyl	default	0	0	0		0	
+mythic_v3	0e08d1de7f0f4ba69e55e604c27c0923a0f25643	2026-07-09T10:18:18-05:00	Russel Van Tuyl	other	0	550	0		0	[?]
+python	f137a59dd3473ed5868f506532d8be497fd51b8d	2026-01-12T19:26:13-06:00	Russel Van Tuyl	other	0	629	0		0	[?]

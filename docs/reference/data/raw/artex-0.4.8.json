@@ -1,0 +1,42 @@
+{
+  "id": "artex-0.4.8",
+  "name": "ARTEX 0.4.8-v2 Linux",
+  "tier": "S",
+  "family": [
+    "artex-family",
+    "local-snapshot"
+  ],
+  "aliases": [
+    "artex-048"
+  ],
+  "source_type": "local_snapshot",
+  "local_path": "D:\\渗透\\pkg-audit-20261209\\artex-0.4.8\\ARTEX-0.4.8-linux-x64",
+  "license": "NOASSERTION",
+  "status": "ok",
+  "pinned_sha": "local:c49582b3a1d876e138b2b03bc405943a",
+  "default_branch": "",
+  "branches": [],
+  "branch_summary": {},
+  "files": 69958,
+  "bytes": 1549641448,
+  "languages": {
+    "(none)": 613800463,
+    ".db": 480998476,
+    ".md": 172255405,
+    ".yaml": 45005368,
+    ".py": 38434627,
+    ".zip": 28410128,
+    ".c": 25697535,
+    ".json": 22343467,
+    ".txt": 19587398,
+    ".pdf": 14607577,
+    ".cs": 14416536,
+    ".7z": 13969773
+  },
+  "top_dirs": [],
+  "readme_head": "",
+  "notes": "Local Linux package audited 2026-12-09; binary-only evidence.",
+  "stars_snapshot": null,
+  "fetched_at": "2026-12-11T10:07:55+0800",
+  "license_note": "包内无 LICENSE，按 ARTEX 血缘为 AGPL-3.0"
+}

@@ -1,0 +1,107 @@
+{
+  "id": "breachweave",
+  "name": "BreachWeave",
+  "repo_url": "https://github.com/m-sec-org/BreachWeave",
+  "tier": "B",
+  "family": [
+    "multi-agent",
+    "competition"
+  ],
+  "aliases": [
+    "breachweave"
+  ],
+  "notes": "Manager/Observer/Solver roles; Tencent Cloud competition representative.",
+  "stars_snapshot": 769,
+  "status": "ok",
+  "pinned_sha": "bc2d9502a2625c5ef354adc30243bd091341cc51",
+  "default_branch": "main",
+  "license": "Apache-2.0",
+  "license_path": "LICENSE",
+  "branches": [
+    {
+      "branch": "feature/taric",
+      "tip_sha": "548cae6bc8a3d6b5ca81db2038a072c9bcb0eadb",
+      "last_commit_at": "2026-11-11T21:48:24+08:00",
+      "author": "liuhongtao",
+      "category": "feature",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": true,
+      "detail_status": "unrelated"
+    },
+    {
+      "branch": "main",
+      "tip_sha": "bc2d9502a2625c5ef354adc30243bd091341cc51",
+      "last_commit_at": "2026-10-09T17:01:37+08:00",
+      "author": "ajdx3906",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    },
+    {
+      "branch": "pentest",
+      "tip_sha": "6957a55f15e0d585f4b728c831021a34f7e02891",
+      "last_commit_at": "2026-10-09T17:01:39+08:00",
+      "author": "ajdx3906",
+      "category": "other",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": true,
+      "detail_status": "unrelated"
+    }
+  ],
+  "branch_summary": {
+    "total": 3,
+    "feature": 1,
+    "default": 1,
+    "other": 1
+  },
+  "files": 1009,
+  "bytes": 0,
+  "languages": {
+    ".md": 287,
+    ".txt": 175,
+    ".ts": 141,
+    ".tsx": 40,
+    ".jpg": 36,
+    ".py": 34,
+    "(none)": 25,
+    ".txt\"": 25,
+    ".json": 23,
+    ".png": 21,
+    ".csv": 18,
+    ".svg": 18
+  },
+  "top_dirs": [
+    "packages",
+    ".claude",
+    "docs",
+    "\"packages",
+    ".",
+    "apps",
+    "scripts",
+    "\"docs"
+  ],
+  "readme_head": "# BreachWeave\n\nBreachWeave 面向智能渗透测试场景的多 Agent 协作架构。\n\n## 分支导航\n\n- `main`：面向 CTF 场景的基础版本。\n- [`pentest`](https://github.com/m-sec-org/BreachWeave/tree/pentest)：**面向已获合法授权的渗透测试项目的增强版本。**\n\n**`pentest`** 分支新增了本地项目与资产管理、自动 Planner 调度、项目级 Memory/Idea 协作、按资产提交测试报告，以及 Attack Flow 实时回放与统计等能力。\n\n## 第一次启动\n\n```bash\nbun run install && bun run web\n```\n\n## 竞赛成绩\n\n| 起始日期   | 结束日期   | 竞赛                                                                                                            | 赛段     | 获奖情况 | 排名    |\n| ---------- | ---------- | --------------------------------------------------------------------------------------------------------------- | -------- | -------- | ------- |\n| 2026-04-13 | 2026-04-17 | [腾讯云黑客松智能渗透测试挑战赛（第二期）](https://zc.tencent.com/competition/competitionHackathon?code=cha004) | 线上初赛 | N/A      | 1 / 613 |\n| 2026-04-25 | 2026-04-25 | [腾讯云黑客松智能渗透测试挑战赛（第二期）](https://zc.tencent.com/competition/competitionHackathon?code=cha004) | 线下决赛 | 一等奖   | 1 / 613 |\n\n<a href=\"https://zc.tencent.com/competition/competitionHackathon?code=cha004\">\n    <img width=\"1604\" height=\"460\" alt=\"dc25eea9efae81999d4660a747aa0b9c\" src=\"https://github.com/user-attachments/assets/2cda17c3-e668-4459-abc0-e46a745860be\" />\n</a>\n\n![](./docs/design.png)\n\n\nhttps://github.com/user-attachments/assets/b051927e-b64f-4bdf-833d-d542e328ad20\n\n\n\n## 架构核心\n\n项目整体采用 `Manager / Solver / Observer` 的多角色架构。\n\n### Manager\n\n`Manager` 负责全局编排。\n\n它的职责不是亲自执行利用链，而是站在 challenge 视角做统一调度：\n\n- 管理题目推进节奏\n- 分配和回收 Solver\n- 汇总运行状态\n- 组织多 Agent 协作\n\n可以把它理解成整套系统的控制平面。\n\n### Solver\n\n`Solver` 是真正执行任务的主体。\n\n它面向具体攻击路线推进实际动作，例如：\n\n- 信息收集\n- 漏洞验证\n- 利用链推进\n- 结果提交\n\n一个题目可以同时存在多个 Solver，并行探索不同方向。\n\n### Observer\n\n`Observer` 不直接代替 Solver 解题，而是作为旁路监督角色持续观察任务执行过程。\n\n它重点解决的是复杂任务里最容易出现的几个问题：\n\n- 执行路径逐渐偏移\n- 状态不断累积后变得混杂\n- 模型在阶段性停顿时过早结束任务\n- 上下文越来越重，影响后续推进\n\nObserver 的作用，是让系统具备持续监督、轻量纠偏和状态维护能力。\n\n## 系统能力概览\n\n围绕上面的架构，项目重点构建了几类能力：\n\n### 1. 多 Agent 协作\n\n系统支持多个 Solver 并发探索不同方向，由 Manager 在全局视角统一调度，避免重复试错，并让有效结果能够继续沉淀和复用。\n\n### 2. 运行态监督\n\nObserver 持续检查最近几轮执行轨迹和反馈，不替代 Solver 做决定，而是在发现明显低效或偏移时进行轻量纠偏。\n\n### 3. 状态分层维护\n\n系统把“方向”和“事实”拆开维护：\n\n- `Idea` 关注当前值得继续推进的方向\n- `Memory` 保留可复用的事实、证据与约束\n\n这样可以避免状态混在一起，导致后续决策越来越模糊。\n\n### 4. 结束条件外置\n\n任务是否结束，不完全交给模型主观判断，而是由系统结合任务状态统一约束，避免复杂任务在中途被过早结束。\n\n### 5. 上下文压缩与降噪\n\n系统不会把原始工具输出和历史会话无限堆进上下文，而是通过改写、压缩、摘要等方式，尽量让后续决策始终建立在高信号、低噪音的信息之上。\n\n## 法律免责声明 & 使用合规须知\n\n### 1. 工具定位\n\n本项目（以下简称「本工具」）为**网络安全学术研究、授权安全测试、企业内部风险自查**用途的开源技术工具。\n\n本工具所有功能**仅面向拥有合法授权的测试场景**，旨在提升网络安全防御能力、助力漏洞合规治理、推进安全技术学术研究。\n\n### 2. 严格授权使用原则\n\n**所有使用者必须提前获得目标系统的书面合法授权。**\n\n严禁在**无授权、越权、超范围**情况下，对以下对象进行扫描、探测、渗透、数据获取、流量分析、自动化测试：\n\n- 互联网公网任意未授权系统\n- 金融、能源、政务、运营商、交通等关键信息基础设施\n- 第三方企业、个人、公有云任意业务系统\n- 任何法律法规禁止测试的信息系统\n\n**未授权测试即属于违法行为，使用者自行承担全部法律责任。**\n\n### 3. 禁止滥用条款\n\n所有使用者承诺：\n\n1. 不得利用本工具实施**非法入侵、非法控制、数据窃取、流量攻击、漏洞滥用**等违法犯罪行为；\n2. 不得将本工具用于黑产、牟利、恶意破坏、未授权批量扫描、网络骚扰等场景；\n3. 不得绕过、破解本工具内置的安全限制、黑白名单风控机制用于非法用途；\n4. 不得用于危害国家网络安全、扰乱公共秩序、侵犯他人合法权益的活动。\n\n### 4. 责任边界（核心免责）\n\n1. **项目开源作者、维护团队、贡献者：**\n\n   仅提供**公开的技术代码与学术实现**，**不参与、不知情、不协助**任何第三方的非法使用行为，不对第三方滥用产生的任何后果承担刑事、行政、民事连带责任。\n\n2. 本工具**技术中立**，合法合规用途明确，\n\n   任何使用者的**违法操作均为独立个人行为**，与项目作者无关。\n\n### 5. 强制合规义务\n\n使用者使用本工具即默认表示：\n\n- 已充分知晓《中华人民共和国网络安全法》\n- 已充分知晓《中华人民共和国刑法》第285条、第286条相关规定\n- 已具备合法网络安全测试资质或授权资质\n- 自愿承担所有使用风险及法律后果\n\n### 6. 违规处置机制\n\n项目团队保留以下权利：\n\n- 随时关停仓库、终止分发、更新风控限制\n- 举报、记录、留存恶意滥用行为证据\n- 拒绝为非法使用者提供任何技术答疑、指导、更新、协助\n\n### 7. 最终声明\n\n**本工具严禁非法滥用。任何违法使用行为，由行为人独立承担全部法律责任，与项目开发、维护、贡献团队无关。**\n",
+  "fetched_at": "2026-12-11T10:08:05+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\m-sec-org__BreachWeave.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}

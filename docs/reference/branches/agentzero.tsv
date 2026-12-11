@@ -1,0 +1,7 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+codex/plugin-a0-version-compatibility	e3bd9133ca9ab80b483eaca4ee3821552449f16c	2026-11-18T13:41:38+01:00	Jan Tomášek	other	1	1	25	plugins,skills,docs,tests,helpers	4	Warn v2 users before installing incompatible plugins
+development	983fc50a7714d4357eef4fed059404c1cfb14642	2026-06-11T04:35:05+02:00	Alessandro	other	0	835	0		0	[?]
+main	a6e41ca5330af21371f15fc62798f09f0393eedb	2026-11-20T18:05:07+01:00	Alessandro Frau	default	0	0	0		0	
+ready	2b0b3a416d80638379dc575798a4174ab4d3e1d9	2026-11-17T15:28:13+01:00	Alessandro Frau	other	0	1	0		0	[?]
+testing	b6d152c873aaee7dc9922be3244cbc0d1037b17a	2026-03-27T10:40:22+01:00	frdel	other	0	1291	0		0	[?]
+v3	44959e6c328b48e62d18ccb39fecd7246b04bcfb	2026-12-11T02:13:55+01:00	Alessandro Frau	other	357	0	1470	plugins,tests,helpers,webui,docs,docker,api,extensions	5	Fix stale browser toast assertion for (version, no) updates / Merge pull request #1917 from gf239/feat/context-window-output-speed

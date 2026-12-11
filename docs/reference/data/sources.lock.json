@@ -1,0 +1,646 @@
+{
+  "as_of": "2026-12-11",
+  "generated_at": "2026-12-11T12:25:41+0800",
+  "projects": [
+    {
+      "id": "afogsheep-artex-zh",
+      "repo_url": "https://github.com/AFOGSHEEP/artex-zh",
+      "default_branch": "main",
+      "pinned_sha": "bf2680abcecb3a9496f2517ab6423c943acc053b",
+      "fetched_at": "2026-12-11T10:08:19+0800",
+      "status": "ok"
+    },
+    {
+      "id": "agentzero",
+      "repo_url": "https://github.com/agent0ai/agent-zero",
+      "default_branch": "main",
+      "pinned_sha": "a6e41ca5330af21371f15fc62798f09f0393eedb",
+      "fetched_at": "2026-12-11T10:08:04+0800",
+      "status": "ok"
+    },
+    {
+      "id": "ai-ops",
+      "repo_url": "https://github.com/antoninoLorenzo/AI-OPS",
+      "default_branch": "main",
+      "pinned_sha": "86c9e62d8c1fa7258cdaacee6c29fbd7a4b301d1",
+      "fetched_at": "2026-12-11T10:08:15+0800",
+      "status": "ok"
+    },
+    {
+      "id": "ai-vapt",
+      "repo_url": "https://github.com/vikramrajkumarmajji/AI-VAPT",
+      "default_branch": "main",
+      "pinned_sha": "36b603f8cc67236a25a679884123954ab611daf6",
+      "fetched_at": "2026-12-11T10:08:16+0800",
+      "status": "ok"
+    },
+    {
+      "id": "airecon",
+      "repo_url": "https://github.com/pikpikcu/airecon",
+      "default_branch": "main",
+      "pinned_sha": "e5bb22b5089f21c73472461795abfe6b1f3f9b8f",
+      "fetched_at": "2026-12-11T10:08:01+0800",
+      "status": "ok"
+    },
+    {
+      "id": "antifox",
+      "repo_url": "https://github.com/AntiFox-AI/antifox",
+      "default_branch": "main",
+      "pinned_sha": "deef065c4bff34c564e560ab3a7553316e91a5ab",
+      "fetched_at": "2026-12-11T10:07:51+0800",
+      "status": "ok"
+    },
+    {
+      "id": "apex",
+      "repo_url": "https://github.com/pensarai/apex",
+      "default_branch": "canary",
+      "pinned_sha": "872f584ce5d01fb58a095055f4bcc6ac6a8cbc45",
+      "fetched_at": "2026-12-11T10:08:03+0800",
+      "status": "ok"
+    },
+    {
+      "id": "artemis",
+      "repo_url": "https://github.com/Stanford-Trinity/ARTEMIS",
+      "default_branch": "main",
+      "pinned_sha": "f309242d2a74493cd41aa3f8b02cec4d3fdd479d",
+      "fetched_at": "2026-12-11T10:08:07+0800",
+      "status": "ok"
+    },
+    {
+      "id": "artex-0.4.8",
+      "repo_url": "",
+      "default_branch": "",
+      "pinned_sha": "local:c49582b3a1d876e138b2b03bc405943a",
+      "fetched_at": "2026-12-11T10:07:55+0800",
+      "status": "ok"
+    },
+    {
+      "id": "artex-god",
+      "repo_url": "https://github.com/Xiao1an/ARTEX-God",
+      "default_branch": "main",
+      "pinned_sha": "f17b925882064f6f0f1ea46567ebc1ae30e5e215",
+      "fetched_at": "2026-12-11T10:07:53+0800",
+      "status": "ok"
+    },
+    {
+      "id": "artex-ymh",
+      "repo_url": "https://github.com/panda0x123/artex-ymh",
+      "default_branch": "main",
+      "pinned_sha": "48adc7f1d8f62cbc47e658c9a2b47d6f63ca6cb1",
+      "fetched_at": "2026-12-11T10:07:53+0800",
+      "status": "ok"
+    },
+    {
+      "id": "autopentest-drl",
+      "repo_url": "https://github.com/crond-jaist/AutoPentest-DRL",
+      "default_branch": "master",
+      "pinned_sha": "e73507efa984e667614f6f2734219e586d6072e4",
+      "fetched_at": "2026-12-11T10:08:13+0800",
+      "status": "ok"
+    },
+    {
+      "id": "autopentestx",
+      "repo_url": "https://github.com/Gowtham-Darkseid/AutoPentestX",
+      "default_branch": "main",
+      "pinned_sha": "c324bc5b8aa68b549652c403fd674b142617f211",
+      "fetched_at": "2026-12-11T10:08:10+0800",
+      "status": "ok"
+    },
+    {
+      "id": "autoreteam",
+      "repo_url": "https://github.com/Coff0xc/AutoRedTeam-Orchestrator",
+      "default_branch": "main",
+      "pinned_sha": "3723930d7da3f7abb04518b160fdfd14effc5aa5",
+      "fetched_at": "2026-12-11T10:08:14+0800",
+      "status": "ok"
+    },
+    {
+      "id": "bdg9412-artex-ko-plus",
+      "repo_url": "https://github.com/bdg9412/artex-ko-plus",
+      "default_branch": "main",
+      "pinned_sha": "556495c52ce724f02858b02d0efd61af93dcac1b",
+      "fetched_at": "2026-12-11T10:08:19+0800",
+      "status": "ok"
+    },
+    {
+      "id": "boxpwnr",
+      "repo_url": "https://github.com/0ca/BoxPwnr",
+      "default_branch": "main",
+      "pinned_sha": "6e2778ce6741b2f1755b4cfbc5ea37b663b1399c",
+      "fetched_at": "2026-12-11T10:08:12+0800",
+      "status": "ok"
+    },
+    {
+      "id": "breachweave",
+      "repo_url": "https://github.com/m-sec-org/BreachWeave",
+      "default_branch": "main",
+      "pinned_sha": "bc2d9502a2625c5ef354adc30243bd091341cc51",
+      "fetched_at": "2026-12-11T10:08:05+0800",
+      "status": "ok"
+    },
+    {
+      "id": "bugtraceai",
+      "repo_url": "https://github.com/BugTraceAI/BugTraceAI",
+      "default_branch": "master",
+      "pinned_sha": "016697fb84b076c6fe1d5f8d582d341dcf53766f",
+      "fetched_at": "2026-12-11T10:08:13+0800",
+      "status": "ok"
+    },
+    {
+      "id": "cain-agent",
+      "repo_url": "https://github.com/cdxiaodong/cain-agent",
+      "default_branch": "main",
+      "pinned_sha": "2e3f4f1c0c630264d8b6ed3f89d36aa5d900543c",
+      "fetched_at": "2026-12-11T10:08:07+0800",
+      "status": "ok"
+    },
+    {
+      "id": "cairn",
+      "repo_url": "https://github.com/oritera/Cairn",
+      "default_branch": "main",
+      "pinned_sha": "8e7e0ea67552383851dfcabfba0c4e9c8d007878",
+      "fetched_at": "2026-12-11T10:07:56+0800",
+      "status": "ok"
+    },
+    {
+      "id": "cochise",
+      "repo_url": "https://github.com/andreashappe/cochise",
+      "default_branch": "main",
+      "pinned_sha": "4db4fded894305083366b83e5cdba5fb68fcebc3",
+      "fetched_at": "2026-12-11T10:08:16+0800",
+      "status": "ok"
+    },
+    {
+      "id": "ctf-agent",
+      "repo_url": "https://github.com/verialabs/ctf-agent",
+      "default_branch": "main",
+      "pinned_sha": "3366d569557c4fda3fd153040632de65e255396d",
+      "fetched_at": "2026-12-11T10:08:15+0800",
+      "status": "ok"
+    },
+    {
+      "id": "cyber-harness",
+      "repo_url": "https://github.com/chainreactors/cyber-harness",
+      "default_branch": "master",
+      "pinned_sha": "9b0d42a64c66070bdad3fcabd48fb125f2c87332",
+      "fetched_at": "2026-12-11T10:07:59+0800",
+      "status": "ok"
+    },
+    {
+      "id": "cyber-zero",
+      "repo_url": "https://github.com/amazon-science/Cyber-Zero",
+      "default_branch": "main",
+      "pinned_sha": "e0c4493ac27dd3a8c96e524c3966c3927261c625",
+      "fetched_at": "2026-12-11T10:08:17+0800",
+      "status": "ok"
+    },
+    {
+      "id": "cybermes",
+      "repo_url": "https://github.com/Zyrexnn/Cybermes",
+      "default_branch": "main",
+      "pinned_sha": "657b5b27947cc614cc4b2f3752efa86f58317099",
+      "fetched_at": "2026-12-11T10:07:59+0800",
+      "status": "ok"
+    },
+    {
+      "id": "cyberstrike",
+      "repo_url": "https://github.com/CyberStrikeus/CyberStrike",
+      "default_branch": "main",
+      "pinned_sha": "5242515f7b1fa86060c80cfc6b961c4fc06e92ad",
+      "fetched_at": "2026-12-11T10:07:57+0800",
+      "status": "ok"
+    },
+    {
+      "id": "cyberstrikeai",
+      "repo_url": "https://github.com/AIPentest/CyberStrikeAI",
+      "default_branch": "",
+      "pinned_sha": "",
+      "fetched_at": "2026-12-11T10:07:58+0800",
+      "status": "unavailable"
+    },
+    {
+      "id": "darkmoon",
+      "repo_url": "https://github.com/ASCIT31/Dark-Moon",
+      "default_branch": "master",
+      "pinned_sha": "69b83b2a05b7397b3deef50ece878aa8349e9941",
+      "fetched_at": "2026-12-11T10:08:05+0800",
+      "status": "ok"
+    },
+    {
+      "id": "deadend",
+      "repo_url": "https://github.com/straylabs-ai/deadend-cli",
+      "default_branch": "main",
+      "pinned_sha": "34e8371739d70b24034e2fa47f64350e7f7743d3",
+      "fetched_at": "2026-12-11T10:08:03+0800",
+      "status": "ok"
+    },
+    {
+      "id": "decepticon",
+      "repo_url": "https://github.com/BitterSecurity/Decepticon",
+      "default_branch": "main",
+      "pinned_sha": "f5321cc2c64e706adbb51c4271e2e114a4109314",
+      "fetched_at": "2026-12-11T09:56:26+0800",
+      "status": "ok"
+    },
+    {
+      "id": "echidna",
+      "repo_url": "https://github.com/Echidna-Pentest/Echidna",
+      "default_branch": "main",
+      "pinned_sha": "711128bdcfa0b77eb9060b84a21d3c8f4973cbfd",
+      "fetched_at": "2026-12-11T10:08:17+0800",
+      "status": "ok"
+    },
+    {
+      "id": "elementalsouls-scopeweaver",
+      "repo_url": "https://github.com/elementalsouls/scopeweaver",
+      "default_branch": "main",
+      "pinned_sha": "a89795a98f9817d9ee50fdb152230ecac397a523",
+      "fetched_at": "2026-12-11T10:08:21+0800",
+      "status": "ok"
+    },
+    {
+      "id": "eva",
+      "repo_url": "https://github.com/ARCANGEL0/EVA",
+      "default_branch": "main",
+      "pinned_sha": "57ab2234d4c1008d651b900617d7eb578a0bf33e",
+      "fetched_at": "2026-12-11T10:08:12+0800",
+      "status": "ok"
+    },
+    {
+      "id": "forang",
+      "repo_url": "https://github.com/F0ran9/forang",
+      "default_branch": "main",
+      "pinned_sha": "aa2bfa02f1842451dbbbbfa5d05419d7bfe80c23",
+      "fetched_at": "2026-12-11T10:07:51+0800",
+      "status": "ok"
+    },
+    {
+      "id": "galact-artex-trace",
+      "repo_url": "https://github.com/galact-byte/ARTEX-Trace",
+      "default_branch": "main",
+      "pinned_sha": "4324827e66da64c8c1452bd374445660b4515428",
+      "fetched_at": "2026-12-11T10:08:18+0800",
+      "status": "ok"
+    },
+    {
+      "id": "guardian-cli",
+      "repo_url": "https://github.com/zakirkun/guardian-cli",
+      "default_branch": "main",
+      "pinned_sha": "51864a81f484e2826dccd2f60fd181a040585962",
+      "fetched_at": "2026-12-11T10:08:10+0800",
+      "status": "ok"
+    },
+    {
+      "id": "hackingbuddy",
+      "repo_url": "https://github.com/ipa-lab/hackingBuddyGPT",
+      "default_branch": "main",
+      "pinned_sha": "e23d918592556f71b8e3b2ee152449e82fa14794",
+      "fetched_at": "2026-12-11T10:08:05+0800",
+      "status": "ok"
+    },
+    {
+      "id": "hacksynth",
+      "repo_url": "https://github.com/aielte-research/HackSynth",
+      "default_branch": "main",
+      "pinned_sha": "48a41f795dda186df66561c4fd2b58ae84e3e4f8",
+      "fetched_at": "2026-12-11T10:08:08+0800",
+      "status": "ok"
+    },
+    {
+      "id": "hexstrike",
+      "repo_url": "https://github.com/0x4m4/hexstrike-ai",
+      "default_branch": "master",
+      "pinned_sha": "d689933ff579d839c676c82b231f8e98326c5f04",
+      "fetched_at": "2026-12-11T10:08:04+0800",
+      "status": "ok"
+    },
+    {
+      "id": "huatex-0.4.1",
+      "repo_url": "",
+      "default_branch": "",
+      "pinned_sha": "local:b928dcb4e11441c8df95c7bce25fd23a",
+      "fetched_at": "2026-12-11T10:07:55+0800",
+      "status": "ok"
+    },
+    {
+      "id": "ijlalhaider-artex",
+      "repo_url": "https://github.com/ijlalhaider313/ARTEX",
+      "default_branch": "main",
+      "pinned_sha": "cc96dd31bb0770c95c86d62ae538beef21927400",
+      "fetched_at": "2026-12-11T10:08:20+0800",
+      "status": "ok"
+    },
+    {
+      "id": "incalmo",
+      "repo_url": "https://github.com/cylabcyberautonomy/Incalmo",
+      "default_branch": "main",
+      "pinned_sha": "8cd02e0e94889461bd04924c1db5b79cf7dc256c",
+      "fetched_at": "2026-12-11T10:08:07+0800",
+      "status": "ok"
+    },
+    {
+      "id": "jiwoochris-artex-global",
+      "repo_url": "https://github.com/jiwoochris/artex-global",
+      "default_branch": "main",
+      "pinned_sha": "06b36d7219244c5e2b6467394f60eca160c785cf",
+      "fetched_at": "2026-12-11T10:08:18+0800",
+      "status": "ok"
+    },
+    {
+      "id": "luan1ao",
+      "repo_url": "https://github.com/SanMuzZzZz/LuaN1aoAgent",
+      "default_branch": "main",
+      "pinned_sha": "78c1d38948c77788a89a8a49923bd200d0c6789c",
+      "fetched_at": "2026-12-11T10:08:00+0800",
+      "status": "ok"
+    },
+    {
+      "id": "mapta",
+      "repo_url": "https://github.com/arthurgervais/mapta",
+      "default_branch": "main",
+      "pinned_sha": "0c167b86aedeb4f27745a84a8f7324518b0c960a",
+      "fetched_at": "2026-12-11T10:08:16+0800",
+      "status": "ok"
+    },
+    {
+      "id": "nebula",
+      "repo_url": "https://github.com/berylliumsec/nebula",
+      "default_branch": "main",
+      "pinned_sha": "0bce113b7de5267137eaa3503736d465009a3fe6",
+      "fetched_at": "2026-12-11T10:08:07+0800",
+      "status": "ok"
+    },
+    {
+      "id": "nemo-crypto-proofline",
+      "repo_url": "https://github.com/nemo-crypto/proofline",
+      "default_branch": "main",
+      "pinned_sha": "9e3d655176c7939f454e62726acf82c899197ec8",
+      "fetched_at": "2026-12-11T10:08:20+0800",
+      "status": "ok"
+    },
+    {
+      "id": "neurosploit",
+      "repo_url": "https://github.com/JoasASantos/NeuroSploit",
+      "default_branch": "main",
+      "pinned_sha": "cb0bf42d02d41126413ffb8adcf2d92c7a87929c",
+      "fetched_at": "2026-12-11T10:08:09+0800",
+      "status": "ok"
+    },
+    {
+      "id": "parrier",
+      "repo_url": "https://github.com/ichioda/parrier",
+      "default_branch": "main",
+      "pinned_sha": "2f6edecca63726231fe0f463d87cc023b81c8ae0",
+      "fetched_at": "2026-12-11T10:07:51+0800",
+      "status": "ok"
+    },
+    {
+      "id": "pentagi",
+      "repo_url": "https://github.com/vxcontrol/pentagi",
+      "default_branch": "main",
+      "pinned_sha": "bfe9bf15a5748c71d265cad6c1ef8eab293ce98b",
+      "fetched_at": "2026-12-11T10:07:51+0800",
+      "status": "ok"
+    },
+    {
+      "id": "pentest-ai-agents",
+      "repo_url": "https://github.com/0xSteph/pentest-ai-agents",
+      "default_branch": "main",
+      "pinned_sha": "e5d7aa02c4c0c29a90e4789034b45e0cb7488e89",
+      "fetched_at": "2026-12-11T10:08:12+0800",
+      "status": "ok"
+    },
+    {
+      "id": "pentest-ai",
+      "repo_url": "https://github.com/0xSteph/pentest-ai",
+      "default_branch": "main",
+      "pinned_sha": "fd091a997f9906f35347c53a2174b2bd7fe08088",
+      "fetched_at": "2026-12-11T10:08:11+0800",
+      "status": "ok"
+    },
+    {
+      "id": "pentest-copilot",
+      "repo_url": "https://github.com/bugbasesecurity/pentest-copilot",
+      "default_branch": "main",
+      "pinned_sha": "cd512edd037a32ddb1df3caf2672915bd555daec",
+      "fetched_at": "2026-12-11T10:08:11+0800",
+      "status": "ok"
+    },
+    {
+      "id": "pentest-swarm",
+      "repo_url": "https://github.com/Armur-Ai/Pentest-Swarm-AI",
+      "default_branch": "main",
+      "pinned_sha": "348852b27f8faa09200cad76c6450a7d3f7b81b6",
+      "fetched_at": "2026-12-11T10:07:59+0800",
+      "status": "ok"
+    },
+    {
+      "id": "pentestcode",
+      "repo_url": "https://github.com/s0ld13rr/pentestcode",
+      "default_branch": "main",
+      "pinned_sha": "6565a0cd60e3c807dcc1863b1bccbebd45c45d2c",
+      "fetched_at": "2026-12-11T10:08:07+0800",
+      "status": "ok"
+    },
+    {
+      "id": "pentesterflow",
+      "repo_url": "https://github.com/PentesterFlow/agent",
+      "default_branch": "main",
+      "pinned_sha": "98882325026ea84793c9b2bc3c48b4767fe2941d",
+      "fetched_at": "2026-12-11T10:08:03+0800",
+      "status": "ok"
+    },
+    {
+      "id": "pentestgpt",
+      "repo_url": "https://github.com/GreyDGL/PentestGPT",
+      "default_branch": "main",
+      "pinned_sha": "e8b1bb77d1ac00329675cec3b060aba971ec1ac8",
+      "fetched_at": "2026-12-11T10:08:03+0800",
+      "status": "ok"
+    },
+    {
+      "id": "pojun",
+      "repo_url": "https://github.com/chu0119/Pojun",
+      "default_branch": "main",
+      "pinned_sha": "4add13058ee84d05b68014a605759b5d73806c16",
+      "fetched_at": "2026-12-11T10:38:42+0800",
+      "status": "ok"
+    },
+    {
+      "id": "raptor",
+      "repo_url": "https://github.com/gadievron/raptor",
+      "default_branch": "main",
+      "pinned_sha": "31669dbac50ef6250e728679270323a482eb04a6",
+      "fetched_at": "2026-12-11T10:07:58+0800",
+      "status": "ok"
+    },
+    {
+      "id": "redai",
+      "repo_url": "https://github.com/kpolley/redai",
+      "default_branch": "main",
+      "pinned_sha": "3ba2a98fb70e0855a28f97951af82ece9ecfe633",
+      "fetched_at": "2026-12-11T10:08:14+0800",
+      "status": "ok"
+    },
+    {
+      "id": "redamon",
+      "repo_url": "https://github.com/samugit83/redamon",
+      "default_branch": "master",
+      "pinned_sha": "a9476576fb2d2cc4c461f79405a1fcb10671cd27",
+      "fetched_at": "2026-12-11T10:07:56+0800",
+      "status": "ok"
+    },
+    {
+      "id": "redcell",
+      "repo_url": "https://github.com/martian56/redcell",
+      "default_branch": "main",
+      "pinned_sha": "8f5bc49eab32659125983195c60b58d46901493b",
+      "fetched_at": "2026-12-11T10:08:01+0800",
+      "status": "ok"
+    },
+    {
+      "id": "ruoji6-artex",
+      "repo_url": "https://github.com/RuoJi6/ARTEX",
+      "default_branch": "main",
+      "pinned_sha": "c556195791832f207986059bbac46abf7737696e",
+      "fetched_at": "2026-12-11T10:38:42+0800",
+      "status": "ok"
+    },
+    {
+      "id": "sage",
+      "repo_url": "https://github.com/MythicAgents/sage",
+      "default_branch": "main",
+      "pinned_sha": "cbff42f0abc54d3c64b40d3a71cffce01a057023",
+      "fetched_at": "2026-12-11T10:08:17+0800",
+      "status": "ok"
+    },
+    {
+      "id": "sapper-v2",
+      "repo_url": "https://github.com/N1nEmAn/sapper-v2",
+      "default_branch": "master",
+      "pinned_sha": "d6641ea5720e80b302d3224f8ece11e3c0a067af",
+      "fetched_at": "2026-12-11T10:08:01+0800",
+      "status": "ok"
+    },
+    {
+      "id": "scopeweaver",
+      "repo_url": "https://github.com/cskwork/scopeweaver",
+      "default_branch": "main",
+      "pinned_sha": "a4815b69f5ccdec57976e174d51b10554faa6894",
+      "fetched_at": "2026-12-11T10:38:42+0800",
+      "status": "ok"
+    },
+    {
+      "id": "seclab-taskflow",
+      "repo_url": "https://github.com/GitHubSecurityLab/seclab-taskflow-agent",
+      "default_branch": "main",
+      "pinned_sha": "d29f1904bb827ed6087001f7a54d370c07624c19",
+      "fetched_at": "2026-12-11T10:08:14+0800",
+      "status": "ok"
+    },
+    {
+      "id": "shannon",
+      "repo_url": "https://github.com/KeygraphHQ/shannon",
+      "default_branch": "main",
+      "pinned_sha": "ccd96a286f635c6d1d7ccab1e353f7146ed81fc0",
+      "fetched_at": "2026-12-11T10:07:55+0800",
+      "status": "ok"
+    },
+    {
+      "id": "sharenjun-artex-main",
+      "repo_url": "https://github.com/sharenjun/ARTEX-main",
+      "default_branch": "main",
+      "pinned_sha": "cf084b8fc7be44d1e952cd4bcfaf750e0e80b320",
+      "fetched_at": "2026-12-11T10:08:21+0800",
+      "status": "ok"
+    },
+    {
+      "id": "skilfoy-artex-english",
+      "repo_url": "https://github.com/skilfoy/ARTEX-English",
+      "default_branch": "next",
+      "pinned_sha": "8836884c74b03945f78cf0d46fa9b6772591a926",
+      "fetched_at": "2026-12-11T10:08:19+0800",
+      "status": "ok"
+    },
+    {
+      "id": "strix",
+      "repo_url": "https://github.com/usestrix/strix",
+      "default_branch": "main",
+      "pinned_sha": "a760d50dcefd8ed112797cb04bde797184262420",
+      "fetched_at": "2026-12-11T10:07:55+0800",
+      "status": "ok"
+    },
+    {
+      "id": "t3mp3st",
+      "repo_url": "https://github.com/elder-plinius/T3MP3ST",
+      "default_branch": "main",
+      "pinned_sha": "29824d5625ede419ac8cdae418c8f4c72c6270f7",
+      "fetched_at": "2026-12-11T10:08:02+0800",
+      "status": "ok"
+    },
+    {
+      "id": "tinyctfer",
+      "repo_url": "https://github.com/chainreactors/tinyctfer",
+      "default_branch": "main",
+      "pinned_sha": "11881fae68ef7740f362e9a7a58e5003cdb3df7e",
+      "fetched_at": "2026-12-11T10:08:15+0800",
+      "status": "ok"
+    },
+    {
+      "id": "virga",
+      "repo_url": "https://github.com/r74tech/virga",
+      "default_branch": "develop",
+      "pinned_sha": "ee38989f1fc5844e74cde27a968611684477e2d0",
+      "fetched_at": "2026-12-11T10:08:18+0800",
+      "status": "ok"
+    },
+    {
+      "id": "vulnbot",
+      "repo_url": "https://github.com/KHenryAegis/VulnBot",
+      "default_branch": "main",
+      "pinned_sha": "9a12effa43e265e7278d678b3cd42037d0fecac6",
+      "fetched_at": "2026-12-11T10:08:09+0800",
+      "status": "ok"
+    },
+    {
+      "id": "winezer0-aipen-artex",
+      "repo_url": "https://github.com/winezer0/AIPEN-ARTEX",
+      "default_branch": "main",
+      "pinned_sha": "e6ec56999175509551a1e43a3ee3b053d0941bd9",
+      "fetched_at": "2026-12-11T10:08:20+0800",
+      "status": "ok"
+    },
+    {
+      "id": "wpsec-artex-pro",
+      "repo_url": "https://github.com/wpsec/ARTEX-Pro",
+      "default_branch": "main",
+      "pinned_sha": "1bc088e1a0edab7db58d6eaafa63c58dda3dfef6",
+      "fetched_at": "2026-12-11T10:38:42+0800",
+      "status": "ok"
+    },
+    {
+      "id": "xalgorix",
+      "repo_url": "https://github.com/xalgorix/xalgorix",
+      "default_branch": "main",
+      "pinned_sha": "b6ac72baa39eb6d36ed0a3d614562272560c73d1",
+      "fetched_at": "2026-12-11T10:07:56+0800",
+      "status": "ok"
+    },
+    {
+      "id": "ycode",
+      "repo_url": "https://github.com/2561769445/ycode-auto-pentest",
+      "default_branch": "main",
+      "pinned_sha": "ffef5e28d9c1b3186c6195efc4995a2b5b351bc0",
+      "fetched_at": "2026-12-11T10:07:51+0800",
+      "status": "ok"
+    },
+    {
+      "id": "zen-ai",
+      "repo_url": "https://github.com/SHAdd0WTAka/Zen-Ai-Pentest",
+      "default_branch": "main",
+      "pinned_sha": "a32344d8e4c094113c630beeaff131fe06171e12",
+      "fetched_at": "2026-12-11T10:08:10+0800",
+      "status": "ok"
+    }
+  ]
+}

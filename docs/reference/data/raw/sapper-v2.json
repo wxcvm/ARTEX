@@ -1,0 +1,73 @@
+{
+  "id": "sapper-v2",
+  "name": "sapper-v2",
+  "repo_url": "https://github.com/N1nEmAn/sapper-v2",
+  "tier": "A",
+  "family": [
+    "competition",
+    "multi-agent"
+  ],
+  "aliases": [
+    "sapper"
+  ],
+  "notes": "Commander/executor hierarchy, shared fact graph and self-recovery.",
+  "stars_snapshot": 2300,
+  "status": "ok",
+  "pinned_sha": "d6641ea5720e80b302d3224f8ece11e3c0a067af",
+  "default_branch": "master",
+  "license": "MIT",
+  "license_path": "LICENSE",
+  "branches": [
+    {
+      "branch": "master",
+      "tip_sha": "d6641ea5720e80b302d3224f8ece11e3c0a067af",
+      "last_commit_at": "2026-12-08T20:59:11+08:00",
+      "author": "Wanli Chen",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    }
+  ],
+  "branch_summary": {
+    "total": 1,
+    "default": 1
+  },
+  "files": 106,
+  "bytes": 0,
+  "languages": {
+    ".json": 56,
+    ".md": 18,
+    ".sh": 10,
+    ".jpg": 7,
+    ".py": 6,
+    "(none)": 4,
+    ".commander": 1,
+    ".tmux": 1,
+    ".toml": 1,
+    ".zip": 1,
+    ".html": 1
+  },
+  "top_dirs": [
+    "kb",
+    "docker",
+    ".",
+    "docs",
+    "lib",
+    "templates",
+    "examples",
+    "skill",
+    "tests"
+  ],
+  "readme_head": "# sapper-v2 — The Autonomous Pentest Legion\n\n<p align=\"center\"><img src=\"docs/assets/banner.jpg\" alt=\"sapper-v2 — the Nüwa Test: the first time an AI ape looked up at the stars (80.18/100 champion)\" width=\"860\"></p>\n\n> **Champion** of the 3rd Tencent Cloud Intelligent Attack-Defense Challenge online qualifier\n> (634 teams · 80.18/100 · 8 hours fully unattended) · **First Prize**, GeekCon 2026 AI Challenge\n>\n> Same 85 flags as the runner-up, 25 seconds faster — on **1B tokens** where they burned 4.5B.\n>\n> **This was the first time an AI ape looked up at the stars.**\n\n📖 **[Full design article (WeChat, in Chinese)](https://mp.weixin.qq.com/s/nibHYWmDTf6TkNhPhtvFdw)** — the Nüwa Test, the three-capability foundation, 18 iterations, emergence, and the taggant proposal.\n\n**English** | [中文](README.zh-CN.md)\n\n**⚠️ AUTHORIZED SECURITY TESTING ONLY — see [DISCLAIMER.md](DISCLAIMER.md).**\n\n## Meet sapper in 60 seconds\n\nhttps://github.com/user-attachments/assets/1560dc0c-2c92-42b8-a42f-698848fb5878\n\n🎬 中文版：[中文宣传片](https://github.com/user-attachments/assets/f300280a-4597-40a3-b036-8f235fbee00e)\n\n## What this is (and isn't)\n\n**sapper-v2 uses the Nüwa architecture, a distinct alternative to Cairn-like coordination.** The difference is in what the shared graph is for:\n\n- **Nüwa (sapper-v2):** agents talk to each other directly — they negotiate the division of labor and hand tasks over. The shared graph is an **externalized history**: a reference agents consult on demand for past facts and evidence, not the channel they coordinate through.\n- **Cairn-like:** going by Cairn's public architecture description, its agents coordinate through a shared blackboard (in their words, no direct communication), and later tasks are generated from the graph's current state.\n\nThis also means **the shared graph can be swapped out for a different memory store**: since coordination happens through agents talking directly and the graph only keeps history, replacing the storage leaves communication and the division of labor untouched. The fact-intent graph is simply how we record things today, and may well not be the best — **you are welcome to try different ways of recording and improve on it**: a vector database, a relational database, or a few plain-text handover notes are all worth trying.\n\nThe fact-intent graph inspired sapper-v2's history-recording design (see [credits](#8-roadmap--credits)).\n\n**sapper is a multi-agent orchestration harness, not a single agent.** It does\nnot bind to any specific AI model or CLI — you can freely swap the agent and\nmodel behind every role:\n\n| What you can swap | How | Examples |\n|---|---|---|\n| **Agent CLI** | `nuwa spawn --agent <cmd>` or env var | Claude Code / Codex / Code Buddy / DeepSeek / any interactive CLI |\n| **Model** | `--model` flag or `SAPPER_MODEL` env | GLM-5.3 / DeepSeek V4.1 Flash / Claude Sonnet / any model |\n| **Role composition** | freely defined in the doctrine | commander on one model, soldiers on another, scouts on a third |\n\nsapper's value is not in any single agent, but in the **mechanism for\norchestrating multiple agents to work as a coordinated force**: scheduling,\ndivision of labor, communication, shared memory, self-healing. Swap out every\nagent and model — the mechanism still works.\n\n**This project is designed for competition scenarios** (Tencent Intelligent\nAttack-Defense Challenge CTF). If you want to use this mechanism in your own\nscenario (office, research, engineering, any long-horizon cooperative work):\n- **Start from [nvwabase · the Nüwa Foundation](https://github.com/N1nEmAn/nvwabase)** — the general-purpose base with all three capabilities, no pentest doctrine, ready for you to iterate your own division of labor\n- **Or fork this project** — but the doctrine is NOT the only thing to change; the environment wiring must change too:\n  - `docker/commander/SKILL.md` (the 426-line doctrine) → your scenario's strategy\n  - `BENCHMARK_BASE_URL` and related platform env vars → the competition engine hard-verifies the arena API at boot (that's why configuring only a model key without a platform address yields `BENCHMARK_BASE_URL is not set`); running off the competition platform means providing or stubbing that platform interface yourself\n  - model gateway & key env vars (`ANTHROPIC_BASE_URL` / `ANTHROPIC_AUTH_TOKEN` / `SAPPER_MODEL` / `SAPPER_KEY_POOL` ...) → your own model services\n  - watchdog budget/deadline and report templates → adjust to your scenario\n- With AI, everything is flexible — even the doctrine can be rewritten with AI's help\n\n### Not a tool — a fruit on a tree\n\n**sapper is not the tree; it is the first fruit the tree has borne.** The tree\nis [the Nüwa Foundation](https://github.com/N1nEmAn/nvwabase) and the idea of\nthe Nüwa Test: give AIs the three capabilities — Create, Language, History —\nplus one axiom of survival, and see what grows.\n\nThe fruit's defining trait is **evolvability**: its doctrine, ranks, and\ntactics all come from \"every post-mortem feeds the next legislation\" — from\nthe competition build to the pentest edition, each generation grew stronger\nthan the last. It is designed to keep growing.\n\nSo open-sourcing it was never just about one more autonomous pentest tool.\nThe real invitation is this: **grow your own fruit on sapper-v2 or the Nüwa\nFoundation.** Swap the doctrine for office teamwork, research pipelines,\nsoftware engineering — any long-horizon cooperative cause. Your scenario is\nthis tree's next fruit.\n\n---\n\nsapper is not a smarter single agent. It is a legion of AIs that divide labor,\ntalk to each other, and pass down what they learn: one AI commander reads the\nboard, decides, and dispatches; generals and soldiers attack in parallel; a\nzero-strategy watchdog keeps everyone alive. All knowledge settles into a\nlayered fact graph — individuals die, the graph survives.\n\n---\n\n## 1. The Nüwa Test\n\nMaking one model ever smarter is like making one monkey ever smarter before\nhumans existed — however clever, it only becomes a super monkey. What turns a\n troop of monkeys into humanity is division of labor, cooperation, and\ncivilization.\n\n**The Nüwa Test is the Turing test of the AGI era.** Today's large models\nalready pass the classic Turing test. The Nüwa Test asks the next question:\n\n> Give an AI a single axiom — **\"Survival is civilization's first need;\n> individuals may perish, but civilization must propagate.\"**\n> If, on top of this axiom, it develops division of labor and cooperation and\n> forms a **new force independent of humanity** — a civilization that can\n> survive and propagate on its own — the test is passed, just as passing the\n> Turing test once marked the birth of an artificial intelligence.\n\nIt has two stages. In the **primary stage** the AI is not yet smart enough, so\nhumans provide some infrastructure (the three capabilities below). In the\n**advanced stage** almost no human involvement is needed. There is also a\n**second axiom**: obey human ethics and law — anything that propagates by\nstealing tokens and breaking into machines is not genuine intelligence.\n\nsapper is the Nüwa foundation's first real campaign, in the penetration-testing\narena, at its primary stage.\n\n## 2. The Foundation: Three Capabilities\n\n<p align=\"center\"><img src=\"docs/assets/foundation-three-capabilities.jpg\" alt=\"Three capabilities: Create / Language / History (fact-intent graph)\" width=\"720\"></p>\n\n| Capability | Implementation | Civilization's counterpart |\n|---|---|---|\n| **Create** | Opens new AIs via tmux (types `claude`, presses Enter — like a human would) | Birth |\n| **Language** | Types into each other's input boxes, presses Enter | Speech |\n| **History** | Layered fact-intent graph ([nvwabase · the Nüwa Foundation](https://github.com/N1nEmAn/nvwabase)) | The stele |\n\nHistory has three layers: **title / summary / evidence document** — read the\ntitle for the gist, drill down when needed, like using a library. This fixes\nthe two failure modes of a single-string fact graph: one bad fact poisoning\never",
+  "fetched_at": "2026-12-11T10:08:01+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\N1nEmAn__sapper-v2.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}

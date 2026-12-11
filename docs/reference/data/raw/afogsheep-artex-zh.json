@@ -1,0 +1,90 @@
+{
+  "id": "afogsheep-artex-zh",
+  "name": "artex-zh",
+  "repo_url": "https://github.com/AFOGSHEEP/artex-zh",
+  "tier": "B",
+  "family": [
+    "artex-family",
+    "localization"
+  ],
+  "aliases": [
+    "artex-zh"
+  ],
+  "notes": "Chinese ARTEX fork.",
+  "stars_snapshot": null,
+  "status": "ok",
+  "pinned_sha": "bf2680abcecb3a9496f2517ab6423c943acc053b",
+  "default_branch": "main",
+  "license": "AGPL-3.0",
+  "license_path": "LICENSE",
+  "branches": [
+    {
+      "branch": "main",
+      "tip_sha": "bf2680abcecb3a9496f2517ab6423c943acc053b",
+      "last_commit_at": "2026-10-18T21:53:02+08:00",
+      "author": "aaaforge",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    }
+  ],
+  "branch_summary": {
+    "total": 1,
+    "default": 1
+  },
+  "files": 758,
+  "bytes": 0,
+  "languages": {
+    ".go": 377,
+    ".tsx": 152,
+    ".md": 57,
+    ".ts": 37,
+    ".yml": 25,
+    ".json": 23,
+    ".sh": 21,
+    ".png": 20,
+    ".py": 14,
+    "(none)": 10,
+    ".css": 5,
+    ".mjs": 4
+  },
+  "top_dirs": [
+    "web",
+    "server",
+    "db",
+    "detections",
+    "agent",
+    ".",
+    "notify",
+    "skills",
+    "screenshots",
+    ".github",
+    "sidequestion",
+    "traffic",
+    "intercept",
+    "docs",
+    "selfupdate",
+    "llmpool",
+    "llmrec",
+    "scripts",
+    "config",
+    "evidence",
+    "report",
+    "cmd",
+    "guard",
+    "mcphttp",
+    "enrich"
+  ],
+  "readme_head": "<div align=\"center\">\n\n# ARTEX 中文版\n\n**LLM 多智能体自主执行渗透测试的系统**（Go 后端 + Next.js 前端）\n\n中文 · [한국어](README.ko.md) · [English](README.en.md)\n\n[![ci](https://github.com/AFOGSHEEP/artex-zh/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AFOGSHEEP/artex-zh/actions/workflows/ci.yml) [![detections](https://github.com/AFOGSHEEP/artex-zh/actions/workflows/detections.yml/badge.svg?branch=main)](https://github.com/AFOGSHEEP/artex-zh/actions/workflows/detections.yml) [![web](https://github.com/AFOGSHEEP/artex-zh/actions/workflows/web.yml/badge.svg?branch=main)](https://github.com/AFOGSHEEP/artex-zh/actions/workflows/web.yml) [![license: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)\n\n</div>\n\n---\n\n## 🚨 安全与滥用警告：请务必先读\n\n> **本仓库只允许在获得授权的环境中、以防御与检测能力建设为目的使用。**\n>\n> ARTEX 是足够强大的自主攻击工具——从侦察、渗透到数据带出，几乎无需人工介入即可自行完成整条攻击链，滥用造成的危害同样巨大。2026 年 10 月，韩国多家媒体报道调查机构在针对该国金融机构的个人信息泄露攻击中发现了原版 ARTEX 被使用的迹象（调查进行中）。公开本中文版的目的不是助长攻击，而是帮助防守方理解、检测并阻断这类自主 AI 攻击。\n>\n> - **未经授权的使用本身就是违法。** 除自己拥有或获得书面明确授权的目标外，不得对任何系统执行扫描、探测或利用。在中国大陆，非法侵入计算机信息系统的行为可能触犯《刑法》相关条款；涉及个人信息的还适用《个人信息保护法》。\n> - **不要把真实服务或他人资产当作目标。** 仅用于学习、研究，以及本人拥有的本地隔离环境（如 OWASP Juice Shop、DVWA 等刻意构造的漏洞环境）验证。\n> - **请以防守视角阅读本仓库。** 本仓库同时整理自主 AI 攻击的检测特征与加固清单等防御资料：**[自主 AI 攻击防御·检测指南](docs/defense-zh.md)**、**[检测规则库](detections/README.zh.md)**。\n>\n> 若不同意本警告与下方[许可与免责](#许可与免责声明)，请勿下载或使用本仓库。\n\n---\n\n> **仓库谱系：** 本仓库是 [jiwoochris/artex-ko](https://github.com/jiwoochris/artex-ko)（AGPL-3.0）的中文版发行，而 artex-ko 本身是中文开源项目 [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX) 的韩文本地化分支。上游原仓库与其 Docker Hub 镜像 `autumn27/artex` 目前均已下架（2026-10 确认），本仓库完整继承了 artex-ko 的最终源码快照。\n\nARTEX 由 LLM 驱动的多个智能体**自行拆解目标、执行真实工具、把发现的资产与漏洞写入图谱**，自主推进渗透测试全过程。Go 单二进制内嵌 Next.js 前端，数据存于 PostgreSQL。\n\n---\n\n## 截图预览\n\n| 仪表盘（总览 / Token 消耗 / 活动流） | 任务列表 |\n| :---: | :---: |\n| ![仪表盘](screenshots/dashboard.png) | ![任务](screenshots/tasks.png) |\n\n| 任务 · 执行过程（会话 / 工具调用） | 探索链路 |\n| :---: | :---: |\n| ![执行过程](screenshots/sessions.png) | ![探索链路](screenshots/graph.png) |\n\n| 发现 | 资产 |\n| :---: | :---: |\n| ![发现](screenshots/findings.png) | ![资产](screenshots/assets.png) |\n\n| 资产覆盖图（力导向布局 · 已测高亮 · 节点折叠展开） |\n| :---: |\n| ![资产覆盖图](screenshots/assets_test.png) |\n\n| 流量录制 | 人在环路对话 |\n| :---: | :---: |\n| ![流量](screenshots/traffic.png) | ![对话](screenshots/chat.png) |\n\n| Agent 管理 | LLM 配置 |\n| :---: | :---: |\n| ![Agent](screenshots/agents.png) | ![LLM](screenshots/llm.png) |\n\n| 拦截审批 | 后端日志 |\n| :---: | :---: |\n| ![拦截](screenshots/intercept.png) | ![日志](screenshots/logs.png) |\n\n---\n\n## 关于中文版\n\n上游 ARTEX 本是中文项目；artex-ko 为韩国用户做了韩文化（保留中文推理提示词、强制韩文产出）。本仓库在 artex-ko 基础上**恢复并全面中文化**，同时保留其对上游的增值内容：\n\n- **产出全面中文**：通过 `agent/prompt.go` 的 `langDirective()` 强制所有用户可见产出（漏洞报告、事实摘要、最终总结、对话回复）使用简体中文；命令、payload、代码、URL、日志/响应原文逐字保留，便于复现。UI 默认 locale 为 `zh`（`web/messages/zh.json`），韩文资源保留用于对照。\n- **大脑不翻、行为不变**：决定 agent 判断力的推理提示词正文保持上游原中文，避免翻译带来基准漂移；artex-ko 的韩文化不变量测试已全部反转为中文不变量（`*_localized_test.go`：用户可见文案必须含中文、不得残留韩文）。\n- **继承防御视角资料**：完整保留 artex-ko 的 `detections/` 检测规则库（Sigma / Surucata / 攻击手法 / 分诊）与[防御·检测指南](docs/defense-zh.md)。\n- **门禁同步反转**：`scripts/check-web-cjk.py` 从「构建产物 HTML 零汉字」反转为「零韩文残留」。\n- **更新源指向本仓库**：一键更新查询 `AFOGSHEEP/artex-zh` 的 Releases；在本仓库发布首个 Release 之前，一键更新会提示「尚未发布任何正式版本」，请以源码编译为准。\n\n---\n\n## 安装\n\n> 依赖数据库 **PostgreSQL**；探索需配置 **LLM**（`ANTHROPIC_API_KEY` 或 `OPENAI_API_KEY`，也可在 UI 里配）。\n>\n> ⚠️ **上游 Docker 镜像已下架**：`docker-compose.yml` 引用的 `autumn27/artex` 在 Docker Hub 已无法拉取（2026-10 确认），`docker compose up -d` 会在 pull 阶段失败。请使用下文**从源码编译单二进制**的方式部署（当前可用）。\n\n### 方式一：安装脚本\n\n```bash\ngit clone https://github.com/AFOGSHEEP/artex-zh.git\ncd artex-zh\n./install.sh\n```\n\n脚本会检测/安装 Docker，并让你选 **① 全部 Docker** 或 **② 本地编译运行**。注意 ① 依赖的上游镜像已不可拉取，请选 **②**：连接已有数据库或用 Docker 起一个 PostgreSQL → 生成 `config.json` → `go` 编译内嵌单二进制 → 启动。\n\n装好后打开 **http://localhost:8787**（首次进入 `/setup` 设置管理员密码）。\n\n### 方式二：Docker Compose（仅数据库）\n\n镜像不可用期间，可只用 compose 起 PostgreSQL，后端走源码编译：\n\n```bash\ndocker compose up -d postgres   # 仅启动数据库\n# 然后按「方式三」编译后端，config.json 指向 localhost:5432\n```\n\n远程 MCP 可在系统设置中选择 `http`（Streamable HTTP）或 `sse`（旧版 SSE）。旧版 SSE 服务通常用 `GET /sse` 建立事件流，再通过服务返回的 `/message?sessionId=...` 接收 JSON-RPC 请求；配置时将 URL 填为 `/sse`，请求头按 `Authorization=Bearer <token>` 填写。\n\n### 方式三：从源码编译单二进制（当前推荐）\n\n```bash\n# 1) 前端静态导出\ncd web && npm ci && npm run build:static && cd ..\n# 2) 拷进内嵌目录（重建时先清空，避免嵌套）\nrm -rf server/webui/dist && mkdir -p server/webui/dist && cp -a web/out/. server/webui/dist/\n# 3) 编译（-tags embedui 才内嵌前端）\nCGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex\n./start.sh    # Windows: start.bat   → http://localhost:8787\n```\n\n> 1) 的 `npm ci` 需要安装 devDependencies（如 `@tailwindcss/postcss`）。若 shell 设置了 `NODE_ENV=production`，`npm ci` 会跳过 devDependencies 导致构建报 `Cannot find module '@tailwindcss/postcss'`，此时改用 `npm ci --include=dev`。\n> 请用 `start.sh` / `start.bat` 启动而不是直接跑 `./artex`：它是守护脚本，按退出码决定是否重新拉起，页面上的「一键更新」也依赖它完成换装。\n\n### 方式四：构建跨平台 Release 压缩包\n\n`build.sh` 会先构建并嵌入前端，再用 Go linker 去除调试信息，压缩为 zip：\n\n```bash\n./build.sh --release\n# 产物：dist/artex-*.zip\n```\n\nUPX 自解压二进制可能与部分 Linux 内核、虚拟化环境或安全策略不兼容，因此默认不启用；确认目标环境兼容时可显式传入 `--upx`。\n\n---\n\n## 更新升级\n\n> 升级只换程序、不动数据：Postgres 数据卷、`./data`（jwt.key 等）、`./skills` 都会保留。**数据库迁移无需手动执行**——`artex` 每次启动会幂等重跑 `schema.sql`，即「重启即迁移」。\n\n页面「系统配置 → 版本与更新」的一键更新从本仓库（`AFOGSHEEP/artex-zh`）的 Releases 拉取。**在本仓库发布首个 Release 前，一键更新不可用**（会提示尚未发布正式版本），请用 `git pull` + 重新编译升级：\n\n```bash\ngit pull\ncd web && npm ci && npm run build:static && cd ..\nrm -rf server/webui/dist && mkdir -p server/webui/dist && cp -a web/out/. server/webui/dist/\nCGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex\n# 重启 ./start.sh\n```\n\n---\n\n## 配置\n\n**数据库**（`config.json`，或用环境变量 `ARTEX_PG_DSN` 覆盖）：\n\n```json\n{\n  \"database\": {\n    \"host\": \"127.0.0.1\", \"port\": 5432,\n    \"user\": \"artex\", \"password\": \"yourpass\",\n    \"dbname\": \"artex\", \"sslmode\": \"disable\"\n  }\n}\n```\n\n**LLM**：`export ANTHROPIC_API_KEY=sk-...`（或 `OPENAI_API_KEY`），也可在 UI 的「LLM 配置」页填写。可选环境变量：`ARTEX_LLM_PROVIDER` / `ARTEX_LLM_MODEL` / `ARTEX_LLM_BASE_URL` / `ARTEX_LLM_PROXY`。要接入 OpenAI 兼容端点（开源/国产模型），设置 `ARTEX_LLM_BASE_URL` 即可。\n\n**并发**：每个任务的 work agent 数在「系统设置」里配置（默认 3）。\n\n**常用参数**：`./start.sh -addr :8787 -proxy :8788`（`-addr` 前端+API，`-proxy` 流量录制代理）。\n\n### 模型选择与输出语言\n\n产出的中文化不是硬编码上限，而是**通过提示词指令（`agent/prompt.go` 的 `langDirective()`）引导**，因此输出保持中文的程度取决于模型能力、角色与上下文：\n\n- **建议使用能力强的前沿模型。** 输出语言质量与模型能力直接相关：小型/低成本模型（如 `gpt-4o-mini` 一级）容易把报告回退成其他语言；由人阅读报告的场景请使用能力足够的模型。\n- **角色与上下文的漂移仍可能残留。** 比语言漂移更常见的是角色/格式走样：worker 的最后一句话总结可能暴露英文思考过程，`report_finding` 的结构化字段可能跟随目标应用的语言。在任务指令里明确「用简体中文撰写」可提升忠实度。\n- **推理型（reasoning）模型请给足 `max_tokens`。** 独立思考通道的推理模型在响应上限过小时会把预算耗在内部推理上，最终给用户的回复可能是空的——这时丢的不是语言而是回答本身。\n- **OpenAI 兼容路径的 token 上限陷阱。** OpenAI 系模型（如 `gpt-4o`）响应上限 16,384，而 OpenAI 兼容请求默认带更大的输出上限（32,768），不改会导致所有调用 `400 (max_tokens is too large)`。请在 LLM 配置中把该 profile 的 `max_tokens` 设为 16,384 以下。Anthropic 系不受影响。\n\n### 反向代理部署（HTTPS / 只开放 443）\n\n前端和 API/SSE 都由同一个后端端口（默认 `:8787`）提供，实时活动流默认走**同源**，因此无需配置 `NEXT_PUBLIC_SSE_BASE`，公网只开放 443、8787 留在内网即可。\n\nSSE 是长连接 + 持续推送，反代**必须关闭缓冲**，否则浏览器能连上却收不到事件（活动流一直转圈）。Nginx 示例：\n\n```nginx\nserver {\n    listen 443 ssl;\n    server_name your.domain.com;\n    # ssl_certificate / ssl_certificate_key ...\n\n    location / {\n        proxy_pass http://127.0.0.1:8787;\n        proxy_set_header Host $host;\n        proxy_set_header X-Forwarded-Proto $scheme;\n\n        # SSE 关键项：关缓冲、长超时、HTTP/1.1\n        proxy_buffering off;\n        proxy_cache off;\n        proxy_read_timeout 3600s;\n        proxy_http_version 1.1;\n        proxy_set_header Connection \"\";\n    }\n}\n```\n\n---\n\n## 开发\n\n### 本地运行与测试\n\n```bash\n./dev.sh    # 后端(:8787) + 流量代理(:8788) + 前端 next dev(:5173) → http://localhost:5173\n```\n\n- 后端：`go run ./cmd/artex`（不带 `-tags embedui` 则不内嵌前端）\n- 前端：`cd web && npm run dev`（`/api` 反代到后端，带热更新）\n- 测试：`go test ./...`\n- Mock 预览（无后端）：`cd web && NEXT_PUBLIC_MOCK=1 npm run dev`\n- i18n 文案在 `web/messages/{zh,ko}.json`；前端构建门禁 `python3 -I scripts/check-web-cjk.py`（构建产物 HTML 不得残留韩文）\n\n---\n\n## 系统技术架构\n\nARTEX 是一套 **LLM 多 agent 驱动的自主渗透系统**：Go 单体后端（内嵌 Next.js 前端）+ PostgreSQL，agent 能力由 [`norma`](https://github.com/Autumn-27/norma) SDK 提供。核心是**双图架构**，以及围绕它的两条自主性机制：**wo",
+  "fetched_at": "2026-12-11T10:08:19+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\AFOGSHEEP__artex-zh.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}

@@ -1,0 +1,15 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+RuoJi6/feat-skills-skill	7fcbea4c164936f5e6096115a7b25b9b7d87c7c2	2026-11-25T19:26:48+08:00	ji ruo	feature	1	9	31	exts,tools,cmd,docs,examples	5	feat(passive): 未配置测绘来源时不加载 passive 命令、文档与 skill
+dependabot/go_modules/all-go-dependencies-dcfd3c8b07	aada6adadb5346198d65a8195494e0189bf129d7	2026-12-06T20:05:06Z	dependabot[bot]	dependabot	0	0	0		0	
+feat/curl-retry	763042e1c24080d97883b0eda6a9e5f10051a666	2026-12-08T18:28:52+08:00	何止	feature	1	6	6	tools,exts	3	feat(curl): support --retry, --retry-delay and --retry-max-time
+feat/deepseek-web-search-ext	d97f702ec7c5d204198682d838289ecaf0f521a5	2026-11-17T19:38:05+08:00	M09Ic	feature	0	0	0		0	
+feat/gateway-config	69b38e6f29750fe935fc200dcbfbed057cee0ace	2026-11-20T23:56:21+08:00	M09Ic	feature	0	0	0		0	
+feat/host-extension-points	869648e65e32f160597f8ffa86b4982852ed9b6d	2026-12-10T04:13:44+08:00	何止	feature	1	2	17	tools,core,pkg	5	feat: add host extension points for embedding the tool runtime
+feat/playwright-drag-by	8c6a46b3b99789c2a4dc87cf4de0abd34737036d	2026-12-08T18:00:14+08:00	何止	feature	1	6	6	tools,exts	3	feat(playwright): add drag-by and bounding-box session commands
+feat/relay-gateway	aa82858f9a2b4a3a80c560c0cf0cfae7cb7b2027	2026-11-29T17:19:39+08:00	ji ruo	feature	4	8	25	exts,tools,cmd,.,docs,pkg	5	fix(relay): satisfy nilerr in skill virtual reader / fix(relay): keep stored key in connection check like gateway save
+fix/aopws-slow-link-keepalive	26a0cd18b5a4068a806c6e34fe4e582982e937b4	2026-12-08T18:34:29+08:00	何止	fix	1	6	2	pkg	0	fix(aopws): keep WebSocket streams alive on slow links
+fix/relay-skill-guardrails	31e693018b728c23b82291b84ed16738957ef2f3	2026-12-05T19:00:36+08:00	ji ruo	fix	2	7	4	exts	2	fix(relay): drop route_mode fanout from asset-search skill / fix(relay): scope web fetch to public research and stop on rejected proxy keys
+fix/relay-web-fetch-prompt	7c6f866c5f4f08a44bb188c4e893264ae604294f	2026-12-07T00:53:38+08:00	ji ruo	fix	1	6	2	exts	1	fix(relay): keep web fetch guidance in the skill entry, not only web.md
+fix/scanner-workdir-and-capture	1d2224d040217d301bf5392bca5288b33803a7ea	2026-12-08T19:45:47+08:00	何止	fix	1	6	10	tools,exts	5	fix(tools): resolve scanner files per execution and record failed CONNECTs
+fix/terminal-drain-and-panic	355f49d5c96b0941ce569d57b1b37c2a0158ac27	2026-12-08T18:31:10+08:00	何止	fix	1	6	3	tools	1	fix(terminal): drain shell handlers and recover interpreter panics
+master	9b0d42a64c66070bdad3fcabd48fb125f2c87332	2026-12-10T05:07:04+08:00	何止	default	0	0	0		0	

@@ -1,0 +1,349 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+agent/add-security-skills	a1ab404abdc156718a3d0f692d667f6c26ae80df	2026-08-18T19:40:34-04:00	bearsyankees	other	0	0	0		0	
+agent/agent-tool-registration	7ae906dfad6c07da5ab5fd5952042d4ef793b214	2026-07-11T23:59:04-04:00	alex s	other	0	0	0		0	
+agent/argument-injection-skill	9ac5707e8f91f291a6be8b5fea292ad37729e944	2026-08-19T12:02:01-04:00	bearsyankees	other	0	0	0		0	
+agent/azure-entra-skill	f4c6f4644f1a1da2576863ef2606650ee510d031	2026-08-19T11:33:10-04:00	bearsyankees	other	0	0	0		0	
+agent/deduplicate-scan-ended-events	b9fe5f44a9d21e54e5697f229f0e96188ecad6da	2026-07-13T14:20:03-04:00	bearsyankees	other	0	0	0		0	
+agent/ecosystem-supply-chain-skills	2f8ddb3c35cb874cf482f989b5146af91bc61ca1	2026-08-19T12:03:07-04:00	bearsyankees	other	0	0	0		0	
+agent/fix-viewer-tool-call-collisions	a7c85ac9ba082fe28a9d1b130015abcdb131cb18	2026-07-27T18:38:04-04:00	bearsyankees	other	0	0	0		0	
+agent/git-blame-enrichment	0caf43cb499447a12fd9386476c7c4b3367089ea	2026-09-18T12:01:03-04:00	bearsyankees	other	0	0	0		0	
+agent/http-differential-tooling	7cb8da7e5aaf8760fc85a84d7a353febe27946bf	2026-08-19T12:04:05-04:00	bearsyankees	other	0	0	0		0	
+agent/owasp-llm-top-10	71bea586fedeece529745eb6594b8a10a03dab56	2026-08-18T10:34:49-04:00	bearsyankees	other	0	0	0		0	
+agent/preserve-cli-config	d0768a5c54b7bbe56ae8adfcca19887aa5cab2ef	2026-08-25T17:34:30-04:00	bearsyankees	other	0	0	0		0	
+agent/reporting-dependency-fields	0c952352b17fe9216bc010193feab2bde3a7a59c	2026-07-12T15:27:50-04:00	bearsyankees	other	0	0	0		0	
+agent/reverse-engineering-skills	f5a467fca5e2308f4131c679bdb1da8c7ad50772	2026-08-19T12:06:11-04:00	bearsyankees	other	0	0	0		0	
+agent/root-scan-prompt-options-main	24a0ee1f4ce64ba2b58ea63ebae1e2c3b19ca962	2026-07-12T12:29:08-04:00	bearsyankees	other	0	0	0		0	
+agent/routed-required-tool-choice	fc97cdde20001c34224a47bdd68a2875e12b9261	2026-07-10T18:41:37-04:00	bearsyankees	other	0	0	0		0	
+agent/runner-extension-points	94bb6ed59ac2dc12e9be68748eed30de2a81e9da	2026-07-10T19:14:45-04:00	bearsyankees	other	0	0	0		0	
+agent/semantic-browser-electron-skills	4e50a8e32cccb906d28df62fda234afc821853e4	2026-08-19T12:05:02-04:00	bearsyankees	other	0	0	0		0	
+agent/skill-dir-extension	ecbafb259284af162cb07901ad2e0c4aa7452bc0	2026-07-12T00:20:45-04:00	bearsyankees	other	0	0	0		0	
+agent/surface-provider-refusals	d56424090fa7e9501014a198f881901ebb78a70a	2026-07-31T09:53:33-05:00	bearsyankees	other	0	0	0		0	
+agent/target-list	2c470c9daa015c916919e976c019940c9dcd6505	2026-07-06T23:29:01-04:00	bearsyankees	other	0	0	0		0	
+agent/tool-output-bounding	10376b412b5848490c8aa35b002243c2873bf2b0	2026-07-26T19:26:51Z	Ahmed Allam	other	0	0	0		0	
+agent/use-litellm-core-dependency	17acff9687d19df9a1cf80c5b1dfc731cb15433b	2026-07-12T15:40:25-04:00	bearsyankees	other	0	0	0		0	
+arcanist-screenshots	b6067c86c21ad4c6aa84a59ebdc0d208e3518345	2026-12-02T11:18:42Z	arcanist[bot]	other	0	0	0		0	
+chore/release-1.6.1	02b83da1f8d46fc433843e868d00fb89fcbc6b4f	2026-09-02T15:46:53Z	Ahmed Allam	other	0	0	0		0	
+chore/str-1006-remove-model-quality-warning	eed2d232a2de360db98a3912d2bfffa7430454bd	2026-09-30T05:50:31Z	Ahmed Allam	other	0	0	0		0	
+chore/str-1144-remove-deepwiki-badge	4d832cec737c62fc66d5beb91e07cb3dc86997dc	2026-10-05T02:07:01Z	Ahmed Allam	other	0	0	0		0	
+chore/str-1146-release-v1-7-0	aba4e27e78c59008015caba6c2ca7c7e969e559b	2026-10-05T02:27:51Z	Ahmed Allam	other	0	0	0		0	
+chore/str-1607-release-cooldown	1698033660ccb97937f146111011fc6a6311be23	2026-10-21T14:45:51Z	Alex Schapiro	other	0	0	0		0	
+chore/str-2216-release-1.7.1	43394e294e7287ee5afa9f6f1bc1415ff5bbdccf	2026-11-10T20:43:27Z	Ahmed Allam	other	0	0	0		0	
+chore/str-3022-docker-layer-caching	092c9f02005bb479257399cbdcd1f7c9aba73caf	2026-11-30T19:05:49Z	Alex Schapiro	other	0	0	0		0	
+chore/str-617-pull-request-checks	a7c3b55d4ff0b344a4b9e7e139d4c132fef6f17c	2026-10-04T17:59:22Z	Ahmed Allam	other	0	0	0		0	
+dependabot/github_actions/actions-5d982b99a6	4a9daafdc60c6560c3a278306b35fc8cb7b2ff6f	2026-12-08T06:54:01Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/go_modules/strix/interface/tui/github.com/charmbracelet/bubbles-1.0.0	a5087ad882f7c922ada609bfc0ea918019103ce0	2026-10-04T18:08:07Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/go_modules/strix/interface/tui/go-755eb8f684	bfee398e61e20780d056b47bffec803c5b969124	2026-12-08T06:53:51Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/strix/interface/viewer/frontend/baseline-browser-mapping-2.11.22	8c380d13be1c0fcef600d2330f83d7d2e893b244	2026-09-11T01:00:58Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/strix/interface/viewer/frontend/browserslist-4.28.8	42c071616d945d076ff8fee324091eb5ebb274f5	2026-09-01T18:42:46Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/strix/interface/viewer/frontend/dagrejs/dagre-3.1.1	d16c137bb1552954712c7a7237a71cf1f97b9a1d	2026-10-04T18:09:11Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/strix/interface/viewer/frontend/lucide-react-1.48.0	fcfc6a3562987e1c1cccee293411fc873c4163ee	2026-10-04T18:08:52Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/strix/interface/viewer/frontend/nanoid-3.3.20	a4377d84a5cb62db75c8e480c545c00374464280	2026-11-30T16:31:25Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/strix/interface/viewer/frontend/postcss-8.5.25	cc400411c255c3e671cb8ca3677fe6c956c38aa9	2026-08-04T02:25:12Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/strix/interface/viewer/frontend/source-map-js-1.2.2	091cf76c382e290e2dfeabfb1399c0b264223dd5	2026-10-17T19:01:05Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/strix/interface/viewer/frontend/typescript-7.0.2	085b77c1dc50a12e86ededa68bdced5ab96c9e51	2026-10-23T03:30:29Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/strix/interface/viewer/frontend/viewer-a57a85e033	3f9fc180a813623bb1d99ec12b67e40709c55968	2026-12-08T06:54:20Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/strix/interface/viewer/frontend/vite-6.4.6	a186adcabb9538e33e66b2ee9a409f0f9663ca6c	2026-11-30T16:31:31Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/strix/interface/viewer/frontend/vitejs/plugin-react-6.1.1	4f50acf86e66b38603764b2c0df97de9e9f0fbd5	2026-10-23T03:30:34Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/aiohttp-3.14.3	450eedc6cb0ad39d09ef49f62096d2ae77710af2	2026-08-04T02:25:29Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/anyio-4.14.2	9e4c2966b8d52115b9dc3e7604cdc5533bb92da8	2026-09-18T17:52:33Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/certifi-2026.10.18	b1d2c68899e51e8d50eded54722e55461b02ca90	2026-11-30T16:31:43Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/cryptography-50.0.0	dbb7b47a5f1aa39704707ed34c34d9dd5cabd62d	2026-08-04T04:10:14Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/cryptography-50.0.1	b7b8ddaa9b094c6afba55fc3428efbc6e408ce6b	2026-10-04T19:07:50Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/filelock-4.2.1	feeab1f998395becdb159edb18870ef72f46ba11	2026-10-24T01:05:10Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/filelock-4.3.0	4c23a8ccde8bbc4aff670e68658e0a3c9c38f3e3	2026-12-07T16:09:51Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/litellm-1.101.3	0851d96693f7f08198571291ee7dda2e8a0001be	2026-10-30T20:56:08Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/mcp-1.30.0	11d3dfe07597b5a5dfa052b9e66ca9973580f548	2026-10-19T18:13:10Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/multidict-6.9.1	a2f91850ecf6f9aaa6e2c6a2088b3b1a96658dc3	2026-10-20T11:19:44Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/pillow-13.0.0	78f99ec3074d8a85ab0daad49fe731c2f63e4134	2026-10-23T01:36:40Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/pyasn1-0.6.5	4875901b3cad4eb405afb744b3446597a77ccb18	2026-11-30T16:31:51Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/pyjwt-2.15.0	a6429c35bf6cb084873980cbfafc9f2225092e13	2026-10-01T09:48:36Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/pypdf-6.21.1	633cb4ee923efef24de7afefe3856392145baeed	2026-10-23T01:36:36Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/pypdf-6.21.4	8403a050ca7414f28202cc275f1e1add5a97fd70	2026-11-30T16:31:37Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/python-1fae4be2f8	d8eb990ac0bfcfb4475856a37513da80b3621f24	2026-12-08T06:58:43Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/rich-15.0.0	ca51e712a695a297e59d012df0b48f74fc7642f7	2026-10-04T19:07:44Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/setuptools-84.1.0	5ec327e25eb8224c66a0e3c3b81b8a9bf25cc671	2026-11-30T16:32:03Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/types-requests-2.33.0.20260906	62c87fd2527fa6c4983f6405d80a055b6bc024f5	2026-10-04T18:12:07Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/urllib3-2.8.0	653f0c5e716b8d4ceba55d6608359dd867168f79	2026-11-30T16:31:48Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/virtualenv-21.14.9	d7945338ad68aac8eb332aba07c944b0595081fe	2026-10-23T01:36:40Z	dependabot[bot]	dependabot	0	0	0		0	
+dependency-not-reached	ba5cab24c29bd6dd326a5fcbf4d6f46e5da182e4	2026-11-08T19:36:51Z	yoni	other	0	0	0		0	
+dev/1784485598-recon-asset-discovery-skill	be873630b83d817e48c59cdaa32752b5b0c1b214	2026-07-19T20:16:32Z	Alex Schapiro	other	0	0	0		0	
+devin/1017-merge-main	bc58880396c212a43ac48af1c3b0ba90243c160d	2026-08-24T10:48:22Z	Ahmed Allam	other	0	0	0		0	
+devin/1782843308-scarf-docs-pixel	870cc68dc3b318cb76e497dddd5763be1c556008	2026-06-30T18:27:22Z	Devin AI	other	0	0	0		0	
+devin/1783018814-fix-writer-indentation	639ce5b31aa947a2c053cd1d5847625ff886b720	2026-07-02T19:20:47Z	bearsyankees	other	0	0	0		0	
+devin/1784064081-symlink-safe-localdir	5ae63e5d5a5c3054e5ed4cf4d0d073fe05b56157	2026-07-14T21:22:12Z	Alex Schapiro	other	0	0	0		0	
+devin/1784084041-e2b-workspace-prep-retry	d31d6fb6b836ffe6869a9134a7afeef38e362a5d	2026-07-15T02:59:55Z	Alex Schapiro	other	0	0	0		0	
+devin/1784084629-sandbox-start-retry	4c6df52871116f0db3ee5d3c4d1edc7bf2ca773f	2026-07-15T03:24:09Z	Alex Schapiro	other	0	0	0		0	
+devin/1784253531-demo-data-severity	45aaafcc332584f5e534dfd9474bae4f79d264ae	2026-07-17T02:13:58Z	Alex Schapiro	other	0	0	0		0	
+devin/1784254444-proxy-reliability-tooling-guidance	1e56e1c0102081579deb345d77e2f0e5b99d5506	2026-07-17T02:40:54Z	Alex Schapiro	other	0	0	0		0	
+devin/1784317558-openrouter-cost-fallback	b9e59c1f7d73e6f1c62715e2083c138bacfe4119	2026-07-17T19:45:58Z	Alex Schapiro	other	0	0	0		0	
+devin/1784480051-update-check	aa7a097037294a623931b8d10986fb6db009b46b	2026-07-19T18:08:11Z	Alex Schapiro	other	0	0	0		0	
+devin/1784568256-grafana-prometheus-skill	e03133eddd354ea7d1f7fc009aa4abb13f65d0b9	2026-07-20T17:46:02Z	Alex Schapiro	other	0	0	0		0	
+devin/1784588680-viewer-authz	b4c7555c24ea3ffea1c6ae49e929158b6e34d246	2026-07-20T23:29:10Z	yoni	other	0	0	0		0	
+devin/1784591527-viewer-authz-followup	7303c274357092dde2d6f64fcbe9d4845c80b01f	2026-07-21T00:06:40Z	yoni	other	0	0	0		0	
+devin/1784598370-strip-transfer-encoding	511397eb904dfa30d97b07a05e8029d1d82622dc	2026-07-21T01:49:35Z	Alex Schapiro	other	0	0	0		0	
+devin/1784643308-ad-skill	1ee4d0ae454db2f7d2e5a9c4003e40cc2118cc57	2026-07-21T14:45:16Z	Alex Schapiro	other	0	0	0		0	
+devin/1784690991-sandbox-venv-path	ccca191a216a872ff3b40d4c3ef84d75b1b28276	2026-07-22T03:31:08Z	Alex Schapiro	other	0	0	0		0	
+devin/1784752089-bump-crypto-pyasn1	5bfce6dc98e6b0395f7a6116bd3d2487b33ad250	2026-07-22T20:28:55Z	Alex Schapiro	other	0	0	0		0	
+devin/1784753226-cap-cryptography-intel-mac	389326cad31b94a68d7e62027191f51f2cae159b	2026-07-22T20:47:31Z	Alex Schapiro	other	0	0	0		0	
+devin/1785103615-retry-midstream-provider-errors	6797c9623943014c5fefa70c6b5fad5189433a0e	2026-07-26T23:18:01Z	Ahmed Allam	other	0	0	0		0	
+devin/1785108025-claude-prompt-caching	460ceab075d7727fa9c11fbeca1c4a9693fea1b3	2026-07-26T23:29:41Z	Ahmed Allam	other	0	0	0		0	
+devin/1785182817-update-check-freshness	9821ada7c5ec15cefb1ea73f343157dec6f87196	2026-07-28T05:09:58Z	Alex Schapiro	other	0	0	0		0	
+devin/1785253259-openrouter-stream-cost	d2fd1d610330a6caf89242400be0231daea2ce98	2026-07-28T16:36:12Z	Alex Schapiro	other	0	0	0		0	
+devin/1785295649-openai-endpoint-required-toolchoice	b861413d10a9850b4fc5aed9ac5a2751370d0237	2026-07-29T03:27:40Z	Alex Schapiro	other	0	0	0		0	
+devin/1785297000-streaming-toolcall-probe	0e28732d2983656de013caebfc750ed71ce693ef	2026-07-29T14:17:17Z	Alex Schapiro	other	0	0	0		0	
+devin/1785336007-nonstreaming-custom-endpoint	d8ad8e3572ccb1a46a31f9ba94314f3c4ffb9f56	2026-07-30T00:51:43Z	Alex Schapiro	other	0	0	0		0	
+devin/1785611814-interactive-lifecycle-contract	d97dc1b2ef5179a82ac506289ddf40914f3aadb7	2026-08-01T22:16:00Z	Ahmed Allam	other	0	0	0		0	
+devin/1785672171-completed-child-parent-notice	766d64d2890e4d931c5b1cd21cc81a1b159c6f59	2026-08-02T12:08:59Z	Ahmed Allam	other	0	0	0		0	
+devin/1785682162-sandbox-image-workflow	df95d3ad2bc413a4f2390621720cfb77854d87dd	2026-08-02T15:56:20Z	Ahmed Allam	other	0	0	0		0	
+devin/1785812577-remove-shift-enter-hint	754da8bcb8fc92c3caa7dc654497f0d779b6d4fc	2026-08-04T03:03:01Z	Ahmed Allam	other	0	0	0		0	
+devin/1785869726-transitive-dep-chain	c93a4dc3e8a777dc90fdb4c54fdad7c1c576dccf	2026-08-04T19:12:17Z	Ahmed Allam	other	0	0	0		0	
+devin/1785960702-unique-tool-call-ids	11b6d69d36608ffa1eef2c426b432b3f5d83c126	2026-08-05T20:13:45Z	Ahmed Allam	other	0	0	0		0	
+devin/1785960904-cap-tool-calls-per-turn	663347d51998d8ef80133c99cd845267799866d8	2026-08-06T00:06:49+03:00	Ahmed Allam	other	0	0	0		0	
+devin/1785961125-stream-idle-watchdog	60b1d72642b187c67b411ba1f4fa0e6912c5d3e2	2026-08-06T00:07:01+03:00	Ahmed Allam	other	0	0	0		0	
+devin/1785961358-dedupe-waits	99baead5f29b773e2d8106e0e4f41be1054723d3	2026-08-06T00:07:17+03:00	Ahmed Allam	other	0	0	0		0	
+devin/1786019442-prompt-changes	fac2fd1100e9c0b913c8e37b85785c762bd59dff	2026-08-06T12:37:59Z	Ahmed Allam	other	0	0	0		0	
+devin/1786020064-readme-authz-warning	455ed71aa4fe9559af5ef70b2c1027c745000bb5	2026-08-06T12:46:40Z	Ahmed Allam	other	0	0	0		0	
+devin/1786024515-per-cve-symbol-reachability	67075242d181a0de06ed1681c4838fb867876b30	2026-08-06T13:58:44Z	Ahmed Allam	other	0	0	0		0	
+devin/1786040218-fix-release-tui-check	ad6df0b95c119a3f8fa79a36458b6e6c7a298303	2026-08-06T18:17:19Z	Ahmed Allam	other	0	0	0		0	
+devin/1786041743-fix-tui-check-v2	ed7958ef0cedf9ecdda980ac07d6cf4914281ce3	2026-08-06T18:42:44Z	Ahmed Allam	other	0	0	0		0	
+devin/1786057038-firebase-storage-rules-coverage	47835d6dd1184b60f32d80e00688b92881b65c67	2026-08-07T01:34:02Z	Alex Schapiro	other	0	0	0		0	
+devin/1786123169-certifi-ca-bundle	f170619d452db38c7ce89e74b7e887edd9951bef	2026-08-07T17:14:43Z	Alex Schapiro	other	0	0	0		0	
+devin/1786126733-skill-discoverability	98ee3f6d04a1af70b4230951e24346e795bacf96	2026-08-07T18:20:35Z	Alex Schapiro	other	0	0	0		0	
+devin/1786238809-release-v1.5.2	a25d285b3e8f3bbbe3d116da50568cf23238eb08	2026-08-09T01:26:49Z	Ahmed Allam	other	0	0	0		0	
+devin/1786316680-headed-browser	17edb119234e7487b577c3de7c42e3805faf8eb9	2026-08-09T23:58:20Z	Ahmed Allam	other	0	0	0		0	
+devin/1786317747-browser-reclaim	b0f5c102f921ce8e9472e753f3b1393e895d31f6	2026-08-09T23:38:36Z	Ahmed Allam	other	0	0	0		0	
+devin/1786321276-browser-env-profile	21e151b70858780ad4a5c892910b8a4830f38a2d	2026-08-10T06:54:09Z	Ahmed Allam	other	0	0	0		0	
+devin/1786345547-browser-profile-root	ae18d6c997847d7d1295e9e969be8add76472d56	2026-08-10T07:06:14Z	Ahmed Allam	other	0	0	0		0	
+devin/1786367820-denied-retry-fallback	6334074a0b3b47257dc7930217c157c0a74ab4da	2026-08-10T15:54:36Z	Alex Schapiro	other	0	0	0		0	
+devin/1786471276-litellm-cost-model-resolution	26785e54b87026287f6d3a563edf9dfa1cae734d	2026-08-11T18:03:27Z	Alex Schapiro	other	0	0	0		0	
+devin/1786572074-pin-deps	4e107be8c83b26a61f21e36643f78049e6d586bc	2026-08-12T22:09:43Z	Alex Schapiro	other	0	0	0		0	
+devin/1786720018-query-shaped-skills	8e31009c992bfcf73cfbdc96c6c8d1ad0c5c3829	2026-08-20T20:40:46Z	Alex Schapiro	other	0	0	0		0	
+devin/1786730046-ste100-oss-docs	5ca7bc20924155a9848ca8892dbdea0597e645b6	2026-08-14T19:34:01Z	Alex Schapiro	other	0	0	0		0	
+devin/1786736410-ste100-oss-docs-mechanical	056ccd5fede29ecb1eacfa5d5167d71ea909cb17	2026-08-14T19:43:51Z	Alex Schapiro	other	0	0	0		0	
+devin/1786957520-dependency-contextual-cvss	1ec146d809e22ce9df9443f9799cd06340ea824b	2026-08-17T09:59:57Z	Ahmed Allam	other	0	0	0		0	
+devin/1786975710-telemetry-resume-deltas	b8f2fd48271b9ff8acffe3a95d75bcd105bd5d56	2026-08-17T14:15:56Z	Alex Schapiro	other	0	0	0		0	
+devin/1787174532-update-vulnerability-report	d3c42e5498dc617c40213bb6e37d8ef6b47f746f	2026-08-19T21:53:49Z	Alex Schapiro	other	0	0	0		0	
+devin/1787242451-persist-current-merge	857b24454dd72d12cb706b09a6d7c260cd76bb66	2026-08-20T16:27:33Z	Alex Schapiro	other	0	0	0		0	
+devin/1787573537-stream-first-event-timeout	59b8803614d5492fb10ca964f635304b3fd0d009	2026-08-24T12:16:05Z	Devin AI	other	0	0	0		0	
+devin/1787694423-fix-selfupdate-restart-loop	b3859ec489d68dd21dbfefee82f640a790305f75	2026-08-25T21:47:03Z	Ahmed Allam	other	0	0	0		0	
+devin/1787772918-strix-login	32f1973b6fa764bbd08ed17ed79693ecb9f47fee	2026-09-01T18:35:35Z	Alex Schapiro	other	0	0	0		0	
+devin/1787782654-run-scoped-threat-model	689010e9a92b29dc7e7d2b5bfd79d4d891a2a3ca	2026-08-26T22:29:28Z	Ahmed Allam	other	0	0	0		0	
+devin/1787930171-llm-cache-route	e089a4642196b69f70677ccf92d4e3b15c7166d4	2026-08-28T15:16:11Z	Ahmed Allam	other	0	0	0		0	
+devin/1787933605-dedupe-endpoint	1ef02e163b0710e94afcd29f0a682401a94eb4ba	2026-08-28T16:16:06Z	Ahmed Allam	other	0	0	0		0	
+devin/1788144166-csv-injection-hardening	4b47d42c9de2631c027ea1eb47960dd46a9a418d	2026-08-31T03:27:52Z	Alex Schapiro	other	0	0	0		0	
+devin/1788181438-caido-project-setup-retry	efcef9fc1a18c7a0ad94de1c89404fc9ee952661	2026-08-31T14:26:05Z	Alex Schapiro	other	0	0	0		0	
+devin/1788288371-pentest-skill-cloud-cli	6f8482a2a7680ddd393f875be16b700619b48d86	2026-09-01T18:48:58Z	Alex Schapiro	other	0	0	0		0	
+devin/1788288937-wallet-bridge-workspace-header	748ff4e4d9e6ea5dacd6aca59f0bb2e77b80b4db	2026-09-01T18:55:53Z	Alex Schapiro	other	0	0	0		0	
+devin/1788289232-link-cli-wallet	443041dd8dbb7a77920a373be0672bb5b2677cc4	2026-09-01T17:23:21-04:00	alex s	other	0	0	0		0	
+devin/1789508961-bump-litellm-gpt6	cd6d9838506e4ce2822c4c74e52e63c948b0cdd1	2026-09-15T21:54:46Z	Ahmed Allam	other	0	0	0		0	
+devin/1790103033-llm-request-log	26c580a6c2f373830fb2946986cf2419564dd376	2026-09-23T02:25:34Z	Ahmed Allam	other	0	0	0		0	
+devin/1790308365-verified-fix-preparation	818d583bd17798af33db5d8a0e500912b7e1ab76	2026-10-02T17:27:02-04:00	Jonathan Singer	other	0	0	0		0	
+devin/clamp-wait-for-agents-timeout	6a0441e07227fefbeb90fe883667596476747868	2026-08-25T15:26:44Z	Alex Schapiro	other	0	0	0		0	
+devin/cvss-calibration	75a117390440ae35d5dd67a00c8bcdf26f16a65b	2026-07-21T04:19:45Z	Alex Schapiro	other	0	0	0		0	
+devin/nullish-optional-arg-coercion	53a3e56e10ad1c771b38c8d9ab8eb476f9206cd9	2026-08-25T17:10:52Z	Alex Schapiro	other	0	0	0		0	
+devin/reduce-shell-poll-tax	4dcd543db7a76fc6ae87c0ea466d612819af0962	2026-08-25T18:54:31Z	Alex Schapiro	other	0	0	0		0	
+devin/sandbox-multistage	10d8db53feeada98eba160138480df6647c3f0c6	2026-07-22T11:39:03Z	Ahmed Allam	other	0	0	0		0	
+docs/readme-update-instructions	42e10f2f9a4e1da0d30e5226ecfc65b045431675	2026-10-09T18:23:42Z	yoni	docs	0	0	0		0	
+docs/refresh-security-skill-content	721f56a7148566353d3c9036558568094fbb08ab	2026-09-28T22:40:03-04:00	bearsyankees	docs	0	0	0		0	
+docs/skills-mention-cloud-cli	38186a7e509cbdaa9fa790e5109d59e059e4fe95	2026-09-01T22:05:20Z	Alex Schapiro	docs	0	0	0		0	
+docs/str-1686-vercel-ai-gateway-default	548bfd065e3feb7ece33e184a4aff7d22857de44	2026-10-26T15:46:54Z	Ahmed Allam	docs	0	0	0		0	
+docs/str-1687-vercel-ai-gateway-litellm-provider	474a100ca6fbeb86c0270701e2a8a8435af14851	2026-10-26T15:55:28Z	Ahmed Allam	docs	0	0	0		0	
+docs/str-2699-sync-docs-with-recent-merges	9257f7a2ce8fd5eb3b869a7f6c45af1401f42cee	2026-11-18T21:45:04Z	Alex Schapiro	docs	0	0	0		0	
+docs/str-2735-remove-scan-tier-option	9e406971449ec3585d12ff4b493e7f64e32aaa2f	2026-11-19T00:08:34Z	Alex Schapiro	docs	0	0	0		0	
+docs/trim-agent-skills-paragraph	7dc007e9f8187d4f78089d532df991aea02cd502	2026-09-02T15:37:42Z	Ahmed Allam	docs	0	0	0		0	
+docs/trim-readme-and-cloud-cli-docs	882d739d125187d3352e78f22d912e9ae5339c12	2026-09-02T14:56:58Z	Ahmed Allam	docs	0	0	0		0	
+docs/trim-strix-cloud-readme	6fbf6dbd978e15ad2a5d26e88b2749936bbb4cb0	2026-09-02T14:02:06Z	Ahmed Allam	docs	0	0	0		0	
+drop-reachability-disclaimer	5713ebc14be7eb0a7dffba8826ab6a349c2bf9b4	2026-10-13T12:05:27-04:00	Jonathan Singer	other	0	0	0		0	
+eval/pr-review-engine	a2dfbee6b7c15ae703fb4ef7ed9a03fec4cc7774	2026-10-23T17:31:33-04:00	Ian	other	0	0	0		0	
+eval/pr-review-typed-agents	7aad192174e7d15275ce4471a993083f5f0ca955	2026-11-17T15:52:32-05:00	Ian	other	0	0	0		0	
+feat/add-security-skills	96cd61e4588a6996216106db5eb5070a72c48779	2026-07-03T00:07:59-04:00	bearsyankees	feature	0	0	0		0	
+feat/cli-first-login-onboarding	9d14cf96bd894fffb2ef7f4758ad050b8f1ebf9b	2026-09-03T04:52:23Z	Alex Schapiro	feature	0	0	0		0	
+feat/coverage-tools-opt-out	b34def3e6a2630d14cad9dd0c9b41cbe3a000a47	2026-10-23T16:13:40-04:00	Ian	feature	0	0	0		0	
+feat/delete-vulnerability-report	554067de7cdb47a9826356c7d206dad2de1ccb5f	2026-09-22T23:01:33Z	Alex Schapiro	feature	0	0	0		0	
+feat/doubleclickjacking-coverage	37b8ee1bd49b5f030e8e4503f0f37602c6a7a4db	2026-11-05T15:30:05+02:00	theo-at-strix	feature	0	0	0		0	
+feat/drop-base-tools	344b86196d4c26b9c3cea0ec84bf59ae8600464b	2026-10-20T19:57:42-04:00	Ian	feature	0	0	0		0	
+feat/effort-models	bec4d4d3bf838a1303d57fb24756e83ecad7aad7	2026-12-03T14:13:38-05:00	Aneesh Maganti	feature	0	0	0		0	
+feat/email-identity-confusion-coverage	97c58f0d3f4bf2c97a163e4777012ef29f15f742	2026-11-05T17:23:02Z	Alex Schapiro	feature	0	0	0		0	
+feat/error-telemetry-classification	74f8f3c306133ef73034ef4be1e43d86ef9458f7	2026-09-05T01:00:33Z	Ahmed Allam	feature	0	0	0		0	
+feat/exa-web-search	37df57748e8e399ba1237fd7df1d1c999795a3c1	2026-09-04T17:08:15Z	Ahmed Allam	feature	0	0	0		0	
+feat/finding-http-evidence	774c888ca84b0f157211d402a55c241ac736dbaa	2026-09-09T14:43:40Z	Ahmed Allam	feature	0	0	0		0	
+feat/follow-up-retry-gate	5da629ef8124fb4d49c167cd4e639521cb1d8c14	2026-10-14T15:21:33-04:00	Ian	feature	0	0	0		0	
+feat/highlight-cloud-and-enterprise	828e371beaae4aea7093fa66a36e8f6335464b21	2026-09-05T00:50:38Z	Ahmed Allam	feature	0	0	0		0	
+feat/internal-network-skill	842a05de91b0d716bafce2b1a08a75eddae56ba4	2026-12-02T14:00:23-05:00	bearsyankees	feature	0	0	0		0	
+feat/json-parser-differential-detection	28f007f4b8d2cbeeb863e3bcd474a959e1f74a98	2026-11-10T20:50:53+02:00	theo-at-strix	feature	0	0	0		0	
+feat/lazy-mcp-initialization	b3c561ee7bb3d6b46266c023b1c4a634ed470ea7	2026-09-22T13:54:05Z	Yoni	feature	0	0	0		0	
+feat/learn-text-only-at-runtime	1063a2851efd0d06b51d539941bbea038b87b4a7	2026-10-07T15:42:51-04:00	Ian	feature	0	0	0		0	
+feat/llm-retry-upstream-4xx	8b249109bbc102f6470c8e8da805cc3a41e85639	2026-10-07T21:15:51-04:00	Ian	feature	0	0	0		0	
+feat/llm-stream-timeouts	f1de3d11f54a92810599cd63de6ad26706446c04	2026-10-07T21:15:53-04:00	Ian	feature	0	0	0		0	
+feat/llm-upstream-event-fields	e68c75b9c24da3321e37fd98d4a2cfba56f304e7	2026-10-07T16:43:12-04:00	Ian	feature	0	0	0		0	
+feat/model-image-support	a6666c58484e5737e72bd0e66d1a81fcb4039260	2026-10-07T15:42:20-04:00	Ian	feature	0	0	0		0	
+feat/oauth-redirect-differential-detection	5fa87023ca766c8989491930aba7e2f6a464a0ed	2026-11-11T03:45:19+02:00	theo-at-strix	feature	0	0	0		0	
+feat/open-link-login-in-browser	db735e7b9055c4c75dd834c528badc8cde4d0ba3	2026-09-01T20:51:47Z	Alex Schapiro	feature	0	0	0		0	
+feat/parallel-reads	913289d6574220c82878e64ceae497847674e3e0	2026-10-20T12:23:48-04:00	Ian	feature	0	0	0		0	
+feat/parallel-tool-calls	6369287997e75e91b851a5349ef689536c7cd994	2026-10-20T09:40:39-04:00	Ian	feature	0	0	0		0	
+feat/prompt-history	6ffd7c57ac73970463d35b4a5cc62c90068dfb2c	2026-12-03T23:55:46Z	yoni	feature	0	0	0		0	
+feat/provider-ban	7db7aa559bd50a17cdf73ffc9738ab6e3cfb672b	2026-10-07T10:35:45-04:00	Ian	feature	0	0	0		0	
+feat/provider-ban-on-errors	8b754c207ea98fb6156310652f618fa60d3bf1f8	2026-10-07T10:35:51-04:00	Ian	feature	0	0	0		0	
+feat/provider-ban-on-timeouts	5a69f8073e5b2a2d7c34da69b7e283f763c86c9e	2026-10-07T12:35:02-04:00	Ian	feature	0	0	0		0	
+feat/redos-skill	130c91bb1fc69729f3e47983cb4c34f12eb25315	2026-10-14T11:54:20-04:00	Ian	feature	0	0	0		0	
+feat/refresh-recommended-models	ffd75fde70b40124d0e14edba637e5042ade924e	2026-09-02T13:48:16Z	Ahmed Allam	feature	0	0	0		0	
+feat/replace-root-scan-prompt	cbab6053b68ff6017cfd36e6909e09b0fdad85e5	2026-10-26T11:26:30-04:00	Ian	feature	0	0	0		0	
+feat/root-agent-model	9e40af36b59646a01a4d44b57a991175656c835f	2026-12-02T19:29:59-05:00	Aneesh Maganti	feature	0	0	0		0	
+feat/root-model-override	28b6c5c376f3d8c28c7b80c7fe6bee371eb4b74c	2026-11-30T16:17:06-05:00	Aneesh Maganti	feature	0	0	0		0	
+feat/sandbox-extra-files	2bcd0d267c59ffd50d2b64d261d2a9981651947d	2026-08-14T20:34:13Z	yoni	feature	0	0	0		0	
+feat/security-impact-chain-detection	f8c8c6809f101b545e4b7578052b0a6599b0d285	2026-11-12T13:51:55+02:00	theo-at-strix	feature	0	0	0		0	
+feat/select-tools	95a2a4b16fe9884de21a7f9e10886f8ac751c079	2026-11-19T11:25:00-05:00	Ian	feature	0	0	0		0	
+feat/soft-turn-limit	9f5d561a5121fff1302eb36b456c56aacb86aa2b	2026-10-23T17:08:10-04:00	Ian	feature	0	0	0		0	
+feat/soft-turn-limit-one-hook	2bc793df149521a6b8423c862b894139fa22fbd8	2026-10-23T17:05:26-04:00	Ian	feature	0	0	0		0	
+feat/str-1123-resume-picker	0957efd0b6d5607314d1dc13aef0e1f77dc2818a	2026-10-04T16:46:28Z	Ahmed Allam	feature	0	0	0		0	
+feat/str-1262-awaitable-extra-files	9923c8f0e8fffc61ad0eb21a973c1441f63fc85f	2026-10-14T00:09:35Z	Ahmed Allam	feature	0	0	0		0	
+feat/str-1269-deferred-inner-sandbox	974d7d8b3151f4fd026d8d217bacf394ebac2579	2026-10-13T15:36:25Z	Ahmed Allam	feature	0	0	0		0	
+feat/str-1646-opengrep	4d793375e06650a1ff6fcab0a6bba62b542c8edf	2026-11-04T03:49:36Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-1649-drop-methodology-flag	87d1cf930e77728de7407e8b7e9a510a70586f67	2026-11-19T04:40:37Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-1649-skills-cli-flags	cc0291b72fb464539d36a563778008a216e96f19	2026-11-19T00:00:40Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-1669-docker-sandbox-devices	2964fbc17377d170b7936874c9a48cae73053f1b	2026-10-24T21:34:33Z	Ahmed Allam	feature	0	0	0		0	
+feat/str-1747-attack-techniques	58e68a5db3bfe09b8152c258ea31a2546e654885	2026-10-28T20:05:13Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-2389-threat-model-mermaid	8746d5db833db8b009d20d67c168ffa692463f3b	2026-11-16T22:57:16Z	Ahmed Allam	feature	0	0	0		0	
+feat/str-2767-cli-directory-test-users	702c52e793f01c89086b71d0d5de1e353a93d725	2026-11-19T17:40:51Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-2776-cli-org-skills	ba82ebf578677e9a818b3cd5698e924206c9fd84	2026-11-19T20:03:46Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-2787-cli-fix-prs	0c5301e165307a63b8648943431a56ded7ff7e87	2026-11-25T18:06:20Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-2809-tui-model-picker	1edf90e2c8bbd75cc1c404007b511f982237f07d	2026-11-22T23:07:23Z	Ahmed Allam	feature	0	0	0		0	
+feat/str-2831-electron-dynamic-testing	33f73503160a2f2665c31e11a659294a03382d7f	2026-11-23T16:24:11Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-2846-target-deception-skill	e65ebe75c81fce36639eec8419fda9425dd3270e	2026-11-25T00:25:47Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-2849-request-rate-limit	d725b3088d68e625ff199cc49f0a421f30495f93	2026-11-24T05:58:08Z	yoni	feature	0	0	0		0	
+feat/str-2883-cli-posted-severities	61481b808c308819dcba1df858a5155ddaa6096b	2026-11-25T18:06:40Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-2916-cli-bulk-retest	7486fc82f68f2482ff2a0aaafd4b4d19062e07b5	2026-11-25T16:29:02Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-2918-pause-on-provider-budget	c6522c0cb93b886ce1dc509fde7c31fa74493fc0	2026-12-02T20:19:20Z	Ahmed Allam	feature	0	0	0		0	
+feat/str-2934-cli-byo-llm-help	d250794051885d731ded91f521de8709dc7736a6	2026-11-25T19:04:44Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-2940-cli-batch-vuln-read	295793e5e78dcef66306bc118846650e939fd5de	2026-11-25T21:10:25Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-2944-cli-action-approvals	571c6b57f3d68ca46822ee06ee65b5075df4c4e7	2026-11-30T17:15:00Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-2945-cli-rate-limits	e26428053c63c6d88ad6dfd9bc022c106433d989	2026-11-25T23:09:11Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-2965-sandbox-without-caido	5beec0a0948a58a2334f238706891110564e476d	2026-11-27T17:13:09Z	Ahmed Allam	feature	0	0	0		0	
+feat/str-3038-cli-connector-hostname	3f38ef4bd24db833cc6b2dc12146571ea53a83b1	2026-11-30T22:27:03Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-3055-internal-network-review	878431fcdf713070af6a7448912d0e539ec93078	2026-12-01T15:09:23Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-3060-bedrock-ergo-strict-tools	bb7d73d983f939074b6568186131b781ae125fa1	2026-12-01T23:36:56Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-3063-cli-retest-existing-issues	82a0249c02ba60fc104ae575ce741e3ec3fa2582	2026-12-01T23:07:39Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-3197-valar-cyber-text-only	bfc5298709c360a8e7a6790ed4874fed5c91b928	2026-12-02T04:45:03Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-3220-cli-fix-pr-inspect-commit	2ac942b1c202708f79b7da15a4c02de4e886bfd2	2026-12-02T21:40:22Z	Alex Schapiro	feature	0	0	0		0	
+feat/str-3225-cli-include-subdomains	c1d1ff4e11cd03b6bd96dfccafc9af6f4cf00d94	2026-12-02T22:05:23Z	Alex Schapiro	feature	0	0	0		0	
+feat/subagent-models	a754b8ace91b554b00b362c5b334c3a85839ede7	2026-12-07T19:25:38-08:00	Ian	feature	1	2	3	strix,tests	0	feat(runner): start a sub-agent on a named model at any effort
+feat/text-only-image-guard	0a6818f243668d37137d3decce20b87dcef3cccb	2026-10-07T16:48:35-04:00	Ian	feature	0	0	0		0	
+feat/text-only-image-tools	247fcdd74e3afc926559836007dcefc635fb023e	2026-10-07T15:42:21-04:00	Ian	feature	0	0	0		0	
+feat/tui-agent-model	e2dc48e3d370a2e0b41cbee095de439f6cbb257f	2026-12-03T17:30:49-05:00	Aneesh Maganti	feature	0	0	0		0	
+feat/tui-show-targets	dc6b533833b98d1a5dcabf354cda3ea94794711e	2026-10-12T12:33:37-04:00	Ian	feature	0	0	0		0	
+feat/tui-window-title	739bbe15132a7d557904ee891b7da5f8414042ed	2026-10-07T13:36:13-04:00	Ian	feature	0	0	0		0	
+feat/verified-fix-agents	f74250a1406de274cfe288c6f2044fc982455ab0	2026-11-11T06:06:15Z	yoni	feature	0	0	0		0	
+feat/wrap-up-nudge	d5953670d94a4c3397157f2ae54a73d3a3bca9b8	2026-10-20T17:50:04-04:00	Ian	feature	0	0	0		0	
+feat/xss-html-injection-normalization	f28b022a0704f61c72d13dc6a3591e09c1377243	2026-10-22T01:09:23-04:00	alex s	feature	0	0	0		0	
+feature/local-false-positive-triage	327c78c2ca5a8e7edf6092cd452d963c7c5e5fb2	2026-09-17T10:31:29-04:00	bearsyankees	feature	0	0	0		0	
+fix/action-approval-judge-limits	a06130f02e9adae9fbc81c344bc029551c01bb79	2026-12-07T21:40:52Z	yoni	fix	8	26	3	strix,tests	0	Bound all file reads for action approval checks / Show bounded file prefixes in action approval checks
+fix/action-approvals-placeholder-ids	3731a7f989d9f872cdab94846febc6a03bb5c508	2026-12-10T23:44:12Z	Yoni	fix	1	1	1	strix	0	fix(action-approvals): treat fabricated placeholder IDs as safe in approval prompts
+fix/agent-stall-guard	a79489829b2fbaa88bb63e80420caf12092e6793	2026-09-08T18:59:12Z	Devin AI	fix	0	0	0		0	
+fix/api-type-override-1312	80c7f6cd60e8b6a452a1cc88a86febbb420ce2a2	2026-09-16T14:57:17Z	Alex Schapiro	fix	0	0	0		0	
+fix/azure-non-strict-tool-schemas	51a0a2ad79f27d15deded30b3d7c5f69811e6c1a	2026-12-04T19:05:23Z	yoni	fix	3	6	4	strix,tests	0	fix(llm): send non-strict tool schemas on DeepSeek routes / fix(llm): send non-strict tool schemas on every Azure route
+fix/baseline-lint-and-test-failures	7bcc6101fbc5af1e138968028633fa8cc4856141	2026-09-02T12:05:33Z	Ahmed Allam	fix	0	0	0		0	
+fix/blank-tool-call-ids	c855703d69d8c9c19301baca03bba76dabe6b31c	2026-09-24T01:19:26Z	Devin AI	fix	0	0	0		0	
+fix/blank-tool-call-name	e861853b06d6c12a773751cf4b66eb7046494ce5	2026-09-25T01:43:40Z	Devin AI	fix	0	0	0		0	
+fix/caido-bootstrap-retry	813752a994676e859a30d7ae79ce6494258f34cb	2026-11-27T11:30:39-05:00	Ian	fix	0	0	0		0	
+fix/cli-docs-recommended-scopes	018f9537fb8d02da72afa6d01e6cbf5aa355d1b9	2026-09-23T05:09:19Z	Alex Schapiro	fix	0	0	0		0	
+fix/cli-topup-guidance-and-source-archive-hints	3aa3686ac180edb811da2612d361990c96bd59e8	2026-09-02T18:58:24Z	Alex Schapiro	fix	0	0	0		0	
+fix/code-location-line-reanchor	c6f39fb835639d8b3ac62aedc52476568531ab4b	2026-09-25T05:34:26Z	yoni	fix	0	0	0		0	
+fix/compaction-empty-summary	e011253ebc6408fc21f12e1e7e4c4274664ba7e4	2026-10-06T21:33:30-04:00	Ian	fix	0	0	0		0	
+fix/compaction-per-turn	f565cece2328cb1733f03f52f2ee0d44a806e593	2026-10-06T21:49:28-04:00	Ian	fix	0	0	0		0	
+fix/effort-cost-breakdown	86c00ce8dfda23ce3d610f53fc21391aab7eb739	2026-12-03T15:53:02-05:00	Aneesh Maganti	fix	0	0	0		0	
+fix/exa-plain-search-query	a5cdd1a92030d88a843e36be09e9b717755f50ec	2026-09-13T16:31:08Z	Ahmed Allam	fix	0	0	0		0	
+fix/exec-workdir-length	3acc147dd6097b526b6571d7e293ee3837a905f4	2026-11-30T16:17:34-05:00	Ian	fix	0	0	0		0	
+fix/frontier-model-check-ignores-provider	f268e1311ed0c8cc26a6ce0659713fd8fe8ac5fe	2026-09-06T18:02:18Z	Ahmed Allam	fix	0	0	0		0	
+fix/hatchling-build-hook-compat	08047437fec4548473897fa924d2d0084cf6c1b4	2026-09-16T18:14:59Z	Alex Schapiro	fix	0	0	0		0	
+fix/image-strip-scope	1f30c47e0e7795298dd99cfb537ab22f9df593a9	2026-10-07T17:15:07-04:00	Ian	fix	0	0	0		0	
+fix/interactive-auto-fix-completion	f14468565a766a4e38692287aa5411b537909041	2026-10-01T14:23:56-04:00	Jonathan Singer	fix	0	0	0		0	
+fix/malformed-tool-call-arguments	08813c470835d4d3d1b16d572b630f50b8b38dd8	2026-10-14T21:55:41Z	Alex Schapiro	fix	0	0	0		0	
+fix/mcp-call-errors-keep-session	4d1a4105d2024d20ded82f3816c94ff1b9404139	2026-09-01T22:52:00Z	yoni	fix	0	0	0		0	
+fix/openrouter-generation-id-on-timeout	c841a534fd96c6334412f59a778521eefa8e46a3	2026-11-26T21:46:29Z	Devin AI	fix	0	0	0		0	
+fix/pr-review-finish-scan-false-error	338319ba4fcc9965c133af7d034c21158c833639	2026-10-05T17:16:05-04:00	ian-at-strix	fix	0	0	0		0	
+fix/pr-review-report-coordination	13fac7c4e94ac84f9ef7b2724fc0940c43306bd7	2026-09-02T18:34:21Z	Ahmed Allam	fix	0	0	0		0	
+fix/provider-credit-outage-recovery	b1174ed95a96f3e1889b0fd224d5fbd7a0410feb	2026-08-28T21:30:56+03:00	0xallam	fix	0	0	0		0	
+fix/proxy-timeout-log-warning	98707a785ab4d22f482b8bd5b5e377d93bb01e7c	2026-10-12T15:00:00-04:00	Ian	fix	0	0	0		0	
+fix/resume-picker-test-hang	160a7fa4f31288fe80808f3aa626a13064a05f8c	2026-10-14T15:52:53-04:00	Ian	fix	0	0	0		0	
+fix/session-teardown-race	f60aaae1fd417fc9ce7e7c2248eda4f97b997881	2026-08-09T03:14:15+03:00	0xallam	fix	0	0	0		0	
+fix/single-model-retry-layer	95dedc728eb2289a609a72637730d042399e7283	2026-12-04T03:17:35Z	Devin AI	fix	0	0	0		0	
+fix/stop-after-mode-finish	b1101040fa81667b2ef8cd16b7f1b78ab815ec7a	2026-10-05T16:00:54-04:00	Ian	fix	0	0	0		0	
+fix/str-1007-bare-model-name-resolves-to-a-priced-provider	8aa8bc305923ebab57fe50ad8b3bacce8ccbe699	2026-10-04T17:30:32Z	Ahmed Allam	fix	0	0	0		0	
+fix/str-1021-report-tool-param-descriptions	a2126265f4b542a86bf0e0552b84e4c3c1b83c5e	2026-09-30T17:26:16Z	Alex Schapiro	fix	0	0	0		0	
+fix/str-1063-capability-aware-api-route	90777140704fe9e5194d3cbb1449411d004962d0	2026-10-02T15:15:03Z	Ahmed Allam	fix	0	0	0		0	
+fix/str-1068-responses-when-supported	7440f463a803943b90e5a6c72bb99d275280b912	2026-10-02T15:25:24Z	Ahmed Allam	fix	0	0	0		0	
+fix/str-1091-viewer-url-hyperlink	b1d770ef2d053a3bfbda04f3770fb1d51667d3cb	2026-10-03T20:12:09Z	Ahmed Allam	fix	0	0	0		0	
+fix/str-1094-header-safe-credentials	b2bc4174bc8242d3399df80d72553a95498a7748	2026-10-03T22:42:43Z	Ahmed Allam	fix	0	0	0		0	
+fix/str-1100-sidebar-panel-controls	4bba8f77480782547ba0d170c6672684500aa8cb	2026-10-04T01:40:25Z	Ahmed Allam	fix	0	0	0		0	
+fix/str-1110-user-defined-scope	497c3040383ea46fcc2c97dce9296bba6407e68a	2026-10-05T01:52:43Z	Ahmed Allam	fix	0	0	0		0	
+fix/str-1117-close-pty-streams-finalizer-noise	2200f48691dadb1a3b62f2de750db2fac32a6931	2026-10-04T15:19:36Z	Ahmed Allam	fix	0	0	0		0	
+fix/str-1126-resume-picker-ctrl-c	38784c3000e08760299f4197902a90211530de80	2026-10-04T17:42:34Z	Ahmed Allam	fix	0	0	0		0	
+fix/str-1192-mcp-tool-counts	3ab9759ac46aa67075b32d582a5cfc30b23799e9	2026-10-08T14:55:00Z	Alex Schapiro	fix	0	0	0		0	
+fix/str-1247-xai-invalid-image-recovery	21fac52785ab9fd157ab9f27aca6564dc81c0169	2026-10-12T16:17:56Z	Devin AI	fix	0	0	0		0	
+fix/str-1477-exec-command-yield-cap-notice	8803cc7004c2f9d2b9e5f3e2b7de1a8d80736c2d	2026-10-17T23:41:20Z	Ahmed Allam	fix	0	0	0		0	
+fix/str-1491-operator-pause-holds	e2027225e607d2f753407ad4fc83555d2f835841	2026-10-18T11:47:16Z	Ahmed Allam	fix	0	0	0		0	
+fix/str-1574-write-stdin-reads-running-command	3c98245c149597391f80892e19dc861712369a31	2026-10-20T02:39:56Z	Ahmed Allam	fix	0	0	0		0	
+fix/str-1594-keep-http-exchange-evidence	df3aab3b57504723e365cc26d566085279fd0890	2026-10-21T01:31:16Z	Alex Schapiro	fix	0	0	0		0	
+fix/str-1604-litellm-upper-bound	5890c5c9cb793137d54e84d6251ff54ad8bc62dc	2026-10-21T14:04:00Z	Alex Schapiro	fix	0	0	0		0	
+fix/str-1611-ci-pytest-hang	7d2cab8b6f8f42ce853d1eb8c57b97bd020efbcd	2026-10-21T15:27:01Z	Alex Schapiro	fix	0	0	0		0	
+fix/str-1641-reconcile-open-coverage-rows	45230a710bce255ad8a672aac9749043bbc4f08b	2026-10-23T14:19:42Z	Alex Schapiro	fix	0	0	0		0	
+fix/str-1645-bump-reachable-deps	bdfed34e804de14a9cd02f3f0a991580e4c5e1d5	2026-10-23T03:26:44Z	Alex Schapiro	fix	0	0	0		0	
+fix/str-1654-configured-llm-pricing	36b2e4225c4e69a54be69ea7afecebdd139cfd7f	2026-10-29T01:15:41Z	Ahmed Allam	fix	0	0	0		0	
+fix/str-1676-bump-dependency-cves	5e7c94b4e0b156875cc9ab9bd10ee22065a7c012	2026-10-25T20:40:47Z	Alex Schapiro	fix	0	0	0		0	
+fix/str-1777-sandbox-brotli-cve	865fa2b08fdcf8a660133a9db721d8ee6452d7fa	2026-10-28T23:56:37Z	Alex Schapiro	fix	0	0	0		0	
+fix/str-2014-mcp-refresh-bearer-on-401	28467541b1bc9201ec540285714827e6261e75e4	2026-11-09T22:11:37Z	Alex Schapiro	fix	0	0	0		0	
+fix/str-2195-sandbox-go-cves	6f31c0a2f58170f388ef35499a90f39eac5a45a1	2026-11-10T15:11:02Z	Alex Schapiro	fix	0	0	0		0	
+fix/str-2336-httpql-retry-guidance	79c9568026b012fef95810c91af295fff3f93616	2026-11-13T17:21:40Z	Ahmed Allam	fix	0	0	0		0	
+fix/str-2370-mcp-search-small-catalogs	35d27cb0920a22aa2ddf006cc9f12079880bbc57	2026-11-16T16:27:41Z	Alex Schapiro	fix	0	0	0		0	
+fix/str-2710-harness-tool-failures	e74364fda87208136c42775c1c9fbc13ded53ff7	2026-11-19T19:16:37Z	Alex Schapiro	fix	0	0	0		0	
+fix/str-2735-remove-cloud-scan-tier	0d451958f26b93cbd1cc919c01b018175c7d2508	2026-11-19T00:03:28Z	Alex Schapiro	fix	0	0	0		0	
+fix/str-2886-pytest-copilot-auth-hang	a97b7a819ab9dbd3e29e6e222419f3e98a9c74ff	2026-11-24T17:18:00Z	Alex Schapiro	fix	0	0	0		0	
+fix/str-2958-wait-for-user-returns-pending-messages	616b7e430e2e3c5dd1f0939f0f6cac15c8135786	2026-11-27T16:21:50Z	ian	fix	0	0	0		0	
+fix/str-2972-caido-bootstrap-failsafe	9d603f518e4dbe1fea322529e35632cbd1941a3f	2026-11-27T18:19:32Z	Ahmed Allam	fix	0	0	0		0	
+fix/str-2974-untested-is-not-ruled-out	32f99b62b0d3491f9fa0db0d38c79cf76f2631b9	2026-11-27T18:15:47Z	Alex Schapiro	fix	0	0	0		0	
+fix/str-3057-resume-mount-trust-boundary	ede7d2dbc17219c808a9156207c05c19e35f605b	2026-12-02T00:40:22Z	Alex Schapiro	fix	0	0	0		0	
+fix/str-676-report-section-headings	d827205df9137ae07e1cd31f823856c5a6f949c3	2026-10-03T19:54:09Z	Ahmed Allam	fix	0	0	0		0	
+fix/str-742-utf8-streams	cc8b93ca2ba1a3307887730e6336c804271fba5e	2026-10-03T22:07:43Z	Ahmed Allam	fix	0	0	0		0	
+fix/str-744-docker-connection-diagnostics	f143148cb51e83ce82c0f2358f03ee9dacda588e	2026-10-04T22:30:58Z	Ahmed Allam	fix	0	0	0		0	
+fix/str-746-google-auth-regular-dependency	f95452c5425a0494af85c6ac9a475d88d613f4ab	2026-10-04T18:38:32Z	Ahmed Allam	fix	0	0	0		0	
+fix/test-suite-slowdown	3f7d47b162274594ae6ac485bf36c3255f70ff44	2026-12-02T19:21:03-05:00	Aneesh Maganti	fix	0	0	0		0	
+fix/tui-mouse-hit-testing	7913d9850b4c1e7a21977c3c32f8a51159a0081f	2026-11-27T23:08:16Z	yoni	fix	0	0	0		0	
+fix/tui-preserve-base-colors	59e9ed7f4316fc658d86bc1134875a61aafc5354	2026-08-25T17:58:24-04:00	bearsyankees	fix	0	0	0		0	
+fix/tui-setup-startup-parity	19ec5fbf254d470821cf8b78c91c7db2ed4eb942	2026-09-02T11:27:50Z	Ahmed Allam	fix	0	0	0		0	
+fix/tui-wrapped-styles-and-markdown	591b886d6acca3f4cd010562f9582c54bb902679	2026-11-27T23:11:58Z	yoni	fix	0	0	0		0	
+fix/user-message-retry-tui-sync	1d46e729d50e363ce026d318efd298545beb4d96	2026-08-28T23:41:31+03:00	0xallam	fix	0	0	0		0	
+fix/verified-fix-controller	00fcb4c93a41f452285339b7d877975fcbe008f8	2026-09-28T12:41:23Z	yoni	fix	0	0	0		0	
+fix/warmup-import-race	da6059f2438105a062c74077a8dfb66d4b651acc	2026-09-04T21:43:41Z	Ahmed Allam	fix	0	0	0		0	
+fix/writable-extra-files	a4f39e1b530990c75e1fe791017f2b40f05ed784	2026-09-17T18:45:00Z	Ahmed Allam	fix	0	0	0		0	
+force-required-tool-choice	d98fb167ebffda27a1e8280cd952e680f814fa94	2026-07-10T18:31:37-04:00	bearsyankees	other	0	0	0		0	
+grok-subscription-oauth	21e719a2ebe46e2d0ca67300cb4bb20be00723bf	2026-08-14T17:33:39Z	yoni	other	0	0	0		0	
+main	a760d50dcefd8ed112797cb04bde797184262420	2026-12-10T15:50:28-08:00	yoni-at-strix	default	0	0	0		0	
+mcp-generic-dispatch	eaf48534158260a59c03c16b44cd6de741bd9a71	2026-08-26T17:41:08-04:00	Jonathan Singer	other	0	0	0		0	
+mcp-support	439169d1019ce6926e59be323c04df572aec0e2f	2026-08-24T08:59:35-04:00	Jonathan Singer	other	0	0	0		0	
+opencode-subscription	8dfbe94d6a18dff897f368de3ac7d598e3d67b30	2026-08-31T21:15:25Z	yoni	other	0	0	0		0	
+openrouter-order	99c0711687ac7d6acbe5a214143f97b8d6f8f282	2026-10-02T18:41:53+03:00	Ahmed Allam	other	0	0	0		0	
+openrouter_session_ids	8faf47de96ffccb4b1e627c2f868358612597d23	2026-09-29T21:40:43-04:00	Ian	other	0	0	0		0	
+perf/claude-cache-prefix	965c913389759c3c722021785d0b67058f85ae88	2026-09-29T09:43:31-04:00	Ian	other	0	0	0		0	
+perf/prompt-scope-at-end	ab6824926879e25c7a130805e658dd2c970dc5f9	2026-09-28T23:30:29-04:00	Ian	other	0	0	0		0	
+perf/requested-skills-last	c1c883fbd9026c2363d1e4fb585796830d04857d	2026-09-29T11:12:16-04:00	Ian	other	0	0	0		0	
+pr-review-finish-tool	a4e9eb7d7c5eb26841b3ac6f2b8d56d4e2483a6d	2026-10-08T18:56:05-04:00	Ian	other	0	0	0		0	
+refactor/approval-categories	2e4656658cf80798c02e9c6e0cf8ac564861ef46	2026-12-09T22:45:45-08:00	Ian	other	1	1	1	strix	0	refactor(action-approvals): define the judge's risk categories once
+refactor/child-factory-forward	8efd1163dc37ebac7911ae6973eac3552e2cfbaf	2026-12-10T20:47:23-05:00	Ian	other	1	0	1	strix	0	refactor(agents): forward make_child_factory's run options to build_strix_agent
+refactor/finish-tool-names	80e2e49c9ea2f9f461b1656c1abaf5b29c862ba2	2026-11-19T11:25:00-05:00	Ian	other	0	0	0		0	
+refactor/lifecycle-table	80e2e49c9ea2f9f461b1656c1abaf5b29c862ba2	2026-11-19T11:25:00-05:00	Ian	other	0	0	0		0	
+refactor/runner-shared-prompt-options	aeb34389d976f3292a5a2303b5b03f76d2806f3a	2026-12-10T20:47:28-05:00	Ian	other	1	0	1	strix	0	refactor(runner): pass shared prompt options to the root and sub-agent builders from one dict
+refactor/shared-scan-config	75bd4b807ce0af5f38287f644f709a82b079077f	2026-12-10T20:47:06-05:00	Ian	other	1	0	3	strix	0	refactor(interface): build the scan config for the CLI and TUI in one place
+refactor/str-1134-wait-for-user	77fcfab1e422c6771f3abce2eee47ff2aface776	2026-10-05T00:46:51Z	Ahmed Allam	other	0	0	0		0	
+refactor/tools-caller-identity	84241d25bd278f27ab845f597e23a3ffcb7c11a5	2026-12-10T20:47:17-05:00	Ian	other	1	0	4	strix	2	refactor(tools): share one caller_identity helper across reporting, notes and coverage
+refactor/tui-sidebar-used-rows	cecae1ae949497b01ea85db8cd01a94f1c8af200	2026-12-10T20:47:12-05:00	Ian	other	1	0	1	strix	0	refactor(tui): sum the sidebar's used rows in one place
+release-v1.3.0	106b463e8508d9242f1eecea215196c238d4b44a	2026-07-22T19:20:22+03:00	0xallam	release	0	0	0		0	
+replace-scan-prompt-default-false	cbe0597772f9947adfe1e11218e9dceeb18e2734	2026-10-26T15:52:38-04:00	Ian	other	0	0	0		0	
+replay/llm-response-id	136d12afe8307c90d98c822a417c518147178816	2026-11-19T18:54:15-05:00	Ian	other	0	0	0		0	
+ssl	e7fffb07219e2e8e38903510230546bb2d54f681	2026-07-10T00:32:28-04:00	bearsyankees	other	0	0	0		0	
+ssl-fixes	c0b0671baa5e33ee65022f8ec6fbcd38720de4dd	2026-07-10T09:34:58-04:00	bearsyankees	other	0	0	0		0	
+ssl-main	8195e9753d83ca43195f1d460d0e937ddc48e4a2	2026-07-10T00:33:25-04:00	bearsyankees	other	0	0	0		0	
+suppress-agents-sdk-logs	51c5ff6d50425fb9b46d28ced695d84795f73790	2026-10-07T13:50:40-04:00	Ian	other	0	0	0		0	
+viewer-per-port-cookie	e584514d6106b45e0626508bee6255df484c724d	2026-07-27T19:42:20-04:00	Jonathan Singer	other	0	0	0		0	
+whitebox-wiki	4f10ae40d76f4786cd3aa476afc9111eff5c213d	2026-03-31T16:44:48-04:00	bearsyankees	other	0	0	0		0	
+worktree-tui-ctrl-z-suspend	7adece54dfec805a83a1536e843309173ca03dd0	2026-09-28T17:49:09-04:00	Ian	other	0	0	0		0	
+yoni/lazy-mcp-initialization	009d8ce116c2c46ede94cfc91d9a1b83650aff5b	2026-09-22T15:50:10Z	yoni	other	0	0	0		0	

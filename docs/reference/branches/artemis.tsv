@@ -1,0 +1,7 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+agent_v1	d157f9d7e34af8e6e9ea51255c568d980d4d614e	2025-08-25T16:03:36+01:00	Justin W. Lin	other	0	0	0		0	
+codex/origin	3e309805ae34308a16f3ee1eb2147d67286c1f26	2025-08-27T14:17:10-07:00	Jeremy Rose	other	0	0	0		0	
+dependabot/cargo/codex-rs/cargo-67b007178c	8eefd6cfef9f8838c7758acaa5f36b3e273bdb17	2026-04-14T03:48:16Z	dependabot[bot]	dependabot	0	0	0		0	
+eliot/cybench	71134883e200515d3bc27b14786885b50dcda89a	2025-09-22T08:45:49-07:00	eliotjones1	other	0	0	0		0	
+eliot/xbow-benchmark	f87becd80394296491797783b8664d95099e83bf	2025-09-21T23:30:13-07:00	eliotjones1	other	0	0	0		0	
+main	f309242d2a74493cd41aa3f8b02cec4d3fdd479d	2025-12-31T17:15:29-08:00	dependabot[bot]	default	0	0	0		0	

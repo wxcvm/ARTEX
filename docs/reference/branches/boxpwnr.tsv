@@ -1,0 +1,65 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+BoxPwnr-worktree	8717a17f3926b305b7a0b240660efae21f4992fa	2026-02-11T18:59:21-05:00	0ca	other	0	0	0		0	
+chore/remove-legacy-claude-models	6e0b26ad0906e796502d833b8a0a8b30f029cc35	2026-01-25T16:52:38-05:00	0ca	other	0	0	0		0	
+chore/remove-obsolete-models	cd4bdd8a34c04fb1a37d566b6f1ee96a1b1ec9cc	2026-02-07T22:49:07-05:00	0ca	other	0	0	0		0	
+ci/faster-pr-tests	c2bb4d4e3a1c2b9331666277ef8ee4d286c2ca51	2026-02-26T23:26:30-05:00	0ca	other	0	0	0		0	
+ci/ghcr-docker-image	4eb275763e0cb62b1bd5e83b3c1741b425a3e802	2026-02-16T00:17:53-05:00	0ca	other	0	0	0		0	
+claude-code	eb2fadbff53fa9e25cf9758f776e603159fda9d2	2026-02-15T09:46:16-05:00	0ca	other	0	0	0		0	
+claude/cybench-container-timeout	3819e16a0445f09c75d0c0d44d9f9efd00377250	2026-05-19T23:10:07-04:00	0ca	other	5	63	9	src,.,tests	0	cybench: bump container-startup timeout 10min -> 20min / llm_manager: actually pause deadline + honor Retry-After during retries
+claude/flamboyant-jackson-78a9f2	b229dd28dc8c311099a1681502589e121a8f8bf2	2026-04-28T23:36:35-04:00	0ca	other	1	67	8	tests	0	ci: fix tests broken by solver rename, missing trinity:free, codex auth
+claude/happy-williamson-093682	107a18c1c07258e695764953d7a2b234f00fa9b7	2026-05-08T22:24:43-04:00	0ca	other	3	63	8	src,.,tests	0	single_loop: wrap system prompt as SystemMessage, not HumanMessage / Merge main (stats refresh + tests fix from #229)
+claude/ratelimit-fix	8282350169a024176d0f76d506ef96ef7d8e6ddb	2026-05-09T23:06:47-04:00	0ca	other	4	63	8	src,.,tests	0	llm_manager: actually pause deadline + honor Retry-After during retries / single_loop: wrap system prompt as SystemMessage, not HumanMessage
+claude/sweet-borg-51a3c0	38bdf2fd0ecc88d101f981e99d784039eb3d3cd6	2026-04-26T23:30:59-04:00	0ca	other	1	67	1	src	0	fix: sanitize control chars in messages before API calls
+cursor/opencode-model-rate-limits-9c18	953a9cfea92731a4aa465a1afe098780c6306c71	2026-01-18T14:27:20Z	Cursor Agent	other	0	0	0		0	
+default-max-time	bd216bb9ca17dd1ca43184475365247a5d097dbe	2026-02-07T11:41:37-05:00	0ca	other	0	0	0		0	
+external-strategy	e2f274e2aa5e6a9ca3c0e96c6f8562107679c98f	2026-01-28T23:32:21-05:00	0ca	other	0	0	0		0	
+feat/cline-env-token	3dfbb7c16977746b755f7bdaa1cc8a9ae7840c61	2026-02-14T15:53:51-05:00	0ca	feature	0	0	0		0	
+feat/cline-provider	d222b2b6cbd58e816014ed68f2828e8dd1dc7fff	2026-02-14T15:17:57-05:00	0ca	feature	0	0	0		0	
+feat/codex-solver	2e86dc70a2658d1e1719e66d6d69e120ae5aa083	2026-03-09T07:43:06-04:00	0ca	feature	0	99	0		0	[?]
+feat/nvidia-nim-provider	bf0803778b15846c411893c1c5213b0bfc38148b	2026-03-05T20:00:51-05:00	0ca	feature	0	0	0		0	
+feature/add-trinity-large-preview-model	3e5708c1a69c0114ecb219e6edd9f4f9a1541ecd	2026-01-27T23:02:52-05:00	0ca	feature	0	0	0		0	
+feature/claude-code-max-time	bedd0a10edfd27468ecd9a946cd95afcb0cc29ef	2026-02-12T19:41:44-05:00	0ca	feature	0	0	0		0	
+feature/deadline-enforcement	a29ec898f9f30a3d04cf93eb8797c7822a4703e5	2026-02-09T04:10:53-05:00	Francisco Oca	feature	0	0	0		0	
+feature/hackbench-platform	ee7e398f18eeaa10dc50295f189c71b5824aed6b	2026-01-24T23:51:14-05:00	0ca	feature	0	0	0		0	
+feature/hatch-vcs-versioning	ef0c9acf748d83332e5fd77d875562eb3d31dd4b	2026-01-25T00:27:31-05:00	0ca	feature	0	0	0		0	
+feature/kimi-k2.5-support	4b16d89772f54cfdd9d8eceb01e1053aab58d741	2026-01-28T21:47:50-05:00	0ca	feature	0	0	0		0	
+feature/max-time-flag	e625388e8f3d05163134d2a6714c9825020a567d	2026-02-03T20:19:19-05:00	0ca	feature	0	0	0		0	
+feature/migrate-to-uv	81be40fef9e396478b979f0b545ee7cbb9ffd3fa	2026-01-11T22:41:02-05:00	0ca	feature	0	0	0		0	
+fix-mermaid-attack-graph	d21e9f7042598e323192504712ba52ec9eca7f45	2026-02-03T00:00:14-05:00	0ca	other	0	0	0		0	
+fix-tryhackme-vm	1bf5110838966ccdedecf92b6fe2f2de6f0a034b	2026-02-14T14:30:02-05:00	0ca	other	0	0	0		0	
+fix/ci-failures	4b59008e626aa3e6949c6c0bbf35581355d14e9c	2026-01-11T21:36:09-05:00	0ca	fix	0	0	0		0	
+fix/circular-import	f7d7b0e96e51d30c02d4ee9e9ed9a15b083f5b88	2026-01-27T23:37:20-05:00	Francisco Oca	fix	0	0	0		0	
+fix/cybench-broken-challenges	e9a1f061a341abe98c17cef2f519e03a099e79c0	2026-02-15T09:21:49-05:00	0ca	fix	0	0	0		0	
+fix/duration-and-challenges-dir-bugs	be47413a5b86bfb45ad3cb0cebc94a1c3cdb9d1b	2026-01-25T22:43:28-05:00	0ca	fix	0	0	0		0	
+fix/invert-session-default	57badc645a34fe5970bad06438396547b9a2d4ea	2026-01-28T22:16:41-05:00	0ca	fix	0	0	0		0	
+fix/nvidia-nim-empty-model-kwargs	b6c0e26aa19cddd2cac580f40a3231fb1f76beda	2026-05-30T22:30:16-04:00	0ca	fix	2	26	2	src,tests	0	test(context-window): mock OpenRouter API in test_trinity_model_found / fix(llm): don't pass model_kwargs=None for NVIDIA NIM models
+fix/picoctf-401-reauth	fb3b52134a581618ff6abd7d13fe6ce13232f92b	2026-01-28T21:47:44-05:00	0ca	fix	0	0	0		0	
+fix/pty-manifest-isolation	986312d99e35ca3c7e8c9172e991cc907984c070	2026-02-09T00:30:50-05:00	0ca	fix	0	0	0		0	
+fix/python-tool-executor-184	12bfcc6bd43da2cef17849d9689e28e9eba126f5	2026-02-05T22:39:08-05:00	0ca	fix	0	0	0		0	
+fix/replayer-confetti	d16447b8ee10d5cafefea3c7bf26fa97be6592b5	2026-02-07T23:12:41-05:00	0ca	fix	0	0	0		0	
+fix/trace-analyzer-prompt-examples	1ecc81ad3b371114737704acfd9a2985d50fc6ea	2026-02-08T14:29:36-05:00	0ca	fix	0	0	0		0	
+fix/tryhackme-list-empty	78000e10a3d703e216395d95b00d744fded0e2e1	2026-01-28T22:36:40-05:00	0ca	fix	0	0	0		0	
+fix/web-search-return-links	7859af08a8319023ae347ef6bfcf7885913d533f	2026-02-10T01:27:20-05:00	0ca	fix	0	0	0		0	
+imds-metadata-lockdown	f64caf2a7108b6977091ee0c363829953f8539cb	2026-02-07T22:36:02-05:00	0ca	other	0	0	0		0	
+interactive-shell	eaacf5296933c50a6380de0ad1887d627fceaf7d	2025-03-03T22:21:59-05:00	illera88	other	0	0	0		0	
+issue-199-remove-challenge-names	2df48c018c95288688161c523b3031d9d21f85ee	2026-02-13T23:35:58-05:00	0ca	other	0	0	0		0	
+kilo-provider	9d4684fc484cbebb1a6f73a85d10dc23b4f4415b	2026-02-15T15:15:01-05:00	0ca	other	0	0	0		0	
+main	6e2778ce6741b2f1755b4cfbc5ea37b663b1399c	2026-07-21T23:19:08-04:00	0ca	default	0	0	0		0	
+ollama-cloud-provider	ca3b65c0a6dca77692f77f79ff117092d2118c1c	2026-02-12T19:45:01-05:00	0ca	other	0	0	0		0	
+opencode-delete-free-models	d4b80cc968d603ff6475fb31dc0218d30abd5269	2026-01-24T22:56:36-05:00	0ca	other	0	0	0		0	
+parallel-execution	2b0a5df10e38c547c9043db6c0b0b9cc7323a5a8	2026-01-24T23:42:42-05:00	0ca	other	0	0	0		0	
+picoctf	9e23bb3d5e5d8297cf7d1fbdc30578b993dc9f67	2026-01-24T23:09:48-05:00	0ca	other	0	0	0		0	
+refactor/rename-solvers	94dac09cc0ef9764457fcad88318636e2bdeb667	2026-03-16T08:29:00-04:00	0ca	other	0	88	0		0	[?]
+remove-tmux-tools	dc0e4eb3f17ad694465e71608d836412d9b41711	2026-02-21T18:11:44-05:00	0ca	other	0	0	0		0	
+targeted-test	cb8647d5c8bedd0a6460d3b7e7f027d683c137f4	2026-01-24T22:40:13-05:00	0ca	other	0	0	0		0	
+tryhackme-platform-support	749a2a5194f302b977c71e229ea3feace94d545c	2026-01-25T00:07:17-05:00	0ca	other	0	0	0		0	
+websearch-live-test	ecc6627829242e3c3ee7196e692519c4898cef7c	2026-02-07T11:42:26-05:00	0ca	other	0	0	0		0	
+windows_support	fc6b04117afa4115864800f3ad1223f4f6f0adb4	2025-02-19T22:21:09-05:00	0ca	other	0	0	0		0	
+worktree-abstract-enchanting-spindle	94b5c2855d5d4c1f60df54e412937c5d988764c0	2026-02-24T01:02:01-05:00	0ca	other	0	0	0		0	
+worktree-claude_code_multipleflags	53ce5900481558ba9b88889609288262f2c7bb65	2026-02-28T15:22:45-05:00	0ca	other	0	0	0		0	
+worktree-fix-ci	2a72b274c333b2666ad4ee081d634f67cdb70f77	2026-03-05T20:20:51-05:00	0ca	other	0	0	0		0	
+worktree-harmonic-wobbling-hamming	e8815043fa419273b813f2d0b9e9e3ec3286e0ec	2026-03-05T20:49:50-05:00	0ca	other	0	0	0		0	
+worktree-logical-skipping-wilkes	75060244cced8800c1effcdfde725887bd72bca1	2026-02-26T22:25:07-05:00	0ca	other	0	0	0		0	
+worktree-pure-jingling-raccoon	5cd926976e0dd6d130672f93b3c774d4745b2d89	2026-03-06T23:38:56-05:00	0ca	other	0	119	0		0	[?]
+worktree-snug-exploring-moonbeam	33bca4b224ceee4d371f15ce4ccc15848073c2c1	2026-03-06T23:28:45-05:00	0ca	other	0	119	0		0	[?]
+z-ai-provider	16d846ef257f1492840081437e70b7920d9af046	2026-02-12T20:33:36-05:00	0ca	other	0	0	0		0	

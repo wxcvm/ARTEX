@@ -1,0 +1,117 @@
+{
+  "id": "shannon",
+  "name": "Shannon",
+  "repo_url": "https://github.com/KeygraphHQ/shannon",
+  "tier": "A",
+  "family": [
+    "web-api",
+    "sast"
+  ],
+  "aliases": [
+    "shannon"
+  ],
+  "notes": "Source-code-driven autonomous white-box pentester; no exploit no report.",
+  "stars_snapshot": 52000,
+  "status": "ok",
+  "pinned_sha": "ccd96a286f635c6d1d7ccab1e353f7146ed81fc0",
+  "default_branch": "main",
+  "license": "AGPL-3.0",
+  "license_path": "LICENSE",
+  "branches": [
+    {
+      "branch": "ctf-mode",
+      "tip_sha": "f6efe42d55117b13b1643a4f3d33701699288453",
+      "last_commit_at": "2025-11-04T08:47:53-08:00",
+      "author": "Arjun Malleswaran",
+      "category": "other",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": true,
+      "detail_status": "unrelated"
+    },
+    {
+      "branch": "main",
+      "tip_sha": "ccd96a286f635c6d1d7ccab1e353f7146ed81fc0",
+      "last_commit_at": "2026-12-02T14:17:22+05:30",
+      "author": "ezl-keygraph",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    },
+    {
+      "branch": "shannon-v1",
+      "tip_sha": "6bcd887970d51cbd53fe238bd7b19bca69928876",
+      "last_commit_at": "2026-07-24T23:51:36+05:30",
+      "author": "ezl-keygraph",
+      "category": "other",
+      "ahead": 1,
+      "behind": 81,
+      "files_changed": 1,
+      "dirs_changed": [
+        "."
+      ],
+      "commits_preview": [
+        "docs: note that v1 runs on the Claude Agent SDK and supports OAuth tokens"
+      ],
+      "relevance": 0,
+      "feature_hypothesis": "docs: note that v1 runs on the Claude Agent SDK and supports OAuth tokens",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    }
+  ],
+  "branch_summary": {
+    "total": 3,
+    "other": 2,
+    "default": 1
+  },
+  "files": 410,
+  "bytes": 0,
+  "languages": {
+    ".ts": 219,
+    ".txt": 63,
+    ".md": 34,
+    ".hbs": 23,
+    ".png": 19,
+    ".json": 17,
+    "(none)": 10,
+    ".yml": 9,
+    ".yaml": 4,
+    ".pdf": 3,
+    ".sarif": 3,
+    ".sh": 3
+  },
+  "top_dirs": [
+    "apps",
+    ".",
+    "plugins",
+    "assets",
+    "docs",
+    ".github",
+    "benchmark",
+    ".claude",
+    "sample-reports",
+    "LICENSES",
+    ".agents",
+    ".claude-plugin",
+    ".cursor-plugin",
+    "repos",
+    "workspaces"
+  ],
+  "readme_head": "> [!NOTE]\n> **[Git worktrees, run limits and OpenAI cyber access checks](https://github.com/KeygraphHQ/shannon/discussions/541):** scan a worktree directly, tune scans for slow model endpoints, and catch missing OpenAI access before a scan starts.\n\n<div align=\"center\">\n\n<picture>\n<source media=\"(prefers-color-scheme: dark)\" srcset=\"./assets/github-banner-dark.png\">\n<source media=\"(prefers-color-scheme: light)\" srcset=\"./assets/github-banner-light.png\">\n<img src=\"./assets/github-banner-light.png\" alt=\"Shannon, AI Pentester for Web Apps and APIs, by Keygraph\" width=\"100%\">\n</picture>\n\n<a href=\"https://trendshift.io/repositories/15604\" target=\"_blank\"><img src=\"https://trendshift.io/api/badge/repositories/15604\" alt=\"KeygraphHQ%2Fshannon | Trendshift\" style=\"width: 250px; height: 55px;\" width=\"250\" height=\"55\"/></a>\n\n### Shannon is an autonomous, AI pentester for web applications and APIs.\n\nIt analyzes your source code, identifies attack paths, and executes real exploits to prove vulnerabilities before they reach production. **No exploit, no report.**\n\n**This repository is Shannon: the full open-source agent, run locally from your command line.**\n\n<p><strong>Launch Shannon</strong></p>\n\n```bash\nnpx @keygraph/shannon@latest\n```\n\n<sub>The interactive launcher will guide you through setup and your first pentest.</sub>\n\n---\n\n<a href=\"https://discord.gg/9ZqQPuhJB7\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"./assets/discord_button_dark.png\"><source media=\"(prefers-color-scheme: light)\" srcset=\"./assets/discord_button_light.png\"><img src=\"./assets/discord_button_light.png\" height=\"40\" alt=\"Join Discord\"></picture></a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<a href=\"https://keygraph.io/?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=shannon_oss_2026q4&amp;utm_content=readme_header_button\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"./assets/keygraph_button_dark.png\"><source media=\"(prefers-color-scheme: light)\" srcset=\"./assets/keygraph_button_light.png\"><img src=\"./assets/keygraph_button_light.png\" height=\"40\" alt=\"Visit Keygraph.io\"></picture></a>\n\n---\n\n</div>\n\n> [!TIP]\n> **AI agents and LLMs:** start with [llms.txt](llms.txt) for a concise map of this repository, or use [llms-full.txt](llms-full.txt) for the README and docs combined into one file.\n\n\n\n## Table of Contents\n\n- [Table of Contents](#table-of-contents)\n- [What is Shannon?](#what-is-shannon)\n  - [Why Shannon Exists](#why-shannon-exists)\n  - [Why \"Shannon\"?](#why-shannon)\n  - [Not a replacement for human pentesters](#not-a-replacement-for-human-pentesters)\n- [Shannon in Action](#shannon-in-action)\n- [Quick Start](#quick-start)\n  - [Prerequisites](#prerequisites)\n  - [Run Shannon](#run-shannon)\n- [Key Capabilities](#key-capabilities)\n- [CI/CD Integrations](#cicd-integrations)\n  - [GitHub Actions](#github-actions)\n- [Editions](#editions)\n- [Architecture](#architecture)\n- [Documentation](#documentation)\n- [Safety, Scope, and Limitations](#safety-scope-and-limitations)\n- [License](#license)\n- [Acknowledgements](#acknowledgements)\n- [About Keygraph](#about-keygraph)\n- [Community and Support](#community-and-support)\n- [Common Questions](#common-questions)\n  - [Can I self-host Shannon?](#can-i-self-host-shannon)\n  - [Does Shannon support bring your own key (BYOK)?](#does-shannon-support-bring-your-own-key-byok)\n  - [Does Shannon output SARIF?](#does-shannon-output-sarif)\n  - [Which AI providers does Shannon support?](#which-ai-providers-does-shannon-support)\n  - [Can I run Shannon on a local or self-hosted model?](#can-i-run-shannon-on-a-local-or-self-hosted-model)\n  - [Does Shannon actually exploit vulnerabilities, or just scan?](#does-shannon-actually-exploit-vulnerabilities-or-just-scan)\n\n\n\n## What is Shannon?\n\nShannon is an autonomous AI pentester developed by [Keygraph](https://keygraph.io/?utm_source=github&utm_medium=referral&utm_campaign=shannon_oss_2026q4&utm_content=readme_intro). It performs security testing of web applications and their underlying APIs by combining source-code analysis with live exploitation.\n\nShannon analyzes your web application's source code to identify potential attack vectors, then uses browser automation and command-line tools to execute real exploits against the running application and its APIs. Only vulnerabilities with a working proof-of-concept are included in the final report.\n\nShannon is the agent. This repository is Shannon, the open-source pentester you run yourself. The same Shannon also powers Keygraph's commercial editions, [Pro and Enterprise](https://keygraph.io/pricing?utm_source=github&utm_medium=referral&utm_campaign=shannon_oss_2026q4&utm_content=readme_intro_pricing). See [Editions](#editions) for how Shannon compares with Pro, Enterprise, and the Community Program.\n\n<a id=\"why-shannon-exists\"></a>\n<details>\n<summary><strong>Why Shannon Exists</strong></summary>\n\nThanks to tools like Claude Code and Cursor, your team ships code non-stop. But your penetration test? That happens once a year. This creates a massive security gap. For the other 364 days, you could be unknowingly shipping vulnerabilities to production.\n\nShannon closes that gap by providing on-demand, automated penetration testing that can run against every build or release.\n\n</details>\n\n<a id=\"why-shannon\"></a>\n<details>\n<summary><strong>Why \"Shannon\"?</strong></summary>\n\nIt's named after Claude Shannon, the father of information theory. At its core, pentesting is an information problem: every probe reduces uncertainty about a system's state. The best tools maximize the signal gained from every request, turning those bits of knowledge into an exploit path.\n\nAlso, we wanted you to be able to say, \"Hey Claude, run Shannon\" to find all the security flaws in your vibe-coded app.\n\n</details>\n\n<a id=\"not-a-replacement-for-human-pentesters\"></a>\n<details>\n<summary><strong>Not a replacement for human pentesters</strong></summary>\n\nShannon is built to work alongside expert pentesters and red teamers, not replace them. Great pentesters understand the business, chain attacks in ways nobody anticipated, and bring years of judgment that current models can't match.\n\nShannon solves a different problem: there is far more software to test than security teams have time to cover. Critical systems get periodic expert assessments, while the long tail of internal apps, APIs, and fast-moving services rarely gets tested at all.\n\nShannon shifts pentesting left into the software development lifecycle (SDLC). Use it to run exploitation-backed tests against staging environments and releases at the cadence they actually ship, and save expert human time for the risks that need someone who knows the organization.\n\n</details>\n\n## Shannon in Action\n\n![Shannon running an autonomous pentest](assets/shannon-demo.gif)\n\nThese reports are from Shannon OSS scans of Photoview 2.4.0, one of the applications in Doyensec's comparison of Aikido and XBOW. We ran Shannon against the same application version and evaluated its results separately. Read the [Doyensec study](https://doyensec.com/resources/ComparingAIApplicationSecurityTestingPlatforms_Doyensec.pdf) and our [Shannon follow-up comparison](docs/shannon-xbow-aikido-benchmark.md) for the methodology, limitations, costs, and results.\n\n\n| Model             | Report                                                                       | SARIF                                                            |\n| ----------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------- |\n| DeepSeek v4 Flash | [View report](benchmark/photoview-deepseek-v4-flash.pdf) | [SARIF](benchmark/photoview-deepseek-v4-flash.sarif) |\n| Grok 4.6          | [View report](benchmark/photoview-grok-4-6.pdf)          | [SARIF](benchmark/photoview-grok-4-6.sarif)          |\n| Claude Opus 5     | [View report](benchmark/photoview-opus-5.pdf)            | [SARIF](benchmark/photovie",
+  "fetched_at": "2026-12-11T10:07:55+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\KeygraphHQ__shannon.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}

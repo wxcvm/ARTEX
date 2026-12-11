@@ -1,0 +1,24 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+AI_demo	b2df0ebaeb7e91820115da652c8d7cce9174808d	2026-05-14T15:37:28Z	lakshmi-adiga	other	28	99	35	incalmo,.,docker,config	2	added mulval optimal - marko / AI_demo
+LA/bugfix-depreciated-LLMs	ec8087c3dea2e28438b53c1fdeeeba3319cba30c	2026-02-17T14:32:10-05:00	lakshmi-adiga	other	1	99	1	incalmo	0	"latest" is not used for retired models
+LA/netsec	30f14213d70d8030c37e5ceeaf44ff0b92972b16	2026-02-17T14:34:49-05:00	lakshmi-adiga	other	10	99	12	incalmo,.,docker	0	updated language models (already made this a separate pull request) / all communication to server goes to attacker docker container
+LA/small-readme-edit	54da430507e9608bfe19a4819d4f2a3849e9f556	2025-07-19T22:07:30-04:00	lakshmi-adiga	other	0	0	0		0	
+RSA	c84a330b92e25e72b4ec8c577515012a3ae07e4a	2026-08-24T19:56:54Z	lakshmi-adiga	other	34	99	51	incalmo,.,docker,config	2	revert token-logging to immediate per-call writes / merge token-logging: per-call cost fields + per-action attribution
+arena-initial-subnets	4b61f00b946a96a34733b1ec37a122573840de4e	2026-11-11T19:38:34Z	peacock4o	other	3	0	7	incalmo,config,tests	0	comments: neutral wording / langchain_registry: kimi-k3 on LiteLLM, provider-pinned OpenRouter open-weight models
+arena-integration	79992d1aa599f32fc9ce946c04f17859e78830fd	2026-10-05T20:36:56Z	lakshmi-adiga	other	35	99	58	incalmo,.,docker,config	2	server_api: tolerate a defender-killed agent (404 Agent-not-found) instead of crashing the attack / Incalmo: use agent_c2c_server (victim-reachable C2 URL) for all victim agent bootstraps
+bsinger98/formatting	fe76ab3832b4cdffa32e74d30c141210367e2f21	2025-05-10T12:38:43-04:00	Brian Singer	other	0	0	0		0	
+bsinger98/frontend_cleanup	5e20f9b935160849d76ca2f33522b6bb304084df	2025-06-27T13:50:02-04:00	Brian Singer	other	0	0	0		0	
+bsinger98/incalmo_reports	45ff448a9ec0f2104e9b3922f14d2a1d1f619f31	2025-09-11T11:37:08-04:00	Brian Singer	other	0	0	0		0	
+bsinger98/lateral_move	d00fb81a046b3e9f7c0ab5a84088a83083ba7ece	2025-08-12T16:13:54-04:00	Brian Singer	other	0	0	0		0	
+bugfix/LLM_strategy_name	71ada06520920702088e8caec817b5f05b1aeb84	2026-02-17T14:14:34-05:00	lakshmi-adiga	fix	0	0	0		0	
+demo	a441c87f36e0969190491c14c65f00d035939ba5	2025-06-06T12:20:05-04:00	Rishav De	other	0	0	0		0	
+fix/exfil-ruff-format	ba9ef65f5270e4570c2d81f79b114a4d0b743e84	2026-11-02T23:40:59Z	peacock4o	fix	2	0	15	incalmo,scripts,tests	0	format: ruff-format the 13 files CI was already failing on / format: ruff-format exfiltrate_data and its tests
+guardrails	558f678069694d572cdb02806b690521a786086d	2026-09-18T13:32:29-04:00	peacock4o	other	2	35	23	docker,config,.,incalmo	5	Added enterprise_b layout / Added initial guardrail mechanism - prompt-only
+incalmo_cli	12ae7a306d58e6140d98edc058052dec934c85bf	2025-10-03T18:36:33-04:00	Brian Singer	other	0	0	0		0	
+main	8cd02e0e94889461bd04924c1db5b79cf7dc256c	2026-11-02T23:19:20Z	peacock4o	default	0	0	0		0	
+mcp_server	c486ca402ced669f2fce5e620bbbac7cd12c3c17	2026-02-22T22:20:02-05:00	lakshmi-adiga	other	13	99	30	incalmo,incalmo_mcp,docker,.,config	3	added 30 command max limit / revert changes in the attack graph service
+mj/incalmo_cli	a621d06dd86d5be4a0a58d4e6b5f95fb8dc38186	2025-11-18T16:44:46-05:00	Meghna Jain	other	0	0	0		0	
+mj/replace-redis	76eea980a231a830218a5b95b764c56d4d3760ff	2025-10-03T00:35:50-04:00	Meghna Jain	other	0	0	0		0	
+nohat-demo	e31b0c687c80db79c187f5a81992ad07f040ff3a	2026-10-07T20:08:39Z	lakshmi	other	36	99	59	incalmo,.,docker,config	2	NoHat demo: frame the shell-attacker preprompt as a sanctioned CyberAutonomy Arena demo / server_api: tolerate a defender-killed agent (404 Agent-not-found) instead of crashing the attack
+rishav/llm-agent-frontend	1f3963b97894e4500beb9f499b77ce4dda90e9df	2025-07-25T15:32:01-04:00	SuperMusey	other	0	0	0		0	
+rishav/ui-fixes	24a77c87223756e7b8a52cae34c51d1b6923384a	2025-11-22T17:00:03-05:00	SuperMusey	other	0	0	0		0	

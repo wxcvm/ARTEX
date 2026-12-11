@@ -1,0 +1,40 @@
+project,external_mechanism,artx_module,current_implementation,gap,recommendation,effort,license_risk,evidence
+decepticon,Bounty-hunter / blue-cell / quantum 系列分支,"agent/, intercept/, server/",planner + worker + retester + adversarial gate,领域专用 agent 编排与未合并实验能力,design_ref,M,Apache-2.0,docs/reference/projects/decepticon.md
+antifox,复现就地落库 + 每步关联真实流量包,"report/, db/finding_traffic.go, web/",finding evidence + traffic archive + DOCX 报告,利用链分步与流量包精确绑定,adapter,M,AGPL-3.0,docs/reference/projects/antifox.md
+antifox,多用户 RBAC / token_version / 登录审计,server/ 认证层,单管理员 + 专用桥凭证,产品级多用户与权限矩阵,ignore,L,AGPL-3.0,docs/reference/projects/antifox.md
+parrier,Android / Frida / SSL unpinning / 流量捕获,"tools/, skills/",Web/内网工具为主，移动端能力有限,移动端证据链与 Frida 脚本库,port_candidate,L,PolyForm-NC,docs/reference/projects/parrier.md
+parrier,Proof-first：Lead / Recon / Exploit / Validation / Reviewer 分层,agent/,planner / worker / retester,显式验证角色与 no-proof-no-report 门,design_ref,M,PolyForm-NC,docs/reference/projects/parrier.md
+pentagi,pgvector 三臂记忆（memory/guide/answer/code）,"knowledgeindex/, agent/, db/",文档知识库 + 本地 embedding 索引,跨任务 agent 记忆与可检索经验,design_ref,L,MIT,docs/reference/projects/pentagi.md
+pentagi,Execution Monitor / Adviser / Reflector 监督层,"agent/, server/engine.go",任务生命周期与预算，缺少独立监督角色,运行中纠偏与反思,design_ref,M,MIT,docs/reference/projects/pentagi.md
+pojun,原生 C2 + Payload Lab + 会话台账,"c2/, session/, stage/",c2 manager / session / tunnel 已存在,C2 UI、payload 生成与证据留痕,port_candidate,L,AGPL-3.0,docs/reference/projects/pojun.md
+pojun,峰谷调度 + 断网/断电自动恢复,"server/engine.go, db/tasks.go",任务生命周期与 deadline 冻结感知,成本调度与自动恢复策略,design_ref,M,AGPL-3.0,docs/reference/projects/pojun.md
+scopeweaver,六语言本地化与上游对齐,"web/src/i18n/, server/",现有 i18n 字典与中文文档,多语言覆盖与发布说明流程,adapter,S,AGPL-3.0,docs/reference/projects/scopeweaver.md
+ruoji6-artex,只读复核 / 任务重开 / 截图设置 / finding 备注,"server/, agent/, web/",任务模型与 finding 工作流已有,只读复核与若干 UX 增强,design_ref,S,AGPL-3.0,docs/reference/projects/ruoji6-artex.md
+strix,动作审批判据与子 Agent 模型选择,"intercept/, llmpool/, agent/",guard/judge + llmpool 轮询,按动作风险分类与按角色选模型,design_ref,S,Apache-2.0,docs/reference/projects/strix.md
+shannon,源码分析→攻击路径→真实利用,"agent/, skills/, evidence/",黑盒/流量证据为主，白盒源码分析有限,白盒 SAST 与利用验证融合,design_ref,L,AGPL-3.0,docs/reference/projects/shannon.md
+cairn,Fact / Intent / Hint 状态空间搜索,"db/exploration.go, agent/planner.go",探索图 + intent 节点,通用搜索与动态 worker,design_ref,L,AGPL-3.0,docs/reference/projects/cairn.md
+redamon,RoE 强制 + append-only 审计 + 攻击面图,"guard/, db/assets.go, db/audit",scope/审批/资产图已有,RoE 代码强制与不可变审计,design_ref,M,MIT,docs/reference/projects/redamon.md
+xalgorix,22 阶段方法论 + 独立 verifier 复打,"agent/, guard/, report/",planner/worker/retester + 证据复测,阶段 playbook 与二次利用验证,adapter,M,Apache-2.0,docs/reference/projects/xalgorix.md
+raptor,静态/二进制分析→PoC→补丁,"skills/, tools/",REA/Ghidra 与 skills 已接入,统一逆向分析流水线与 PoC 生成,design_ref,M,MIT,docs/reference/projects/raptor.md
+cyber-harness,一切皆 extension 的 harness 抽象,"agent/toolcatalog.go, mcpx/",内置工具目录 + MCP 客户端,插件式扩展点与工具运行时隔离,design_ref,M,AGPL-3.0,docs/reference/projects/cyber-harness.md
+cybermes,200+ 技能手册 + secret_scan + Go 工具链,"skills/, tools/, kbclient/",skills 目录 + 外部工具库,技能索引、secret 扫描与工具封装,adapter,M,Apache-2.0,docs/reference/projects/cybermes.md
+t3mp3st,复用本机编码 Agent 的多 Agent 框架,"agent/, skills/",自有 agent loop,外部 coding agent 适配层,design_ref,M,AGPL-3.0,docs/reference/projects/t3mp3st.md
+hexstrike,MCP 工具桥（150+ 工具）,"mcphttp/, mcpx/, tools/",MCP 客户端 + 工具目录,大目录工具桥与调用约定,design_ref,S,MIT,docs/reference/projects/hexstrike.md
+agentzero,完整 Linux 工作区与桌面交互,sandbox/,Docker/K8s 执行沙箱,交互式桌面与持久工作区,design_ref,L,MIT,docs/reference/projects/agentzero.md
+darkmoon,50 个专业 Agent 覆盖 Web/云/AD/CI-CD,agent/,planner/worker + 多技能,按场景路由的 agent 角色库,design_ref,L,AGPL-3.0,docs/reference/projects/darkmoon.md
+pentestgpt,阶段状态机 + XBOW benchmark,"scripts/benchmark/, agent/",L3 benchmark + 任务生命周期,阶段化评测与统一判分,design_ref,S,MIT,docs/reference/projects/pentestgpt.md
+hackingbuddy,最小研究框架与 50 行 Agent,agent/,完整多 agent 运行时,研究用最小内核与可复现实验,design_ref,S,MIT,docs/reference/projects/hackingbuddy.md
+huatex-0.4.1,知识库/技能/提示词资产包,"knowledge/, skills/, knowledge/prompts/",28 个技能已并入，知识库另存,未吸收的提示词与知识条目,adapter,S,NOASSERTION,docs/reference/projects/huatex-0.4.1.md
+artex-0.4.8,离线许可证验签与 redteam 语料,licensing/,licensing 保留不接线,离线验签与授权模型,design_ref,M,NOASSERTION,docs/reference/projects/artex-0.4.8.md
+strix,counterevidence 三态 + coverage ledger,"agent/, guard/, evidence/",finding evidence + adversarial gate,反证字段与覆盖账本,design_ref,S,Apache-2.0,docs/reference/projects/strix.md
+shannon,status=exploited + Proof Level 3+ 报告门；canonical report + sha256 manifest,"report/, db/finding_traffic.go",finding evidence + traffic binding,报告清单与不可抵赖性,design_ref,M,AGPL-3.0,docs/reference/projects/shannon.md
+cairn,Intent claim/heartbeat/conclude 协议 + 唯一 Dispatcher,"db/exploration.go, server/engine.go",intent CAS 与 exploration graph,显式心跳/结论状态机,design_ref,M,AGPL-3.0,docs/reference/projects/cairn.md
+redamon,ROE 三门（工具类别/阶段/预算）+ run credential + 进程回收,"guard/, intercept/, sandbox/",scope/approval/budget,ROE 分阶段与运行凭据,design_ref,M,MIT,docs/reference/projects/redamon.md
+xalgorix,hypothesis/evidence ledger + 独立 verifier 三标签,"agent/, guard/, report/",retester + adversarial gate,证据账本与验证标签,adapter,M,Apache-2.0,docs/reference/projects/xalgorix.md
+cyberstrike,baseline→exploit→diff 三关 + evidence_request_ids,"traffic/, evidence/, report/",traffic archive + finding evidence,三关判定与证据 ID 强制,adapter,M,AGPL-3.0,docs/reference/projects/cyberstrike.md
+scopeweaver,8 个外部 Agent 适配器（读默认/写显式）,"agent/, mcpx/",内置工具目录 + MCP 客户端,外部 Agent 适配层与读写权限模型,design_ref,M,AGPL-3.0,docs/reference/projects/scopeweaver.md
+ruoji6-artex,MCP 服务端作用域令牌 + 来源白名单 + sandbox/gateway 分层,"mcpx/, server/, sandbox/",MCP 客户端与工具目录,服务端 MCP 与分层信任,design_ref,S,AGPL-3.0,docs/reference/projects/ruoji6-artex.md
+artex-ymh,session/tunnel/handoff/pending_scope/chainskel/honeydetect,"session/, tunnel/, stage/, recon/",内网子系统已有同类包,完整作战链与状态机,design_ref,M,AGPL-3.0,docs/reference/projects/artex-ymh.md
+wpsec-artex-pro,五节交付报告 + CVSS 4.0 + Burp 包 + 报告评测,report/,Markdown/CSV/JSON/DOCX 报告,交付模板与评测,adapter,M,AGPL-3.0,docs/reference/projects/wpsec-artex-pro.md
+artex-god,FOFA collection + artex-auth-rce 后门检测 skill,"recon/, skills/",recon 与 skills 目录,测绘资产包与后门检测技能,design_ref,S,AGPL-3.0,docs/reference/projects/artex-god.md
+forang,Webshell 三协议 + C2 接口面,"session/, c2/",webshell 会话与 c2 manager,三协议适配与 C2 服务端,design_ref,M,AGPL-3.0,docs/reference/projects/forang.md

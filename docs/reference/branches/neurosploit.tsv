@@ -1,0 +1,77 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+add-morse-provider	7de39fd212cb37d3a4bfc09f610fdeb0ae7e3d3f	2026-12-04T01:33:52-03:00	Joas A Santos	other	0	0	0		0	
+dependabot/cargo/neurosploit-rs/quinn-proto-0.11.19	c547ee6088698eec3c1270223f0dd8a3380f344e	2026-10-02T23:07:29Z	dependabot[bot]	dependabot	0	0	0		0	
+docs/console-screenshots	2a3977b1bfa4892307b09a428ce509b27bd73cc6	2026-12-01T19:16:54-03:00	Joas A Santos	docs	0	0	0		0	
+feat/artex-inspired-economy	2fe170c456034bc52a75cb968ebecbef88b24bba	2026-11-15T22:29:12-03:00	CyberSecurityUP	feature	0	0	0		0	
+feat/browser-handoff-chisel-pivot	c66d49f6240d5297233317ac481b55a8d1bc7088	2026-11-29T16:14:01-03:00	CyberSecurityUP	feature	0	0	0		0	
+feat/cag-anti-hallucination	bf2754ece6e1cec70f47910858692a6c36d97cb6	2026-11-20T14:55:22-03:00	CyberSecurityUP	feature	0	0	0		0	
+feat/capability-chaining	5393464134263c04d80823a4b6c5301ed419b1bb	2026-12-04T12:23:23-03:00	Joas A Santos	feature	0	28	0		0	[?]
+feat/chat	0076e8715e286f80d44b62bc320c41a5e6e17fe8	2026-12-04T14:44:30-03:00	Joas A Santos	feature	0	14	0		0	[?]
+feat/chisel-pivot-complete	e95b040826489905c24bb23962b09afe7c9f920a	2026-11-29T16:17:34-03:00	CyberSecurityUP	feature	0	0	0		0	
+feat/collection-exfil-evasion	8aca22eeed4413a87d30d5fb92364de4767e0a35	2026-12-01T14:23:28-03:00	CyberSecurityUP	feature	0	0	0		0	
+feat/credential-privesc-svcprobe-web-ui	dc7fd3e7a2df29c284d865d1fb78ab17c258afa6	2026-11-28T17:16:40-03:00	CyberSecurityUP	feature	0	0	0		0	
+feat/custom-provider-profiles	c89725c013f19ae10610c7b1dc0de01eb44d6bad	2026-12-04T14:35:48-03:00	Joas A Santos	feature	0	17	0		0	[?]
+feat/cve-lookup-privesc-evidence	2c0ac06735bb533fa9f04e9cd01ba3fde1bb1f16	2026-12-02T12:03:04-03:00	CyberSecurityUP	feature	0	0	0		0	
+feat/jwt-probe-doctrine-knowledge-base	4298d339b5d36afd02d03bf02c37fb3f68a9c3c1	2026-11-28T20:19:27-03:00	CyberSecurityUP	feature	0	0	0		0	
+feat/kali-native-console	eaff7a7cf5fefacd8fc766ab2bf1df7d44a72abd	2026-12-04T11:09:31-03:00	Joas A Santos	feature	0	0	0		0	
+feat/llm-capability-read	ec656c1ada04577568908b3784a8b2cc4a1689af	2026-12-04T12:30:31-03:00	Joas A Santos	feature	0	26	0		0	[?]
+feat/mobile-ai-skills	5db5cffab518dfbdcb193b2505df7cdea60bf6be	2026-12-04T12:05:18-03:00	Joas A Santos	feature	0	32	0		0	[?]
+feat/mode-scoped-skills	de6ba6d63d0bffbc71d9648a50155a7b4383f306	2026-12-04T11:52:58-03:00	Joas A Santos	feature	0	0	0		0	
+feat/model-plugin-kernel-ssh-agentic-tools	54e8b13035994f8bfb5c27943938289a1f9d6f15	2026-11-28T14:18:53-03:00	CyberSecurityUP	feature	0	0	0		0	
+feat/nday-restore-deep-sast-zeroday	70643388721029d5b0ae55d7902850455c15901c	2026-11-28T20:39:53-03:00	CyberSecurityUP	feature	0	0	0		0	
+feat/neo4j-graph	9a02f814868d9c0d558465daff06335b7a31a016	2026-11-15T22:55:01-03:00	CyberSecurityUP	feature	0	0	0		0	
+feat/populate-dual-graph	d52ad78f4c92652fb6cd902b7ea9db139533e6f3	2026-11-15T22:59:47-03:00	CyberSecurityUP	feature	0	0	0		0	
+feat/reactive-engine	19ead71279d9267470e4928b6ef69180c263c15b	2026-11-18T10:09:00-03:00	CyberSecurityUP	feature	0	0	0		0	
+feat/setup-installers	b02f10569a9d856378126972d791e15c2d87043e	2026-12-01T18:58:31-03:00	CyberSecurityUP	feature	0	0	0		0	
+feat/skill-frontmatter	68c1f5d8792d4ea01d8a0b3e971a080ea80ff933	2026-12-04T11:17:08-03:00	Joas A Santos	feature	0	0	0		0	
+feat/temperature-flag	14afa7e8ca2be2537263b78c8a91dca8f767cd06	2026-11-04T20:34:56-03:00	CyberSecurityUP	feature	0	0	0		0	
+feat/text-tool-call-recovery	9e50dcbfecdb4e1e979a630ae2d82fac936b6ed9	2026-12-04T00:19:59-03:00	CyberSecurityUP	feature	0	0	0		0	
+feat/ui-redesign-v5	aa89175a823d6933d720b4cac54bb25b9c5a9562	2026-12-01T16:28:54-03:00	Joas A Santos	feature	0	0	0		0	
+feat/v5-autonomous-refactor	f5dcc3f459a7ad83d63d02f22ec977d712ace439	2026-12-04T01:37:20-03:00	Joas A Santos	feature	0	0	0		0	
+feat/v5-phase2-planner-re-pool	14cefda59018814feff4310dce75be2fe30cf454	2026-12-04T10:13:21-03:00	Joas A Santos	feature	0	0	0		0	
+feat/v5-phase3-polish	796447ab899a1bc45f97c7a44f00757409eb4f73	2026-12-04T10:22:34-03:00	Joas A Santos	feature	0	0	0		0	
+feat/validator-chain-graph-stealth-multimodel	7a77378ef9211929af3bec298d5c00772da85bfb	2026-11-22T13:11:29-03:00	CyberSecurityUP	feature	0	0	0		0	
+feat/vulns-frontmatter-complete	d9f540fb374e152cf9a2917e1dac1019c3ac65e2	2026-12-04T12:10:08-03:00	Joas A Santos	feature	0	30	0		0	[?]
+feat/web-terminal-qa	9d83cb6e30484fc6fc8c19ea139a6039d59d1e08	2026-09-07T15:35:36-03:00	CyberSecurityUP	feature	0	0	0		0	
+feat/web-ui-improvements	0677c14437a65aa682ae57d9d417421c9c5d5fad	2026-11-18T15:54:03-03:00	CyberSecurityUP	feature	0	0	0		0	
+feat/wire-ops-modules	bc0a223674638acc648a1aef56ccd9dabfea6144	2026-11-15T22:32:15-03:00	CyberSecurityUP	feature	0	0	0		0	
+fix/auth-modal-tab-reset	53cef9e5a92fff1ce63d00389da195bd7017ac03	2026-12-03T09:23:06-03:00	CyberSecurityUP	fix	0	0	0		0	
+fix/capability-overmint	1de3002d49849336a81e3674433c1d85b68e9fcb	2026-12-04T12:36:33-03:00	Joas A Santos	fix	0	24	0		0	[?]
+fix/dashboard-severity-fair	7c255ada3eddd57ba47640af72324f7e31ee2f09	2026-12-04T10:48:22-03:00	Joas A Santos	fix	0	0	0		0	
+fix/deepseek-model-names	143654ec19d5f8ced845563498e7dacc12ee6854	2026-11-18T17:12:16-03:00	CyberSecurityUP	fix	0	0	0		0	
+fix/exploration-budget	5cea33740e46bf12d6667fba3ebef9638c71cc22	2026-12-04T11:21:35-03:00	Joas A Santos	fix	0	0	0		0	
+fix/frontend-polish	76ce3101cc9880623066fc8d46e61a6482c793fa	2026-12-04T10:36:29-03:00	Joas A Santos	fix	0	0	0		0	
+fix/output-truncation-safeguards	20acca87b8253031d5cc7fee0989afc244b0dd60	2026-11-18T22:41:23-03:00	CyberSecurityUP	fix	0	0	0		0	
+fix/run-futures-not-send	90bd20f1436815b1b45ae4dd288a8ab4ff93bedb	2026-12-04T14:18:42-03:00	Joas A Santos	fix	0	20	0		0	[?]
+fix/setup-silent-abort-node-install	55f7990bc60ba8ba74b8e6bfb1ed7aef32bd81ef	2026-11-26T11:18:03-03:00	CyberSecurityUP	fix	0	0	0		0	
+fix/validation-optional	b5419a433f4e11c21ee7ac130056737e5ebf3238	2026-12-08T20:47:34-03:00	Joas A Santos	fix	19	8	19	neurosploit-rs,web,.github	1	fix(reactive): a qualified label is still a label / fix(reactive): stop publishing the worker's negatives as findings
+main	cb0bf42d02d41126413ffb8adcf2d92c7a87929c	2026-12-10T09:58:09-03:00	RA	default	0	0	0		0	
+release/v4.4.2	c1a15f2e84440fe6f44ce179b9ec560990469063	2026-11-15T23:04:45-03:00	CyberSecurityUP	release	0	0	0		0	
+sync-upstream	1f8ccb6f9e561a590d91245234ce477f98c373fc	2026-08-08T10:10:43-03:00	CyberSecurityUP	other	0	0	0		0	
+test/loop-progression	bc0ee6ca276e121296ba401fc001d94c73f7d80b	2026-12-04T13:09:47-03:00	Joas A Santos	other	0	22	0		0	[?]
+v1	f3126cf1b7b7002b43b854169d4624b0981d0d61	2025-08-17T11:37:47-03:00	Joas A Santos	other	0	0	0		0	
+v2	0f756f6ef88cbb747c710b899caab1bec7f6b6f9	2025-12-19T13:26:50-03:00	Joas A Santos	other	0	0	0		0	
+v2.1	411627a9a6d636e12a90f82986c83994d038ce79	2026-01-02T12:13:48-03:00	Joas A Santos	other	0	0	0		0	
+v2.2	fd6ef4d25879112476a37ca569eb358633d362ad	2026-01-09T22:50:30-03:00	Joas A Santos	other	0	0	0		0	
+v2.3	0f9950944f76de9eeb91408e1cd2f8f8f6d27074	2026-01-14T15:59:38-03:00	Joas A Santos	other	0	0	0		0	
+v3.0	d4ce4d2ff77b7e24a1dcb06af63127e35a02fbf2	2026-01-23T15:49:46-03:00	Joas A Santos	other	0	0	0		0	
+v3.1	e861cd667a912a10457d7b170c4e9cceb287352e	2026-02-11T10:56:31-03:00	Joas A Santos	other	0	0	0		0	
+v3.2	9f47108876c41f67c7a902aa6a8c5e84683fc321	2026-02-22T18:05:26-03:00	CyberSecurityUP	other	0	0	0		0	
+heads/v3.2.1	79acfe04a37839914a9a4487c080a2e21203f761	2026-02-23T17:55:28-03:00	CyberSecurityUP	other	0	0	0		0	
+heads/v3.2.2	e5857d00c1701eeea28095853a396d04baec829a	2026-02-24T00:28:26-03:00	CyberSecurityUP	other	0	0	0		0	
+v3.2.3	7563260b2b73de62846ba559dd27ce5ad38ccf1a	2026-03-16T18:59:22-03:00	CyberSecurityUP	other	0	0	0		0	
+v3.2.4	59f8f42d8060b98f525fc135acf89a82cbaa45a7	2026-03-29T20:25:01-03:00	CyberSecurityUP	other	0	0	0		0	
+heads/v3.3.0	a5badefc2918fe259486d4828e057a746797cc2e	2026-06-14T23:26:11-03:00	CyberSecurityUP	other	0	0	0		0	
+v3.4.0	e565270f43f0303ae89f6585d35b92dde1738a0d	2026-06-23T19:49:37-03:00	CyberSecurityUP	other	0	0	0		0	
+heads/v3.4.1	5d83e8848e6aae13d337267c99d6ef97384ae225	2026-06-24T19:49:01-03:00	CyberSecurityUP	other	0	0	0		0	
+heads/v3.5.0	d4bd6d4877a55d7e15c96e415b65a901701fa868	2026-06-24T21:36:23-03:00	CyberSecurityUP	other	0	0	0		0	
+heads/v3.5.1	c311017936cdc98a7888a3d61971990115ca58cd	2026-07-01T17:21:12-03:00	CyberSecurityUP	other	0	0	0		0	
+heads/v3.5.2	bddba6adee3759ecf99f1b9cad8b902f239561fd	2026-07-01T17:21:08-03:00	CyberSecurityUP	other	0	0	0		0	
+heads/v3.5.3	0a181782a456a4d3f50cdfbc2c6571b73db59b40	2026-07-01T17:14:42-03:00	CyberSecurityUP	other	0	0	0		0	
+heads/v3.5.4	e5c607f467c1d5a993925bb6c15fb3542cf44cf2	2026-07-01T19:01:27-03:00	CyberSecurityUP	other	0	0	0		0	
+heads/v3.5.5	f2971b66307e96be4c797c07ffdc58027567df37	2026-07-09T19:46:55-03:00	CyberSecurityUP	other	0	0	0		0	
+heads/v3.5.6	26a8c84dc515f10f1f7bf1514c28864c7106304c	2026-07-10T00:40:01-03:00	CyberSecurityUP	other	0	0	0		0	
+heads/v3.6.0	d414dcb1f13be66775e9558c1249932535c063eb	2026-07-10T11:16:44-03:00	CyberSecurityUP	other	0	0	0		0	
+heads/v3.6.1	98616bca0b0e556bde186f81e7513168bfa883d3	2026-07-10T17:08:26-03:00	CyberSecurityUP	other	0	0	0		0	
+heads/v3.6.6	f913af211d08c5841a614b8eaada91527e57b906	2026-08-03T23:48:08-03:00	Joas A Santos	other	0	0	0		0	
+heads/v3.6.7	cb19e2194d1ea23f766d823a0343f588f6f644cf	2026-08-04T10:44:18-03:00	Joas A Santos	other	0	0	0		0	

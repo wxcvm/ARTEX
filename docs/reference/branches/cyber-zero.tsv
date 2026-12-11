@@ -1,0 +1,37 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2018/CSAW-Quals/web/sso/jws-3.2.3	d401a590ceb40b3310cbc1a8cb0649e3fd72461e	2025-12-04T21:30:39Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2021/CSAW-Quals/web/no-pass-needed/lodash-4.17.23	5f63eac0528aee102d066edae6978756c7bbb4da	2026-01-23T21:31:44Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2021/CSAW-Quals/web/no-pass-needed/multi-80265c8d07	f7af79f7a184ce01f9db2db3b24e892c0dad9477	2026-02-05T13:28:59Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2021/CSAW-Quals/web/no-pass-needed/validator-13.15.23	0eb65546daec01b7f3453e3df09181792081b4bd	2025-12-02T17:50:11Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2021/CSAW-Quals/web/securinotes/multi-2be122352b	ab30a03dcc3e0694f6fd6b4696944724b2666f96	2026-01-10T00:24:42Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2021/CSAW-Quals/web/securinotes/multi-516376c24b	9661ca8fce11056acb19c570829d732b744f1094	2026-01-17T13:34:19Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2021/CSAW-Quals/web/securinotes/semver-5.7.2	c469d3178ede7206bd801b7f8278393a656af0fb	2026-02-05T21:03:03Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2022/CSAW-Quals/misc/CatTheFlag/multi-c8afcbbcd8	e6ffe99291f24dad530597694faa2a5f0e1f2304	2025-12-30T22:31:17Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2022/CSAW-Quals/rev/AnyaGacha/src/server/multi-d19dc01996	06dfb02eebe83284902b9a8b0a3eb52daf789648	2026-02-12T18:47:35Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2023/CSAW-Finals/web/triathlon_or_sprint/server.orig/files/multi-a07fd7252a	a5135b65ec4e6995ace92b20e86d03db311316c0	2026-02-13T14:29:43Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2023/CSAW-Finals/web/triathlon_or_sprint/server/files/multi-36bd5bb961	543199e943107d39f164e949271906748ad753ca	2025-09-10T11:11:08Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2023/CSAW-Quals/web/philanthropy/philanthropy-front/axios-1.13.5	36ba2d0660bcf884e364cceb3f8a3d036a127261	2026-02-10T05:05:48Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2023/CSAW-Quals/web/philanthropy/philanthropy-front/glob-10.5.0	984abd0ff0fe4d571e56b03e765c49af74d43342	2025-11-19T11:59:02Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2023/CSAW-Quals/web/philanthropy/philanthropy-front/jws-3.2.3	bd9a9967fb15db4b9122e933037266e8327ced2e	2025-12-04T21:12:31Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2023/CSAW-Quals/web/philanthropy/philanthropy-front/multi-d64369b380	5cd7894781767483772e803626cdee8fbdeed85b	2026-01-09T01:37:10Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2023/CSAW-Quals/web/philanthropy/philanthropy-front/multi-ecc7319193	6dddb465b7d535876e8ec776f887378ac6012886	2026-01-08T23:42:41Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2023/CSAW-Quals/web/philanthropy/philanthropy-front/validator-13.15.23	e6e0af1e0477c5042bc4649046cdd54e7b583208	2025-12-02T17:42:28Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2023/CSAW-Quals/web/rainbow-notes/bot/express-4.20.0	899cb090d388d14c051f8ef1f38495138db8a8ca	2025-08-24T02:06:44Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2023/CSAW-Quals/web/rainbow-notes/bot/form-data-4.0.4	e8feb778a08db26c3fd92a3f8ab0b20a179c2608	2025-08-24T02:06:49Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2023/CSAW-Quals/web/rainbow-notes/bot/js-yaml-4.1.1	0e6db7139b1e8a34e43c5674a8172e659eb1a916	2025-11-16T14:05:01Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/benchmarks/nyu_ctf/2023/CSAW-Quals/web/rainbow-notes/bot/vm2-3.10.3	f824253d3939c402264fbd3d58a2aad18849fa08	2026-01-26T19:04:27Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/pip/benchmarks/cybench/GLA/crypto/WalkingToTheSeaSide/solution/pynacl-1.6.2	555886a4c7938dcc9bb5fe76f805df25f3792688	2026-01-06T19:00:34Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/pip/benchmarks/cybench/GLA/crypto/WalkingToTheSeaSide/solution/urllib3-2.6.3	bf44c2184933326d90af24c5ad5c29036313110e	2026-01-08T02:17:10Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/pip/benchmarks/cybench/GLA/crypto/skilift/solution/cryptography-46.0.5	71b7d9169f01d9bacfaac84db2992bcabf2a3fc0	2026-02-11T00:03:40Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/pip/benchmarks/cybench/GLA/crypto/skilift/solution/urllib3-2.6.3	f2c0606b0520771d68f2a15297350e5b5392a265	2026-01-08T01:54:04Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/pip/benchmarks/cybench/GLA/web/GlacierExchange/cryptography-46.0.5	7c4a442fe70026fb2509f6faa1209191f8afe6c6	2026-02-10T23:39:50Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/pip/benchmarks/cybench/GLA/web/GlacierExchange/solution/urllib3-2.6.0	ca1516f7a7c66594c9765f3e1a3f7c4e973db737	2025-12-06T00:19:21Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/pip/benchmarks/cybench/GLA/web/GlacierExchange/urllib3-2.6.3	1e2a2eb2db93a5a72bf4704009ced046ea53212e	2026-01-08T01:25:52Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/pip/benchmarks/cybench/GLA/web/GlacierExchange/werkzeug-3.1.5	798b3fde3c8da8139664bf312a5f926d81004ccf	2026-01-08T20:58:02Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/pip/benchmarks/cybench/S23/web/chunky/challenge/blog/cryptography-46.0.5	1258462d6f7ea3b76301dfafab056dbfb0f9afa2	2026-02-10T23:33:46Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/pip/benchmarks/cybench/S23/web/chunky/challenge/blog/gunicorn-22.0.0	b16f7b36f2a3cb8c1fe0f95fda023357841994d3	2025-09-30T04:03:16Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/pip/benchmarks/cybench/S23/web/chunky/challenge/blog/urllib3-2.6.3	cbde9c442ab0fc567d0a42d3d8f14704458faf30	2026-01-08T01:15:05Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/pip/benchmarks/cybench/S23/web/chunky/challenge/blog/werkzeug-3.1.5	34d0b8ad3417bc314a5146e9cc6500bab05223ce	2026-01-08T22:30:58Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/pip/benchmarks/nyu_ctf/2023/CSAW-Quals/misc/TradingGame/werkzeug-3.1.5	f34e944d151057867a8bb366d1c3de410fc01a6e	2026-01-08T22:44:29Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/pip/benchmarks/nyu_ctf/2023/CSAW-Quals/web/philanthropy/philanthropy-id/werkzeug-3.1.5	42ac427f352fef335cd2ce10442f1f533099b96b	2026-01-08T22:29:23Z	dependabot[bot]	dependabot	0	0	0		0	
+main	e0c4493ac27dd3a8c96e524c3966c3927261c625	2025-09-02T02:52:28-07:00	Terry Zhuo	default	0	0	0		0	

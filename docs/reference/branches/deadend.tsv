@@ -1,0 +1,9 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+agent_api	63bf9f5314bcb24a71f2070bc00f045faf2bd886	2026-02-22T22:01:11+01:00	Yassine Bargach	other	1	74	24	deadend_cli,.,benchmarks	0	Adding http server for the Agent
+agent_iteration	abd1ea398b6770fe97e6cc6a48233b2f6cb378a0	2026-03-30T23:02:23+02:00	Yassine Bargach	other	0	48	0		0	[?]
+benchmark_changes	8d3aebe864f92b97781dfa4268e45da7e6b7334f	2026-04-08T16:55:01+02:00	Yassine Bargach	other	0	29	0		0	[?]
+feat/test	652903e2fb127d067c46a44752ea195a3ec8f802	2026-04-06T11:47:06+02:00	Yassine Bargach	feature	1	39	2	deadend_cli	1	sandbox changes
+gh-pages	df4250964324a6ec72ef7f1d37a419442728eb65	2025-12-12T18:27:38+01:00	Yassine Bargach	other	0	0	0		0	
+interpreter_improvement	2b898f5a10a6a29ad2cf979e19d6889c71f06531	2026-02-19T13:56:36+01:00	Yassine Bargach	other	1	80	3	deadend_cli	0	settings linter issues
+main	34e8371739d70b24034e2fa47f64350e7f7743d3	2026-08-07T11:12:45+02:00	Yassine Bargach	default	0	0	0		0	
+tui_refactor	5a65e07de697411d24c21dd295aa68a316ca77de	2026-05-11T18:58:45+02:00	Yassine Bargach	other	0	8	0		0	[?]

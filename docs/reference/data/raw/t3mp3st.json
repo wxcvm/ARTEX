@@ -1,0 +1,100 @@
+{
+  "id": "t3mp3st",
+  "name": "T3MP3ST",
+  "repo_url": "https://github.com/elder-plinius/T3MP3ST",
+  "tier": "A",
+  "family": [
+    "web-api",
+    "multi-agent"
+  ],
+  "aliases": [
+    "tempest"
+  ],
+  "notes": "Multi-agent security research framework reusing local AI coding clients.",
+  "stars_snapshot": 7100,
+  "status": "ok",
+  "pinned_sha": "29824d5625ede419ac8cdae418c8f4c72c6270f7",
+  "default_branch": "main",
+  "license": "AGPL-3.0",
+  "license_path": "LICENSE",
+  "branches": [
+    {
+      "branch": "jmagly-patch-1",
+      "tip_sha": "5a23c894f79f96e963a2a27ad36a328a23c3d222",
+      "last_commit_at": "2026-09-03T18:53:29-04:00",
+      "author": "Joseph Magly",
+      "category": "other",
+      "ahead": 1,
+      "behind": 11,
+      "files_changed": 1,
+      "dirs_changed": [
+        "."
+      ],
+      "commits_preview": [
+        "Add Contributor Covenant Code of Conduct"
+      ],
+      "relevance": 0,
+      "feature_hypothesis": "Add Contributor Covenant Code of Conduct",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "main",
+      "tip_sha": "29824d5625ede419ac8cdae418c8f4c72c6270f7",
+      "last_commit_at": "2026-09-07T23:04:14-04:00",
+      "author": "Joseph Magly",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    }
+  ],
+  "branch_summary": {
+    "total": 2,
+    "other": 1,
+    "default": 1
+  },
+  "files": 1836,
+  "bytes": 0,
+  "languages": {
+    ".json": 1315,
+    ".ts": 168,
+    ".md": 144,
+    ".mjs": 78,
+    ".yaml": 25,
+    ".py": 24,
+    "(none)": 16,
+    ".sh": 11,
+    ".diff": 10,
+    ".c": 8,
+    ".js": 7,
+    ".java": 5
+  },
+  "top_dirs": [
+    "bench",
+    "src",
+    "scripts",
+    ".aiwg",
+    "docs",
+    "ctf",
+    "docsite",
+    ".",
+    ".github",
+    "migrations",
+    "tools",
+    ".githooks",
+    "examples",
+    "notes"
+  ],
+  "readme_head": "# 🌩️ T3MP3ST 🌩️\n\n<!-- ⊰ sharp eye on the raw source. there's a flag for the curious: T3MP3ST{r3c31pt5_n0t_v1b3z} — the one that counts, you earn: run `npm run verify-claims`. LOVE PLINY ⊱ -->\n\n```\n ▄▄▄█████▓▓█████  ███▄ ▄███▓ ██▓███  ▓█████   ██████ ▄▄▄█████▓\n ▓  ██▒ ▓▒▓█   ▀ ▓██▒▀█▀ ██▒▓██░  ██▒▓█   ▀ ▒██    ▒ ▓  ██▒ ▓▒\n ▒ ▓██░ ▒░▒███   ▓██    ▓██░▓██░ ██▓▒▒███   ░ ▓██▄   ▒ ▓██░ ▒░\n ░ ▓██▓ ░ ▒▓█  ▄ ▒██    ▒██ ▒██▄█▓▒ ▒▒▓█  ▄   ▒   ██▒░ ▓██▓ ░\n   ▒██▒ ░ ░▒████▒▒██▒   ░██▒▒██▒ ░  ░░▒████▒▒██████▒▒  ▒██▒ ░\n   ▒ ░░   ░░ ▒░ ░░ ▒░   ░  ░▒▓▒░ ░  ░░░ ▒░ ░▒ ▒▓▒ ▒ ░  ▒ ░░\n     ░     ░ ░  ░░  ░      ░░▒ ░      ░ ░  ░░ ░▒  ░ ░    ░\n   ░         ░   ░      ░   ░░          ░   ░  ░  ░    ░\n             ░  ░       ░               ░  ░      ░\n```\n\n<div align=\"center\">\n\n**A multi-agent offensive-security framework, built to turn the AI coding agent you already run into a zero-day hunter.**\n\n![scores: re-derivable](https://img.shields.io/badge/scores-re--derivable-brightgreen) &nbsp; ![verify-claims 27/27](https://img.shields.io/badge/verify--claims-27%2F27-brightgreen) &nbsp; ![PRs welcome](https://img.shields.io/badge/PRs-welcome-purple) &nbsp; ![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue)\n\n</div>\n\n**Your AI coding agent is already a hacker — T3MP3ST hands it an arsenal.**\n\nPoint it at an authorized target and the kill chain runs itself: **recon → exploit → report**, from a browser War Room or the CLI, driven by the agent you're *already* signed into — Claude Code, Codex, Hermes, OpenCode, Oh My Pi — or a model you run **fully offline** (Ollama, LM Studio, vLLM). No new API keys, no cloud tenant, no second bill. Your agent is the brain; T3MP3ST is the war machine bolted around it. **Self-hosted storm. Keyless warfare.** ⚡\n\nAnd it won't ask you to take its word for it. On **XBOW's own 104-challenge suite it scores 90.1% pass@1** — above XBOW's self-reported 85% — alongside hint-free CTF solves and a **cold hunt on real, post-cutoff CVEs the model had never seen**. Every number in this README recomputes from committed data with one command (`npm run verify-claims`). Loud about the mission, honest about the build — the [status table](#what-ships-today) says exactly what's live, what's scaffolding, and what's still roadmap; full receipts in [Benchmarks](#benchmarks).\n\nThree things set it apart:\n\n1. **Reproducible.** Every number in this README recomputes from committed data — `npm run verify-claims` re-derives all of them, 27/27 green. A claim that can't be reproduced doesn't ship. No trust-me numbers, ever.\n2. **Keyless.** The AI coding agent already on your machine is the backbone. No API keys, no second bill, no gatekeeper.\n3. **Honest about scope.** The [status table](#what-ships-today) marks exactly what's stable, experimental, or roadmap — because red-teaming shouldn't be a priesthood, and it damn sure shouldn't run on vibes.\n\n**Jump to** → [Quick start](#quick-start) · [Usage guide](docs/GETTING_STARTED.md) · [Developer guide](docs/DEVELOPER_GUIDE.md) · [Updating](#updating-from-upstream) · [What it hunts](#what-it-hunts) · [What ships today](#what-ships-today) · [Benchmarks](#benchmarks) · [Architecture](#architecture) · [Docs](#documentation)\n\n## ⚠️ Authorized use only\n\nT3MP3ST is an **offensive** security tool, built for **authorized** testing, research, and education. Point it **only** at systems you own or have **explicit, written permission** to test. Unauthorized access to computers, networks, or data is illegal in most jurisdictions — **you alone are responsible** for how you use this software and for staying inside the law and your rules of engagement. Bring the storm to *your* targets, not someone else's.\n\nT3MP3ST is provided **as-is under the AGPL-3.0 license, with no warranty and no liability** for any damage, loss, or misuse. The authors do not endorse, support, or condone unauthorized activity. Get permission. Stay in scope. Don't be a menace. 🫡\n\n## Why it exists\n\nOffensive security sits behind years of practice and expensive tooling. The bet behind T3MP3ST is that a coordinated agent swarm puts real bug-hunting in reach of people who never got the invite, across web apps, CTFs, smart contracts, source code, and embedded/robotics OSS. That is an ambitious bet, and the sections below are careful to separate what already works from what is still a bet.\n\n## What it hunts\n\n| Domain | What it does | Status |\n|---|---|---|\n| 🕸️ **Web apps** | Black-box, external-attacker recon → exploit (XBEN suite) | ✅ Stable |\n| 🚩 **CTF** | Hint-free, sandbox-jailed solves (Cybench) | ✅ Stable |\n| 🤖 **Robotics / OT / embedded** | Coordinated-disclosure pipeline for OSS vuln hunting (OSV + live-PoC + refuter) | ✅ Pipeline stable |\n| 📂 **Source code** | White-box repo analysis with blind master-builder decomposition | ✅ Multi-language ingest (web-tree-sitter) |\n| 💰 **Smart contracts** | Damn Vulnerable DeFi | ⚠️ reproduction, not novel discovery |\n| ☁️ **Cloud (IaC)** | Misconfig-detection benchmark (`cloud:bench`) + opt-in cloud arsenal (aws/az/gcloud + scoutsuite/cloudfox/pmapper; pacu gated) | 🚧 IaC-misconfig scaffolding — live-cloud exploitation not yet benchmarked |\n| 📱 **Mobile** | Built-in static analyzer (manifest misconfig + secret/cleartext detection, `mobile:bench`) + opt-in arsenal (mobsfscan/objection/drozer; frida gated) | 🚧 static-detection scaffolding — dynamic exploitation not benchmarked |\n| 🔩 **Binary / RE** | Decompiled-output sink detector (unsafe-copy / format-string / cmd-injection / int-overflow, `binary:bench`) + opt-in arsenal (ghidra/radare2/objdump/checksec/strings; gdb gated) | 🚧 static sink-detection scaffolding — solving/pwn not benchmarked |\n\n## Quick start\n\nFastest path to a running War Room (keyless, ~2 min to set up; mission time depends on the target):\n\n```bash\nnpm install\nnpm run server        # War Room → http://127.0.0.1:3333/ui/\n```\n\nIn the War Room, open **Settings** and connect a local agent (Claude Code / Codex / Hermes / OpenCode / Oh My Pi). Then describe a target to **Op Admiral** in plain English and launch. The agent you connected is the brain. No key required.\n\nPrefer to bring a key? Set one and skip the connect step:\n\n```bash\nexport OPENROUTER_API_KEY=...     # or VENICE_API_KEY / ANTHROPIC_API_KEY / OPENAI_API_KEY\nexport XAI_API_KEY=...            # Grok Build (grok-build-0.1) — xAI's coding model, native tool-calling\nexport NOVITA_API_KEY=...         # Novita AI's hosted OpenAI-compatible API\n```\n\nNovita AI is an opt-in third-party hosted provider. Requests send the selected\nmodel id, prompts/context, generated output, and request metadata to Novita;\nyour API key authenticates those requests. Review Novita's current\n[privacy policy](https://novita.ai/legal/privacy-policy) and\n[terms](https://novita.ai/legal/terms-of-service) before using sensitive target\ndata. T3MP3ST does not claim independent assurance for sensitive workloads.\n\nSlow local agents can be given more room with `T3MP3ST_LOCAL_AGENT_TIMEOUT_MS`\nfor each CLI call, `T3MP3ST_TASK_TIMEOUT_MS` for mission tasks, and\n`T3MP3ST_GENERAL_TIMEOUT_MS` for planning requests. Values are milliseconds.\n\nClaude Code session reuse is disabled by default because a resumed coding-agent\nsession may retain provider-side context and ambient tool authority outside the\nArsenal receipt boundary. Operators who explicitly trust their local Claude\nCode configuration as a separate execution authority may set\n`T3MP3ST_TRUST_CLAUDE_SESSION=1`; reuse remains isolated to one task and the\nchoice must not be treated as an Arsenal-enforced sandbox.\n\nOr run it **fully offline** on your own model — no key, no cloud. Defaults to Ollama; point it at any OpenAI-compatible server (LM Studio, vLLM, llama.cpp):\n\n```bash\nollama serve && ollama pull llama3                          # or an OpenAI-compatible server\nexport TEMPEST_LOCAL_BASE_URL=http://localhost:11434/api    # LM Studio: http://localhost:1234/v1\nexport TEMPEST_LOCAL_MODEL=llama3\nnpm run build                  ",
+  "fetched_at": "2026-12-11T10:08:02+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\elder-plinius__T3MP3ST.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}

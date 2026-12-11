@@ -1,0 +1,1344 @@
+{
+  "version": 1,
+  "as_of": "2026-12-11",
+  "notes": "Seed registry for the ARTEX deep reference index. Tier S = deep dossier required; Tier A = code-verified dossier required; Tier B = metadata and branch inventory.",
+  "projects": [
+    {
+      "id": "decepticon",
+      "name": "Decepticon",
+      "repo": "https://github.com/BitterSecurity/Decepticon",
+      "tier": "S",
+      "family": [
+        "agent-harness",
+        "red-team"
+      ],
+      "aliases": [
+        "decepticon"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 6600,
+      "notes": "LangGraph/LiteLLM multi-role red-team agent with 104 remote branches; porting to Rust."
+    },
+    {
+      "id": "antifox",
+      "name": "AntiFox",
+      "repo": "https://github.com/AntiFox-AI/antifox",
+      "tier": "S",
+      "family": [
+        "artex-family",
+        "evidence-reporting"
+      ],
+      "aliases": [
+        "atifox"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 881,
+      "notes": "ARTEX v0.1.1 derivative; evidence-driven DOCX reporting, pgvector RAG, RBAC."
+    },
+    {
+      "id": "parrier",
+      "name": "Parrier",
+      "repo": "https://github.com/ichioda/parrier",
+      "tier": "S",
+      "family": [
+        "web-api",
+        "mobile",
+        "red-team"
+      ],
+      "aliases": [
+        "parrier"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "notes": "Proof-first black-box agent; Android/Frida, proxy pool, disposable containers, PolyForm-NC."
+    },
+    {
+      "id": "pentagi",
+      "name": "PentAGI",
+      "repo": "https://github.com/vxcontrol/pentagi",
+      "tier": "S",
+      "family": [
+        "network-kill-chain",
+        "multi-agent"
+      ],
+      "aliases": [
+        "pentagi"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 34500,
+      "notes": "Go multi-agent platform; pgvector memory, Graphiti KG, Docker sandbox, execution monitor."
+    },
+    {
+      "id": "pojun",
+      "name": "Pojun",
+      "repo": "https://github.com/chu0119/Pojun",
+      "tier": "S",
+      "family": [
+        "artex-family",
+        "c2"
+      ],
+      "aliases": [
+        "pojun"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 516,
+      "notes": "ARTEX 0.3.15-derived offensive platform with C2 and many backport branches."
+    },
+    {
+      "id": "scopeweaver",
+      "name": "ScopeWeaver",
+      "repo": "https://github.com/cskwork/scopeweaver",
+      "tier": "S",
+      "family": [
+        "artex-family",
+        "localization"
+      ],
+      "aliases": [
+        "scopeweaver"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 918,
+      "notes": "ARTEX derivative from upstream commit 160fe13; English/Korean localization."
+    },
+    {
+      "id": "forang",
+      "name": "FORANG",
+      "repo": "https://github.com/F0ran9/forang",
+      "tier": "S",
+      "family": [
+        "artex-family",
+        "c2"
+      ],
+      "aliases": [
+        "forang"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "notes": "ARTEX-derived C2 platform; small star count but direct family member."
+    },
+    {
+      "id": "ycode",
+      "name": "ycode",
+      "repo": "https://github.com/2561769445/ycode-auto-pentest",
+      "tier": "S",
+      "family": [
+        "artex-family",
+        "intranet"
+      ],
+      "aliases": [
+        "ycode-auto-pentest"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "notes": "ARTEX 0.3.23 derivative; intranet, Windows AD and report automation."
+    },
+    {
+      "id": "artex-god",
+      "name": "ARTEX-God",
+      "repo": "https://github.com/Xiao1an/ARTEX-God",
+      "tier": "S",
+      "family": [
+        "artex-family",
+        "intranet"
+      ],
+      "aliases": [
+        "artex-god"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "notes": "ARTEX derivative with getshell and post-exploitation enhancements."
+    },
+    {
+      "id": "artex-ymh",
+      "name": "artex-ymh",
+      "repo": "https://github.com/panda0x123/artex-ymh",
+      "tier": "S",
+      "family": [
+        "artex-family"
+      ],
+      "aliases": [
+        "artex-ymh"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "notes": "ARTEX derivative noted by fork trackers."
+    },
+    {
+      "id": "ruoji6-artex",
+      "name": "RuoJi6/ARTEX",
+      "repo": "https://github.com/RuoJi6/ARTEX",
+      "tier": "S",
+      "family": [
+        "artex-family",
+        "upstream-continuation"
+      ],
+      "aliases": [
+        "ruoji6-artex"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 2654,
+      "notes": "Maintained open-source continuation by an original ARTEX developer."
+    },
+    {
+      "id": "wpsec-artex-pro",
+      "name": "ARTEX-Pro",
+      "repo": "https://github.com/wpsec/ARTEX-Pro",
+      "tier": "S",
+      "family": [
+        "artex-family"
+      ],
+      "aliases": [
+        "artex-pro"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "notes": "ARTEX-Pro derivative listed in the fork tracker."
+    },
+    {
+      "id": "huatex-0.4.1",
+      "name": "HuaTex 0.4.1",
+      "source_type": "local_snapshot",
+      "local_path": "D:\\渗透\\pkg-audit-20261209\\huatex\\huatex-0.4.1-windows-amd64",
+      "tier": "S",
+      "family": [
+        "artex-family",
+        "local-snapshot"
+      ],
+      "aliases": [
+        "huatex"
+      ],
+      "deep": true,
+      "include_branches": false,
+      "license": "AGPL-3.0",
+      "notes": "Local Windows build audited in D:/渗透/pkg-audit-20261209; binary-only evidence."
+    },
+    {
+      "id": "artex-0.4.8",
+      "name": "ARTEX 0.4.8-v2 Linux",
+      "source_type": "local_snapshot",
+      "local_path": "D:\\渗透\\pkg-audit-20261209\\artex-0.4.8\\ARTEX-0.4.8-linux-x64",
+      "tier": "S",
+      "family": [
+        "artex-family",
+        "local-snapshot"
+      ],
+      "aliases": [
+        "artex-048"
+      ],
+      "deep": true,
+      "include_branches": false,
+      "license": "NOASSERTION",
+      "notes": "Local Linux package audited 2026-12-09; binary-only evidence.",
+      "license_note": "包内无 LICENSE，按 ARTEX 血缘为 AGPL-3.0"
+    },
+    {
+      "id": "strix",
+      "name": "Strix",
+      "repo": "https://github.com/usestrix/strix",
+      "tier": "A",
+      "family": [
+        "web-api",
+        "multi-agent"
+      ],
+      "aliases": [
+        "strix-agent"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 76400,
+      "notes": "Open-source AI hackers; PoC validation, Docker sandbox, developer reports."
+    },
+    {
+      "id": "shannon",
+      "name": "Shannon",
+      "repo": "https://github.com/KeygraphHQ/shannon",
+      "tier": "A",
+      "family": [
+        "web-api",
+        "sast"
+      ],
+      "aliases": [
+        "shannon"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 52000,
+      "notes": "Source-code-driven autonomous white-box pentester; no exploit no report."
+    },
+    {
+      "id": "cairn",
+      "name": "Cairn",
+      "repo": "https://github.com/oritera/Cairn",
+      "tier": "A",
+      "family": [
+        "harness",
+        "graph"
+      ],
+      "aliases": [
+        "cairn"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 5300,
+      "notes": "Fact/Intent/Hint graph and shared blackboard; dynamic workers; AGPL."
+    },
+    {
+      "id": "redamon",
+      "name": "RedAmon",
+      "repo": "https://github.com/samugit83/redamon",
+      "tier": "A",
+      "family": [
+        "network-kill-chain",
+        "attack-surface"
+      ],
+      "aliases": [
+        "redamon"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 3400,
+      "notes": "Attack-surface graph and agentic red-team framework."
+    },
+    {
+      "id": "xalgorix",
+      "name": "Xalgorix",
+      "repo": "https://github.com/xalgorix/xalgorix",
+      "tier": "A",
+      "family": [
+        "web-api",
+        "network-kill-chain"
+      ],
+      "aliases": [
+        "xalgord"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 1400,
+      "notes": "Self-hosted AI Web/API testing and reporting; gitleaks/trufflehog wired."
+    },
+    {
+      "id": "cyberstrike",
+      "name": "CyberStrike",
+      "repo": "https://github.com/CyberStrikeus/CyberStrike",
+      "tier": "A",
+      "family": [
+        "harness",
+        "security-knowledge"
+      ],
+      "aliases": [
+        "cyberstrike"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 3600,
+      "notes": "AI security testing agent combining security knowledge and task orchestration."
+    },
+    {
+      "id": "cyberstrikeai",
+      "name": "CyberStrikeAI",
+      "repo": "https://github.com/AIPentest/CyberStrikeAI",
+      "tier": "A",
+      "family": [
+        "agent-platform"
+      ],
+      "aliases": [
+        "ed1s0nZ"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 8800,
+      "notes": "AI-native security testing platform; Go."
+    },
+    {
+      "id": "raptor",
+      "name": "RAPTOR",
+      "repo": "https://github.com/gadievron/raptor",
+      "tier": "A",
+      "family": [
+        "harness",
+        "code-audit"
+      ],
+      "aliases": [
+        "raptor"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 4000,
+      "notes": "Claude Code-based autonomous offensive research framework."
+    },
+    {
+      "id": "cyber-harness",
+      "name": "cyber-harness",
+      "repo": "https://github.com/chainreactors/cyber-harness",
+      "tier": "A",
+      "family": [
+        "harness"
+      ],
+      "aliases": [
+        "cyber-harness"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 423,
+      "notes": "General security agent harness; single binary; AGPL."
+    },
+    {
+      "id": "cybermes",
+      "name": "Cybermes",
+      "repo": "https://github.com/Zyrexnn/Cybermes",
+      "tier": "A",
+      "family": [
+        "harness",
+        "skills"
+      ],
+      "aliases": [
+        "cybermes"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 1000,
+      "notes": "Hermes reasoning engine + 200+ skill docs + Go toolchain; secret_scan built in."
+    },
+    {
+      "id": "pentest-swarm",
+      "name": "Pentest-Swarm-AI",
+      "repo": "https://github.com/Armur-Ai/Pentest-Swarm-AI",
+      "tier": "A",
+      "family": [
+        "network-kill-chain",
+        "multi-agent"
+      ],
+      "aliases": [
+        "pentest-swarm-ai"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 3300,
+      "notes": "Blackboard-coordinated multi-agent pentest workflow; Go."
+    },
+    {
+      "id": "luan1ao",
+      "name": "LuaN1aoAgent",
+      "repo": "https://github.com/SanMuzZzZz/LuaN1aoAgent",
+      "tier": "A",
+      "family": [
+        "network-kill-chain",
+        "autonomous"
+      ],
+      "aliases": [
+        "luan1ao"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 1500,
+      "notes": "Autonomous pentest agent; XBOW results self-reported."
+    },
+    {
+      "id": "airecon",
+      "name": "AIRecon",
+      "repo": "https://github.com/pikpikcu/airecon",
+      "tier": "A",
+      "family": [
+        "network-kill-chain",
+        "kali"
+      ],
+      "aliases": [
+        "airecon"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 1100,
+      "notes": "Kali Docker sandbox, Caido proxy, gitleaks/trufflehog wired."
+    },
+    {
+      "id": "redcell",
+      "name": "redcell",
+      "repo": "https://github.com/martian56/redcell",
+      "tier": "A",
+      "family": [
+        "network-kill-chain",
+        "langgraph"
+      ],
+      "aliases": [
+        "redcell"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 414,
+      "notes": "LangGraph plan/act engine; Kali container; PDF/JSON/SARIF output."
+    },
+    {
+      "id": "sapper-v2",
+      "name": "sapper-v2",
+      "repo": "https://github.com/N1nEmAn/sapper-v2",
+      "tier": "A",
+      "family": [
+        "competition",
+        "multi-agent"
+      ],
+      "aliases": [
+        "sapper"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 2300,
+      "notes": "Commander/executor hierarchy, shared fact graph and self-recovery."
+    },
+    {
+      "id": "t3mp3st",
+      "name": "T3MP3ST",
+      "repo": "https://github.com/elder-plinius/T3MP3ST",
+      "tier": "A",
+      "family": [
+        "web-api",
+        "multi-agent"
+      ],
+      "aliases": [
+        "tempest"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 7100,
+      "notes": "Multi-agent security research framework reusing local AI coding clients."
+    },
+    {
+      "id": "apex",
+      "name": "Apex",
+      "repo": "https://github.com/pensarai/apex",
+      "tier": "A",
+      "family": [
+        "web-api",
+        "autonomous"
+      ],
+      "aliases": [
+        "apex"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 327,
+      "notes": "Terminal autonomous pentest agent; black-box and white-box modes."
+    },
+    {
+      "id": "deadend",
+      "name": "deadend-cli",
+      "repo": "https://github.com/straylabs-ai/deadend-cli",
+      "tier": "A",
+      "family": [
+        "web-api",
+        "autonomous"
+      ],
+      "aliases": [
+        "xoxruns"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 331,
+      "notes": "Localized execution agent; XBOW results self-reported."
+    },
+    {
+      "id": "pentesterflow",
+      "name": "PentesterFlow",
+      "repo": "https://github.com/PentesterFlow/agent",
+      "tier": "A",
+      "family": [
+        "web-api",
+        "terminal"
+      ],
+      "aliases": [
+        "pentesterflow"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 1500,
+      "notes": "Terminal security testing workbench with human-in-the-loop and Burp."
+    },
+    {
+      "id": "pentestgpt",
+      "name": "PentestGPT",
+      "repo": "https://github.com/GreyDGL/PentestGPT",
+      "tier": "A",
+      "family": [
+        "web-api",
+        "research"
+      ],
+      "aliases": [
+        "pentestgpt"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 16500,
+      "notes": "Early LLM pentest benchmark; re-released autonomous pipeline."
+    },
+    {
+      "id": "hexstrike",
+      "name": "HexStrike AI",
+      "repo": "https://github.com/0x4m4/hexstrike-ai",
+      "tier": "A",
+      "family": [
+        "mcp",
+        "tool-bridge"
+      ],
+      "aliases": [
+        "hexstrike-ai"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 13700,
+      "notes": "MCP server exposing 150+ offensive tools; default unauthenticated in many deployments."
+    },
+    {
+      "id": "agentzero",
+      "name": "Agent Zero",
+      "repo": "https://github.com/agent0ai/agent-zero",
+      "tier": "A",
+      "family": [
+        "general-agent",
+        "web-ui"
+      ],
+      "aliases": [
+        "agent-zero"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 19800,
+      "notes": "General agent used by threat actors; default web UI; no auth by default in some builds."
+    },
+    {
+      "id": "hackingbuddy",
+      "name": "hackingBuddyGPT",
+      "repo": "https://github.com/ipa-lab/hackingBuddyGPT",
+      "tier": "A",
+      "family": [
+        "research",
+        "autonomous"
+      ],
+      "aliases": [
+        "hackingbuddygpt"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 1300,
+      "notes": "Minimal LLM pentest research framework; good architecture reference."
+    },
+    {
+      "id": "darkmoon",
+      "name": "DarkMoon",
+      "repo": "https://github.com/ASCIT31/Dark-Moon",
+      "tier": "A",
+      "family": [
+        "multi-agent",
+        "cloud-ad-k8s"
+      ],
+      "aliases": [
+        "darkmoon"
+      ],
+      "deep": true,
+      "include_branches": true,
+      "stars_snapshot": 1300,
+      "notes": "50 specialist agents across web/cloud/AD/CI-CD."
+    },
+    {
+      "id": "breachweave",
+      "name": "BreachWeave",
+      "repo": "https://github.com/m-sec-org/BreachWeave",
+      "tier": "B",
+      "family": [
+        "multi-agent",
+        "competition"
+      ],
+      "aliases": [
+        "breachweave"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 769,
+      "notes": "Manager/Observer/Solver roles; Tencent Cloud competition representative."
+    },
+    {
+      "id": "artemis",
+      "name": "ARTEMIS",
+      "repo": "https://github.com/Stanford-Trinity/ARTEMIS",
+      "tier": "B",
+      "family": [
+        "research",
+        "codex"
+      ],
+      "aliases": [
+        "artemis"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 552,
+      "notes": "Stanford Trinity research pentest agent based on Codex."
+    },
+    {
+      "id": "cain-agent",
+      "name": "cain-agent",
+      "repo": "https://github.com/cdxiaodong/cain-agent",
+      "tier": "B",
+      "family": [
+        "cloud",
+        "deterministic-pipeline"
+      ],
+      "aliases": [
+        "cain-agent"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 953,
+      "notes": "Claude Agent SDK pipeline with major cloud modules."
+    },
+    {
+      "id": "pentestcode",
+      "name": "PentestCode",
+      "repo": "https://github.com/s0ld13rr/pentestcode",
+      "tier": "B",
+      "family": [
+        "web-api",
+        "opencode-fork"
+      ],
+      "aliases": [
+        "pentestcode"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 1100,
+      "notes": "OpenCode hard fork; persistent engagement state."
+    },
+    {
+      "id": "nebula",
+      "name": "Nebula",
+      "repo": "https://github.com/berylliumsec/nebula",
+      "tier": "B",
+      "family": [
+        "recon",
+        "assistant"
+      ],
+      "aliases": [
+        "nebula"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 1200,
+      "notes": "AI-assisted recon, notes and vulnerability analysis."
+    },
+    {
+      "id": "incalmo",
+      "name": "Incalmo",
+      "repo": "https://github.com/cylabcyberautonomy/Incalmo",
+      "tier": "B",
+      "family": [
+        "research",
+        "c2"
+      ],
+      "aliases": [
+        "incalmo"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 148,
+      "notes": "Research prototype with C2-style server API."
+    },
+    {
+      "id": "hacksynth",
+      "name": "HackSynth",
+      "repo": "https://github.com/aielte-research/HackSynth",
+      "tier": "B",
+      "family": [
+        "research",
+        "planner-summarizer"
+      ],
+      "aliases": [
+        "hacksynth"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 324,
+      "notes": "Planner + Summarizer research framework."
+    },
+    {
+      "id": "vulnbot",
+      "name": "VulnBot",
+      "repo": "https://github.com/KHenryAegis/VulnBot",
+      "tier": "B",
+      "family": [
+        "research",
+        "multi-agent"
+      ],
+      "aliases": [
+        "vulnbot"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 236,
+      "notes": "Multi-agent autonomous pentest research framework."
+    },
+    {
+      "id": "neurosploit",
+      "name": "NeuroSploit",
+      "repo": "https://github.com/JoasASantos/NeuroSploit",
+      "tier": "B",
+      "family": [
+        "rust",
+        "agent"
+      ],
+      "aliases": [
+        "neurosploit"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 1500,
+      "notes": "Rust task orchestration, evidence review and retest reports."
+    },
+    {
+      "id": "zen-ai",
+      "name": "Zen-Ai-Pentest",
+      "repo": "https://github.com/SHAdd0WTAka/Zen-Ai-Pentest",
+      "tier": "B",
+      "family": [
+        "multi-agent",
+        "compliance"
+      ],
+      "aliases": [
+        "zen-ai-pentest"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 507,
+      "notes": "Multi-agent security testing and compliance reporting."
+    },
+    {
+      "id": "guardian-cli",
+      "name": "guardian-cli",
+      "repo": "https://github.com/zakirkun/guardian-cli",
+      "tier": "B",
+      "family": [
+        "cli",
+        "gemini"
+      ],
+      "aliases": [
+        "guardian-cli"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 1900,
+      "notes": "Gemini/LangChain-driven security testing CLI."
+    },
+    {
+      "id": "autopentestx",
+      "name": "AutoPentestX",
+      "repo": "https://github.com/Gowtham-Darkseid/AutoPentestX",
+      "tier": "B",
+      "family": [
+        "automation",
+        "reporting"
+      ],
+      "aliases": [
+        "autopentestx"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 1600,
+      "notes": "Automated security testing and vulnerability reporting."
+    },
+    {
+      "id": "pentest-copilot",
+      "name": "pentest-copilot",
+      "repo": "https://github.com/bugbasesecurity/pentest-copilot",
+      "tier": "B",
+      "family": [
+        "browser-extension"
+      ],
+      "aliases": [
+        "pentest-copilot"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 1600,
+      "notes": "Browser-based authorized security testing assistant."
+    },
+    {
+      "id": "pentest-ai",
+      "name": "pentest-ai",
+      "repo": "https://github.com/0xSteph/pentest-ai",
+      "tier": "B",
+      "family": [
+        "cli",
+        "mcp"
+      ],
+      "aliases": [
+        "pentest-ai"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 1800,
+      "notes": "Integrated security tools, specialist agents and vulnerability verification."
+    },
+    {
+      "id": "pentest-ai-agents",
+      "name": "pentest-ai-agents",
+      "repo": "https://github.com/0xSteph/pentest-ai-agents",
+      "tier": "B",
+      "family": [
+        "claude-subagents"
+      ],
+      "aliases": [
+        "pentest-ai-agents"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 2500,
+      "notes": "Claude Code security research subagent collection."
+    },
+    {
+      "id": "eva",
+      "name": "EVA",
+      "repo": "https://github.com/ARCANGEL0/EVA",
+      "tier": "B",
+      "family": [
+        "assistant",
+        "multi-backend"
+      ],
+      "aliases": [
+        "eva"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 541,
+      "notes": "Multi-backend AI security testing assistant."
+    },
+    {
+      "id": "boxpwnr",
+      "name": "BoxPwnr",
+      "repo": "https://github.com/0ca/BoxPwnr",
+      "tier": "B",
+      "family": [
+        "benchmark",
+        "ctf"
+      ],
+      "aliases": [
+        "boxpwnr"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 471,
+      "notes": "HTB/TryHackMe/picoCTF/Cybench benchmark framework."
+    },
+    {
+      "id": "autopentest-drl",
+      "name": "AutoPentest-DRL",
+      "repo": "https://github.com/crond-jaist/AutoPentest-DRL",
+      "tier": "B",
+      "family": [
+        "research",
+        "reinforcement-learning"
+      ],
+      "aliases": [
+        "autopentest-drl"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 448,
+      "notes": "Deep reinforcement learning automated pentest research."
+    },
+    {
+      "id": "bugtraceai",
+      "name": "BugTraceAI",
+      "repo": "https://github.com/BugTraceAI/BugTraceAI",
+      "tier": "B",
+      "family": [
+        "web-suite",
+        "self-hosted"
+      ],
+      "aliases": [
+        "bugtraceai"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 389,
+      "notes": "Self-hosted Web security suite with CLI/WEB/API submodules."
+    },
+    {
+      "id": "redai",
+      "name": "redai",
+      "repo": "https://github.com/kpolley/redai",
+      "tier": "B",
+      "family": [
+        "verification",
+        "workbench"
+      ],
+      "aliases": [
+        "redai"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 356,
+      "notes": "Source discovery and runtime verification workbench."
+    },
+    {
+      "id": "seclab-taskflow",
+      "name": "seclab-taskflow-agent",
+      "repo": "https://github.com/GitHubSecurityLab/seclab-taskflow-agent",
+      "tier": "B",
+      "family": [
+        "agent-framework",
+        "codeql"
+      ],
+      "aliases": [
+        "seclab-taskflow-agent"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 287,
+      "notes": "YAML-driven multi-agent taskflow with CodeQL."
+    },
+    {
+      "id": "autoreteam",
+      "name": "AutoRedTeam-Orchestrator",
+      "repo": "https://github.com/Coff0xc/AutoRedTeam-Orchestrator",
+      "tier": "B",
+      "family": [
+        "mcp",
+        "audit"
+      ],
+      "aliases": [
+        "autoreteam"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 270,
+      "notes": "Local MCP/AI attack-surface audit with evidence gating."
+    },
+    {
+      "id": "ctf-agent",
+      "name": "ctf-agent",
+      "repo": "https://github.com/verialabs/ctf-agent",
+      "tier": "B",
+      "family": [
+        "ctf"
+      ],
+      "aliases": [
+        "ctf-agent"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 939,
+      "notes": "Autonomous CTF solver."
+    },
+    {
+      "id": "tinyctfer",
+      "name": "tinyctfer",
+      "repo": "https://github.com/chainreactors/tinyctfer",
+      "tier": "B",
+      "family": [
+        "ctf",
+        "intent-runtime"
+      ],
+      "aliases": [
+        "tinyctfer"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 174,
+      "notes": "antix intent runtime and meta-tool design."
+    },
+    {
+      "id": "ai-ops",
+      "name": "AI-OPS",
+      "repo": "https://github.com/antoninoLorenzo/AI-OPS",
+      "tier": "B",
+      "family": [
+        "assistant",
+        "open-llm"
+      ],
+      "aliases": [
+        "ai-ops"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 172,
+      "notes": "Open-source LLM security testing assistant."
+    },
+    {
+      "id": "cochise",
+      "name": "cochise",
+      "repo": "https://github.com/andreashappe/cochise",
+      "tier": "B",
+      "family": [
+        "ad",
+        "research"
+      ],
+      "aliases": [
+        "cochise"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 153,
+      "notes": "Autonomous assumed-breach AD pentest (TOSEM 2025)."
+    },
+    {
+      "id": "mapta",
+      "name": "mapta",
+      "repo": "https://github.com/arthurgervais/mapta",
+      "tier": "B",
+      "family": [
+        "research",
+        "multi-agent"
+      ],
+      "aliases": [
+        "mapta"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 136,
+      "notes": "Multi-agent web app security assessment and verification."
+    },
+    {
+      "id": "ai-vapt",
+      "name": "AI-VAPT",
+      "repo": "https://github.com/vikramrajkumarmajji/AI-VAPT",
+      "tier": "B",
+      "family": [
+        "vapt"
+      ],
+      "aliases": [
+        "ai-vapt"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 108,
+      "notes": "AI vulnerability assessment and penetration testing framework."
+    },
+    {
+      "id": "cyber-zero",
+      "name": "Cyber-Zero",
+      "repo": "https://github.com/amazon-science/Cyber-Zero",
+      "tier": "B",
+      "family": [
+        "research",
+        "training"
+      ],
+      "aliases": [
+        "cyber-zero"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 100,
+      "notes": "Archived cybersecurity agent training research."
+    },
+    {
+      "id": "sage",
+      "name": "Sage",
+      "repo": "https://github.com/MythicAgents/sage",
+      "tier": "B",
+      "family": [
+        "c2",
+        "mythic"
+      ],
+      "aliases": [
+        "sage"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 35,
+      "notes": "LLM operator inside Mythic C2."
+    },
+    {
+      "id": "echidna",
+      "name": "Echidna",
+      "repo": "https://github.com/Echidna-Pentest/Echidna",
+      "tier": "B",
+      "family": [
+        "c2",
+        "mythic"
+      ],
+      "aliases": [
+        "echidna"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 5,
+      "notes": "LLM operator inside Mythic C2."
+    },
+    {
+      "id": "virga",
+      "name": "virga",
+      "repo": "https://github.com/r74tech/virga",
+      "tier": "B",
+      "family": [
+        "c2",
+        "implant"
+      ],
+      "aliases": [
+        "virga"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "stars_snapshot": 8,
+      "notes": "Implant with embedded local model."
+    },
+    {
+      "id": "galact-artex-trace",
+      "name": "ARTEX-Trace",
+      "repo": "https://github.com/galact-byte/ARTEX-Trace",
+      "tier": "B",
+      "family": [
+        "artex-family"
+      ],
+      "aliases": [
+        "artex-trace"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "notes": "ARTEX fork listed in tracker."
+    },
+    {
+      "id": "jiwoochris-artex-global",
+      "name": "artex-global",
+      "repo": "https://github.com/jiwoochris/artex-global",
+      "tier": "B",
+      "family": [
+        "artex-family",
+        "localization"
+      ],
+      "aliases": [
+        "artex-global"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "notes": "ARTEX global/localized fork."
+    },
+    {
+      "id": "bdg9412-artex-ko-plus",
+      "name": "artex-ko-plus",
+      "repo": "https://github.com/bdg9412/artex-ko-plus",
+      "tier": "B",
+      "family": [
+        "artex-family",
+        "localization"
+      ],
+      "aliases": [
+        "artex-ko-plus"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "notes": "Korean ARTEX fork."
+    },
+    {
+      "id": "skilfoy-artex-english",
+      "name": "ARTEX-English",
+      "repo": "https://github.com/skilfoy/ARTEX-English",
+      "tier": "B",
+      "family": [
+        "artex-family",
+        "localization"
+      ],
+      "aliases": [
+        "artex-english"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "notes": "English ARTEX fork."
+    },
+    {
+      "id": "afogsheep-artex-zh",
+      "name": "artex-zh",
+      "repo": "https://github.com/AFOGSHEEP/artex-zh",
+      "tier": "B",
+      "family": [
+        "artex-family",
+        "localization"
+      ],
+      "aliases": [
+        "artex-zh"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "notes": "Chinese ARTEX fork."
+    },
+    {
+      "id": "ijlalhaider-artex",
+      "name": "ijlalhaider313/ARTEX",
+      "repo": "https://github.com/ijlalhaider313/ARTEX",
+      "tier": "B",
+      "family": [
+        "artex-family",
+        "secrets"
+      ],
+      "aliases": [
+        "ijlalhaider-artex"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "notes": "ARTEX fork with secret-scanning prompt recipe."
+    },
+    {
+      "id": "winezer0-aipen-artex",
+      "name": "AIPEN-ARTEX",
+      "repo": "https://github.com/winezer0/AIPEN-ARTEX",
+      "tier": "B",
+      "family": [
+        "artex-family"
+      ],
+      "aliases": [
+        "aipen-artex"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "notes": "ARTEX fork listed in tracker."
+    },
+    {
+      "id": "nemo-crypto-proofline",
+      "name": "proofline",
+      "repo": "https://github.com/nemo-crypto/proofline",
+      "tier": "B",
+      "family": [
+        "artex-family",
+        "verification"
+      ],
+      "aliases": [
+        "proofline"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "notes": "ARTEX-family fork with proof/verification emphasis."
+    },
+    {
+      "id": "elementalsouls-scopeweaver",
+      "name": "scopeweaver (elementalsouls)",
+      "repo": "https://github.com/elementalsouls/scopeweaver",
+      "tier": "B",
+      "family": [
+        "artex-family",
+        "localization"
+      ],
+      "aliases": [
+        "elementalsouls-scopeweaver"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "notes": "ScopeWeaver fork."
+    },
+    {
+      "id": "sharenjun-artex-main",
+      "name": "ARTEX-main",
+      "repo": "https://github.com/sharenjun/ARTEX-main",
+      "tier": "B",
+      "family": [
+        "artex-family"
+      ],
+      "aliases": [
+        "artex-main"
+      ],
+      "deep": false,
+      "include_branches": true,
+      "notes": "ARTEX fork listed in tracker."
+    }
+  ]
+}

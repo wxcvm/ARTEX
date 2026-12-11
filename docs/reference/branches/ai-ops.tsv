@@ -1,0 +1,4 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+dependabot/npm_and_yarn/cli/ink-8.0.0	1dc1c3bb5c19b908e3667945a7c4940c591461d3	2026-11-01T05:09:47Z	dependabot[bot]	dependabot	0	0	0		0	
+dev	640d734a1eb79584813062cc6817fdba97755352	2026-10-25T14:40:54+01:00	antoninoLorenzo	default	0	0	0		0	
+main	86c9e62d8c1fa7258cdaacee6c29fbd7a4b301d1	2026-12-04T13:39:39+01:00	Antonino Lorenzo	default	0	0	0		0	

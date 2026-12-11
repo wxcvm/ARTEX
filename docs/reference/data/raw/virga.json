@@ -1,0 +1,108 @@
+{
+  "id": "virga",
+  "name": "virga",
+  "repo_url": "https://github.com/r74tech/virga",
+  "tier": "B",
+  "family": [
+    "c2",
+    "implant"
+  ],
+  "aliases": [
+    "virga"
+  ],
+  "notes": "Implant with embedded local model.",
+  "stars_snapshot": 8,
+  "status": "ok",
+  "pinned_sha": "ee38989f1fc5844e74cde27a968611684477e2d0",
+  "default_branch": "develop",
+  "license": "MIT",
+  "license_path": "LICENSE",
+  "branches": [
+    {
+      "branch": "dependabot/go_modules/golang.org/x/sys-0.50.0",
+      "tip_sha": "63fc5c9e76d4d5687dc5706422654f1d05b42856",
+      "last_commit_at": "2026-11-16T06:50:28Z",
+      "author": "dependabot[bot]",
+      "category": "dependabot",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "metadata_only"
+    },
+    {
+      "branch": "develop",
+      "tip_sha": "ee38989f1fc5844e74cde27a968611684477e2d0",
+      "last_commit_at": "2026-12-07T06:58:47Z",
+      "author": "dependabot[bot]",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    },
+    {
+      "branch": "gh-pages",
+      "tip_sha": "3d51fea05c18a27194a4d08429d6719915a51dfc",
+      "last_commit_at": "2025-12-10T23:18:45Z",
+      "author": "r74tech",
+      "category": "other",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": true,
+      "detail_status": "unrelated"
+    }
+  ],
+  "branch_summary": {
+    "total": 3,
+    "dependabot": 1,
+    "default": 1,
+    "other": 1
+  },
+  "files": 373,
+  "bytes": 0,
+  "languages": {
+    ".go": 229,
+    ".tsx": 32,
+    ".ts": 31,
+    ".md": 20,
+    ".cast": 19,
+    "(none)": 8,
+    ".json": 7,
+    ".yml": 5,
+    ".yaml": 4,
+    ".css": 2,
+    ".lock": 2,
+    ".svg": 2
+  },
+  "top_dirs": [
+    "internal",
+    "web",
+    "docs",
+    ".",
+    "scripts",
+    "configs",
+    ".github",
+    "cmd",
+    "examples"
+  ],
+  "readme_head": "# Virga\n\nA modern Command & Control (C2) framework with local LLM embedded in beacon implants for autonomous post-exploitation. By running AI entirely on the compromised host, Virga minimizes C2 connections and enables agents to complete complex tasks independently with natural language instructions.\n\n## Legal Notice\n\n**WARNING**: This tool is intended exclusively for authorized security testing and research. Use of this software for attacking targets without prior mutual consent is illegal. It is the end user's responsibility to obey all applicable local, state, and federal laws. The developers assume no liability and are not responsible for any misuse or damage caused by this program.\n\n## Quick Start\n\n```bash\n# Clone the repository\ngit clone https://github.com/r74tech/virga.git\ncd virga\n\n# Build everything\nmake\n\n# Run server and CLI together\nmake run\n\n# Or run separately\nmake run-server  # Terminal 1\nmake run-cli     # Terminal 2\n```\n\n## Requirements\n\n- Go 1.24+\n- gcc\n- Make\n- mingw (for Windows cross-compilation)\n- bun (for web UI development, documentation)\n\n## Installation\n\n### Building from Source\n```bash\n# Build and run without installation\nmake deps\nmake download-llama-all\n\n# Build all components\nmake build\n```\n\n## Architecture\n\n```\nvirga/\n├── cmd/                   # Entry points\n│   ├── server/            # C2 server\n│   ├── cli/               # Command-line interface\n│   └── mcp-stdio/         # MCP STDIO server\n├── internal/              # Core implementation\n│   ├── server/            # Server logic\n│   ├── cli/               # CLI implementation\n│   ├── implant/           # Implant/agent code\n│   └── shared/            # Shared utilities\n├── web/                   # Web dashboard (React + Vite)\n├── docs/                  # Documentation (VitePress)\n├── examples/              # Extension examples\n├── configs/               # Configuration files\n└── scripts/               # Build and utility scripts\n```\n\n## Core Features\n\n### Server\n- Multi-protocol support (HTTP/HTTPS with AES-256-GCM encryption)\n- Session management with real-time monitoring\n- File transfer and remote command execution\n- TLS support with custom certificates\n\n### CLI\n- Interactive shell with command completion\n- Direct command execution mode (--exec)\n- Beacon/payload generation\n- Session interaction and management\n- File upload/download operations\n- Configurable output (quiet mode, color control)\n\n### Web Dashboard\n- Real-time session monitoring and management\n- Interactive command execution interface\n- Network topology visualization with Cytoscape\n\n### Implant/Beacon\n- Cross-platform support (Windows, Linux, macOS on x64/ARM64)\n- Embedded llama AI for autonomous operations (see [AI Features](docs/usage/ai-features.md))\n- In-memory database (MemDB) for data collection\n- Configurable sleep intervals with jitter\n- Environment detection and anti-debugging\n\n## Common Tasks\n\n### Building\n```bash\nmake                    # Build all components\nmake server            # Build server only\nmake cli               # Build CLI only\nmake clean             # Clean build artifacts\n```\n\n### Running\n```bash\nmake run               # Run server and CLI together\nmake run-server        # Run server only\nmake run-cli           # Run CLI only\nmake run-local         # Run without installation\nmake kill-ports        # Kill processes on default ports\n```\n\n### Development\n```bash\nmake dev               # Hot reload mode (requires entr)\n```\n\n### Web UI Development\n```bash\ncd web\nbun install            # Install dependencies\nbun run dev            # Start development server\nbun run build          # Build for production\n```\n\n### Documentation\n```bash\ncd docs\nbun install            # Install dependencies\nbun run docs:dev       # Start documentation server\nbun run docs:build     # Build documentation\n```\n\n### Installation\n```bash\nmake install           # Install to system (may need sudo)\nmake install-user      # Install to ~/.local/bin\nmake uninstall         # Remove installation\n```\n\n## Configuration\n\n### Server Configuration\n\nFor example configuration, see `configs/server.yaml`.\n\n### Environment Variables\n```bash\n# Server\nSERVER_PORT=9000 make run-server\nSERVER_CONFIG=my-config.yaml make run-server\n\n# CLI\nCLI_HOST=192.168.1.100 make run-cli\nCLI_PORT=9000 make run-cli\nCLI_ARGS=\"--log-level off --no-color\" make run-cli\n\n# Installation\nINSTALL_DIR=/custom/path make install\n```\n\n### CLI Options\n```bash\n# Output control\nvirga-cli --quiet                    # Minimal output\nvirga-cli --no-color                 # Disable colors\nvirga-cli --log-level off            # Disable logging\n\n# Debug mode\nvirga-cli --debug                    # Enable debug output\nVIRGA_CLI_LOG_LEVEL=debug virga-cli  # Via environment variable\n\n# Connection options\nvirga-cli --host 192.168.1.100 --port 9000\nvirga-cli --config custom-config.yaml\n```\n\n## MCP Inspector\n\nFor MCP development and debugging (optional):\n\n```bash\n# Run MCP inspector (uses bunx, no installation needed)\nbun mcp:inspect\n```\n\n## Contributing\n\n1. Fork the repository\n2. Create your feature branch (`git checkout -b feature/amazing-feature`)\n3. Commit your changes using conventional commits\n4. Open a Pull Request\n\n## Security\n\n- All communications use TLS encryption\n- Authentication tokens are never stored on disk\n- Input validation on all user inputs\n- Regular security audits with Trivy and Gosec\n\nFor security issues, please email r74tech@proton.me instead of using issue tracker.\n\n## License\n\nThis project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.\n\n## Acknowledgments\n\n- [Qitmeer/llama.go](https://github.com/Qitmeer/llama.go) for Go bindings to llama.cpp\n- Cobalt Strike for BOF format inspiration\n- The Go community for excellent libraries and tools\n- Security researchers for valuable feedback and contributions\n",
+  "fetched_at": "2026-12-11T10:08:18+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\r74tech__virga.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}

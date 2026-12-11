@@ -1,0 +1,20 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+artex-dev	3d8b033573c3110657a25218773f501957d79ea1	2026-12-11T10:01:43+08:00	eric.sy.wu	other	138	5	421	server,"dev_docs,db,web,agent,runner,tools,sandbox	5	docs(core): 归档未完成文档 / docs(security): 记录沙箱镜像更新结果
+artex-native-backup	828814c0dc43ebbccf91b999243a11a1839f2128	2026-11-14T02:06:57+08:00	eric.sy.wu	other	2	160	1	.	0	docs(core): 更新备份分支开发线名称 / docs(core): 标注原生源码备份分支
+dependabot/docker/python-3.15-slim-bookworm	7a4d95acb2a07c9e628dc912d2553384558a4fe2	2026-12-02T11:57:19Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/github_actions/actions/download-artifact-8.0.2	bfa55716da05d3031debe28b548039e44b0dfdf0	2026-11-13T17:59:40Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/github_actions/actions/setup-go-7.1.0	4ce55d9cb0382263b59e37da12657a0172125ba7	2026-12-02T11:57:30Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/github_actions/actions/setup-node-7.1.0	c783172d4de823d4eacfa26010e9c6dfc3187c95	2026-11-13T17:59:33Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/github_actions/docker/login-action-4.8.0	ae9ad27ebac7b05d5609530761448016485a018e	2026-11-13T17:59:27Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/github_actions/softprops/action-gh-release-3.0.4	72d1603b1594e21d76546656036228cf55edb12d	2026-11-13T17:59:21Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/go_modules/github.com/Autumn-27/norma-0.4.4	5a6b91efed4c04b482227eddac0cb55c9bf93efb	2026-12-02T13:20:52Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/go_modules/github.com/lqqyt2423/go-mitmproxy-1.9.5	711b69a11620da7d6fe017cd6b0f419cc6f43714	2026-12-04T13:06:15Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/go_modules/github.com/miekg/dns-1.1.73	b2f0ced3c4a3391e3d2ec207e3139f0dad7afdbd	2026-12-02T13:20:45Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/go_modules/golang.org/x/net-0.63.0	0316cdb0470f308fb34661a96f5a1d3d2804bb17	2026-12-04T13:06:10Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/go_modules/golang.org/x/text-0.44.0	edf10ccd62927ac7101792ae8f32b617d93efad6	2026-12-02T13:20:48Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/web/base-ui/react-1.9.0	5b6741ac385f77560764780daa1a1c14a24ae013	2026-11-13T18:00:20Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/web/geist-1.9.2	42ad45d36cae87d5a74c6e0b3be30fb169987865	2026-11-13T18:00:33Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/web/multi-c0fccdb74b	94942a68ec7f24e01c294df807c3b860410afd8f	2026-11-13T17:59:44Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/web/radix-ui-1.8.1	d0893451639173cbf931b0d7eea795a146043c3e	2026-11-13T18:00:10Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/web/typescript-7.0.2	683ed64e8146a07fca9d5aca128e8770b554be88	2026-11-26T11:54:53Z	dependabot[bot]	dependabot	0	0	0		0	
+main	1bc088e1a0edab7db58d6eaafa63c58dda3dfef6	2026-12-03T02:19:15+08:00	eric.sy.wu	default	0	0	0		0	

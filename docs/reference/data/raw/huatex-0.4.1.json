@@ -1,0 +1,40 @@
+{
+  "id": "huatex-0.4.1",
+  "name": "HuaTex 0.4.1",
+  "tier": "S",
+  "family": [
+    "artex-family",
+    "local-snapshot"
+  ],
+  "aliases": [
+    "huatex"
+  ],
+  "source_type": "local_snapshot",
+  "local_path": "D:\\渗透\\pkg-audit-20261209\\huatex\\huatex-0.4.1-windows-amd64",
+  "license": "AGPL-3.0",
+  "status": "ok",
+  "pinned_sha": "local:b928dcb4e11441c8df95c7bce25fd23a",
+  "default_branch": "",
+  "branches": [],
+  "branch_summary": {},
+  "files": 414,
+  "bytes": 244025406,
+  "languages": {
+    ".zst": 198509344,
+    ".exe": 37917696,
+    ".md": 5769373,
+    ".txt": 1369000,
+    ".py": 303722,
+    ".yaml": 62088,
+    "(none)": 36157,
+    ".json": 31341,
+    ".js": 24662,
+    ".bat": 1971,
+    ".key": 52
+  },
+  "top_dirs": [],
+  "readme_head": "",
+  "notes": "Local Windows build audited in D:/渗透/pkg-audit-20261209; binary-only evidence.",
+  "stars_snapshot": null,
+  "fetched_at": "2026-12-11T10:07:55+0800"
+}

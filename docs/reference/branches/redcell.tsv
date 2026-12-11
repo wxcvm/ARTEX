@@ -1,0 +1,35 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+chore/openrouter-catalog-sync	841c382de552a807f9e4e19a986e7fdb2b16a175	2026-12-09T19:40:28Z	martian56	other	1	0	1	packages	0	chore(catalog): sync OpenRouter models
+claude/compose-zero-setup	d6a2265a11e1e2060cd6f2f0dc219c7e170874f4	2026-08-15T11:32:11+04:00	martian56	other	1	2947	1	.	0	dist(compose): run with zero setup, no required .env
+claude/logo-remove-glow	967fad8c8ef55b3ee98a69e6d304b8a6617270cb	2026-08-13T22:23:19+04:00	martian56	other	1	2950	1	docs	0	docs: remove the glow effect from the logo mark
+dependabot/bun/eslint-10.16.0	c436220fb3b8f74e1c495a2532cf59baa0a1194b	2026-12-05T16:42:55Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/bun/eslint-plugin-react-hooks-7.1.1	17de4d7d2ad511a8a773d908664a7a28fb55a9d5	2026-11-30T19:43:33Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/bun/eslint/js-10.0.1	cf2bb94d24d712e931d209228e44d6030db67d95	2026-11-30T19:43:20Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/bun/globals-17.15.0	126caacaebe61b8a0165448399cd095fec31e679	2026-12-05T16:43:08Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/bun/js-minor-patch-e7c4401b67	b159017fb831a68f6af8297fa970a26771ff0a3e	2026-12-05T16:42:48Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/bun/jsdom-31.0.1	b00b8f55c9d141791bc092cc3acc062cb5156bff	2026-11-30T19:43:22Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/bun/multi-467026961e	fab133be7dbc6455fe40bcb3f679c2eefc4ccdb2	2026-11-30T19:43:29Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/bun/multi-75c0a8599d	8fb9e4d9c2fadff42d0dfb6752cac51d24f91a34	2026-11-30T19:43:30Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/bun/react-mosaic-component-7.2.1	4e99a6a8fd80ec84831eef26af0667f9b5c24d8a	2026-11-30T19:43:13Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/bun/react-router-dom-7.18.7	b008f521a567f42695451719472f4449300ebf01	2026-11-30T19:43:21Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/bun/testing-library/jest-dom-8.0.0	3db8452f8c2cd496d4601a67c2aad31527a3beb4	2026-11-30T19:43:17Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/bun/types/node-26.6.11	0756ecb51899399ce95b6a37e6d2b16967000df4	2026-12-05T16:43:13Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/bun/typescript-7.0.2	5183556d49f0c04b0af78474c045177915a43a76	2026-11-30T19:43:41Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/bun/vite-8.4.1	5924caa0614aefb635d163f34b89ff5bac09445c	2026-12-05T16:43:19Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/bun/vite-plugin-pwa-2.0.0	d900b1c26589eaf9844fe7ed686df852065fc9b9	2026-11-28T22:35:06Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/bun/vitejs/plugin-react-6.3.1	3a3369b76e7f32e9c9bd23d286bcdd0e39be58e7	2026-12-05T16:43:03Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/bun/vitest-5.1.2	f1877ccd087ac6aeccfc40f7aa392c71c02fc029	2026-11-30T19:43:41Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/bun/xterm/xterm-6.0.0	e1125e20051aefaf0033440510f203a4509c4de9	2026-11-30T19:43:33Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/github_actions/github-actions-8787bc6429	cef86273f757d62b2cb22ed2480b5c8274513a39	2026-12-05T16:42:43Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/cryptography-51.0.0	56e729457ded12ef4ace0e54f14dd43785217dd3	2026-12-05T16:47:12Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/psycopg-binary--gte-3.3.9	fe901c17fa9f073ace2493e4d024e9e6f84cea6b	2026-11-28T22:40:03Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/python-minor-patch-933d81588d	eb16030dd4d9c2673133e5e417263f0903ce5aed	2026-12-05T16:46:59Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/uvicorn-standard--gte-0.55.0	f8aeeefee4ca208d4a9969cac333ba208acb935e	2026-12-05T16:47:20Z	dependabot[bot]	dependabot	0	0	0		0	
+feat/orchestrator-context	9078438973fb472081baa2b68faa1d61b14d065a	2026-08-17T20:56:35+04:00	martian56	feature	4	2944	19	packages,apps	2	fix: address code review on the orchestrator-context PR / feat(web): engagement brief and assessment files on the New Session page
+feat/persistence-files-and-ux	3e47ab6b8af12d216fd9e42ea9d57058a3b0542c	2026-11-29T01:40:32+04:00	martian56	feature	0	15	0		0	[?]
+fix/241-242-243	b43fcda0e5f6f71ff91be66eb1974b19ffa21a85	2026-11-12T13:22:30+04:00	martian56	fix	2	42	10	apps,packages,.	2	chore(release): v0.12.18 (#241, #242, #243) / fix: scope guard LLM judge, elapsed timer, pill overflow (#241, #242, #243)
+fix/live-console-chat-and-terminals	f6d8b708d2a9147ba1c6aa5c9fa8b1b9eeac929b	2026-08-17T17:27:37+04:00	martian56	fix	3	2945	5	apps	2	test(api): require a real assistant reply, not just absence of the canned ack / fix(web): keep terminal scrollback across tab switches and panel moves
+fix/minio-quay-registry	79b539661e0b38868db7c8360ef6a0d4ab2ae3b2	2026-09-13T13:27:50+04:00	martian56	fix	1	102	2	.	0	fix: pull MinIO from quay.io instead of the removed Docker Hub image
+fix/scope-ip-lookup	8450f73e41b373d0f2d17aa757ed9e70c1e9fc84	2026-11-12T14:04:41+04:00	martian56	fix	2	41	6	apps,packages,.	1	chore(release): v0.12.19 / fix: scope guard allows IPs discovered in the attack surface
+main	8f5bc49eab32659125983195c60b58d46901493b	2026-12-03T10:42:56+04:00	github-actions[bot]	default	0	0	0		0	
+readme/star-history	5d193dddb4440906a78c102dd2745871069afa56	2026-11-18T14:09:33+04:00	Martian	other	1	40	1	.	0	Add star history chart to README

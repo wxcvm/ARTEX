@@ -1,0 +1,122 @@
+{
+  "id": "airecon",
+  "name": "AIRecon",
+  "repo_url": "https://github.com/pikpikcu/airecon",
+  "tier": "A",
+  "family": [
+    "network-kill-chain",
+    "kali"
+  ],
+  "aliases": [
+    "airecon"
+  ],
+  "notes": "Kali Docker sandbox, Caido proxy, gitleaks/trufflehog wired.",
+  "stars_snapshot": 1100,
+  "status": "ok",
+  "pinned_sha": "e5bb22b5089f21c73472461795abfe6b1f3f9b8f",
+  "default_branch": "main",
+  "license": "MIT",
+  "license_path": "LICENSE",
+  "branches": [
+    {
+      "branch": "airecon-openai",
+      "tip_sha": "020ac8dd8129c698873da5d7eb7a9f66a0476a34",
+      "last_commit_at": "2026-11-12T18:43:59-05:00",
+      "author": "pikpikcu",
+      "category": "other",
+      "ahead": 0,
+      "behind": 1,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "[?]",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "gh-pages",
+      "tip_sha": "992ff4b662e358d90782fba417a2817c38fb1d03",
+      "last_commit_at": "2026-11-12T23:49:38Z",
+      "author": "",
+      "category": "other",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": true,
+      "detail_status": "unrelated"
+    },
+    {
+      "branch": "main",
+      "tip_sha": "e5bb22b5089f21c73472461795abfe6b1f3f9b8f",
+      "last_commit_at": "2026-11-12T18:49:13-05:00",
+      "author": "PikPikcU",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    },
+    {
+      "branch": "pikpikcu/airecon",
+      "tip_sha": "b9539a99ad7adb82d9efbda166db9f423ba91185",
+      "last_commit_at": "2026-04-23T11:42:18-04:00",
+      "author": "pikpikcu",
+      "category": "other",
+      "ahead": 0,
+      "behind": 34,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "[?]",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    }
+  ],
+  "branch_summary": {
+    "total": 4,
+    "other": 3,
+    "default": 1
+  },
+  "files": 514,
+  "bytes": 0,
+  "languages": {
+    ".py": 302,
+    ".md": 155,
+    ".json": 24,
+    ".txt": 11,
+    ".yml": 5,
+    ".png": 5,
+    "(none)": 4,
+    ".sh": 3,
+    ".yaml": 1,
+    ".tcss": 1,
+    ".css": 1,
+    ".toml": 1
+  },
+  "top_dirs": [
+    "airecon",
+    "tests",
+    "docs",
+    ".",
+    ".github",
+    "images",
+    "examples",
+    "scripts"
+  ],
+  "readme_head": "<h1 align=\"center\">\n  <img src=\"images/logo.png\" alt=\"AIRecon\" width=\"200\">\n</h1>\n<h4 align=\"center\">AI-Powered Autonomous Penetration Testing Agent</h4>\n<p align=\"center\">\n  <a href=\"https://github.com/pikpikcu/airecon/releases\"><img src=\"https://img.shields.io/badge/version-v1.7.1--beta-green.svg\">\n  <a href=\"https://deepwiki.com/pikpikcu/airecon\"><img src=\"https://deepwiki.com/badge.svg\" alt=\"Ask DeepWiki\"></a>\n  <a href=\"https://pikpikcu.github.io/airecon/\"><img src=\"https://img.shields.io/badge/Docs-airecon-blue.svg\" alt=\"Docs\"></a>\n  <img src=\"https://img.shields.io/badge/language-python-green.svg\">\n  <img src=\"https://img.shields.io/badge/python-3.12%2B-blue.svg\">\n  <img src=\"https://img.shields.io/badge/LLM-OpenAI--compatible-orange.svg\">\n  <a href=\"https://github.com/pikpikcu/airecon/blob/master/LICENSE\">\n    <img src=\"https://img.shields.io/badge/LICENSE-MIT-red.svg\">\n  </a>\n</p>\n\nAIRecon is an autonomous penetration testing agent that drives any **OpenAI-compatible LLM gateway** (LiteLLM / vLLM / a hosted endpoint — or a local gateway proxying a local Ollama) with a **Kali Linux Docker sandbox**, native **Caido proxy integration**, a structured **RECON → ANALYSIS → EXPLOIT → REPORT pipeline**, and a real-time **Textual TUI**.\n\n> **Backend-agnostic by design.** Point AIRecon at a **local** gateway (LiteLLM / vLLM, or a gateway proxying a local Ollama) for **fully offline / private** operation, or at a **hosted** OpenAI/Anthropic/Gemini-compatible endpoint for maximum reasoning quality. Reasoning support is **auto-detected at runtime** — no per-model hardcoding.\n\n![Airecon](images/airecon.png)\n\n---\n\n## Sponsor\n\n<p align=\"center\">\n  <a href=\"https://www.swiftproxy.net/?ref=pikpikcu\">\n    <img src=\"images/swiftproxy.png\"\n         alt=\"Swiftproxy - Reliable Residential Proxies for Security Testing\"\n         width=\"800\">\n  </a>\n</p>\n\n### Swiftproxy – Reliable Residential Proxies for AI-Powered Web Research\n\n[Swiftproxy](https://www.swiftproxy.net/?ref=pikpikcu) provides **90M+ clean residential IPs across 220+ locations**, supporting HTTP(S)/SOCKS5, IP rotation, Sticky Sessions, and precise geo-targeting. It helps AI-powered research and reconnaissance workflows access websites reliably from different locations, making it suitable for web research, data collection, scraping, and location-based access.\n\n**Free testing is available, with 10% off using code `PROXY90`.**\n\n---\n\n## Why AIRecon?\n\nAIRecon talks to **one OpenAI-compatible gateway**, so you choose the trade-off — run a **local** model for privacy and zero API cost, or a **hosted** model for top reasoning quality. The same agent, pipeline, sandbox, and tooling work either way.\n\n| Feature | AIRecon |\n|---------|---------|\n| Backend | Any OpenAI-compatible gateway (LiteLLM / vLLM / hosted) |\n| Fully offline / no API keys | **Yes** — when using a local gateway (vLLM, or a gateway → local Ollama) |\n| Reasoning detection | **Automatic** at runtime (no model-name hardcoding) |\n| Caido integration | **Native** |\n| Scope guard + audit log | **Yes** — refuse out-of-scope targets, log every command |\n| Verified-only learning | **Yes** — the brain compounds proven findings, not noise |\n| Session resume (chat + tool calls) | **Yes** |\n| Local knowledge base | **~1.09M records** (optional) |\n\n- **Privacy when you want it** — with a local gateway, target intelligence, tool output, and reports never leave your machine.\n- **Caido Native** — built-in tools: list, replay, automate (`§FUZZ§`), findings, scope, sitemap, intercept.\n- **Full Stack** — Kali sandbox + browser automation + custom fuzzer + Schemathesis API fuzzing + Semgrep SAST.\n- **Skills Knowledge Base** — 57 built-in skill files, 289 keyword → skill auto-mappings. Extended by **[airecon-skills](https://github.com/pikpikcu/airecon-skills)** — a community skill library with 57 additional CLI-based playbooks for CTF, bug bounty, and pentesting.\n- **Local Security Knowledge Base** — Optional **[airecon-dataset](https://github.com/pikpikcu/airecon-dataset)** indexes ~1.09M security records (CVEs, red team techniques, CTF writeups, nuclei templates, bug bounty payloads) into local SQLite FTS5. The LLM calls `dataset_search` autonomously before attempting unfamiliar techniques — grounding its decisions in real indexed data.\n\n---\n\n## Pipeline\n\n```\nRECON → ANALYSIS → EXPLOIT → REPORT\n```\n\nEach phase has specific objectives, recommended tools, and automatic transition criteria. Phase enforcement is **soft** — the agent is guided but never blocked. Checkpoints run every 5 (phase eval), 10 (self-eval), and 15 (context compression) iterations.\n\n---\n\n## Memory & Learning (What It Actually Does)\n\nAIRecon does **not** fine-tune the LLM. Its \"learning\" is local, structured telemetry that guides tool choice and avoids repeating failed paths.\n\n**Local persistence (all on disk, no cloud):**\n- SQLite memory DB at `~/.airecon/memory/airecon.db` storing sessions, findings, patterns, target intel, tool usage, model performance, skill usage, and attack-chain discoveries.\n- Adaptive learning state at `~/.airecon/learning/global_learning.json` (tool performance stats, strategy patterns, observation log, distilled insights).\n- Per-target memory files under `~/.airecon/memory/by_target/` when persisted, containing endpoints, vulns, WAF bypasses, sensitive params, and auth endpoints.\n- Payload memory snapshots can be saved under `workspace/<target>/payload_memory.json` when session persistence runs.\n\n**How it affects behavior:**\n- On session start, memory context is injected (target intel, similar findings, learned patterns, tool reliability).\n- **Cold start:** with no learned history for the detected stack, AIRecon injects a knowledge brief from the static `tech_correlations` dataset — so datasets are used as the brain from iteration 1.\n- Every `intelligence_memory_recall_interval` iterations (default **4**), learned patterns / cold-start knowledge are re-injected based on detected tech; correlation runs every `intelligence_correlation_interval` (default 6).\n- **Verified-only learning:** only findings that were verified (or high-confidence) are persisted to the cross-session brain, so it compounds proven knowledge instead of false positives (`intelligence_learn_only_verified`, default on).\n- Adaptive tool ranking uses historical success/failure to order tools and suggest strategies; within-session learning starts after just `intelligence_adaptive_min_observations` (default 2) observations.\n- Payload memory (when enabled) skips payloads that repeatedly failed for the same target/param.\n\n---\n\n## Model Requirements\n\nAIRecon works with **any model your gateway exposes** (GPT, Claude, Gemini, Qwen, GLM, DeepSeek, local Ollama/vLLM models, …). Two capabilities matter:\n\n> **⚠️ Native tool/function calling is REQUIRED.** Without it the agent cannot run any tool (http_observe, execute, browser, Caido, …) and is non-functional. Keep `openai_supports_native_tools: true`.\n>\n> **Reasoning is auto-detected.** In `auto` mode AIRecon sends the OpenAI-standard `reasoning_effort` and, if the backend rejects it (HTTP 400 unsupported-parameter), strips it and remembers — so reasoning models think, plain models don't break. No model-name list to maintain.\n\nAIRecon supports two explicit wire protocols: `llm_provider: openai` (default,\n`/v1/chat/completions`) and `llm_provider: anthropic` (`/v1/messages`). Both use\n`openai_base_url`, `openai_model` and `openai_api_key`. For native Anthropic the\ndefault auth mode is `llm_anthropic_auth: x-api-key`; gateways requiring Bearer\nmust explicitly select `bearer` or `both`. See [configuration](docs/configuration.md).\n\n**Quality guidance (independent of provider):**\n- **Strong reasoning + tool calling** (e.g. GPT-5/o-series, Claude Sonnet/Opus 4.x, Gemini 2.5, Qwen3 ≥32B, DeepSeek-R) → reliable full recon pipelines.\n- **Mid models (8B–14B local)** → usable for simple tasks; expect more tool-call errors and hallucinations.\n- **<8B local** → not recommend",
+  "fetched_at": "2026-12-11T10:08:01+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\pikpikcu__airecon.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}

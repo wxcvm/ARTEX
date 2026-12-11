@@ -1,0 +1,123 @@
+{
+  "id": "jiwoochris-artex-global",
+  "name": "artex-global",
+  "repo_url": "https://github.com/jiwoochris/artex-global",
+  "tier": "B",
+  "family": [
+    "artex-family",
+    "localization"
+  ],
+  "aliases": [
+    "artex-global"
+  ],
+  "notes": "ARTEX global/localized fork.",
+  "stars_snapshot": null,
+  "status": "ok",
+  "pinned_sha": "06b36d7219244c5e2b6467394f60eca160c785cf",
+  "default_branch": "main",
+  "license": "AGPL-3.0",
+  "license_path": "LICENSE",
+  "branches": [
+    {
+      "branch": "feat/i18n-ko-default",
+      "tip_sha": "d4ec0a443fd255dc503e3ba005d73df4b749eb19",
+      "last_commit_at": "2026-10-11T03:43:22+09:00",
+      "author": "jiwoochris",
+      "category": "feature",
+      "ahead": 6,
+      "behind": 26,
+      "files_changed": 61,
+      "dirs_changed": [
+        "server",
+        "web",
+        "agent",
+        ".",
+        "config",
+        "intercept",
+        "cmd",
+        "notify"
+      ],
+      "commits_preview": [
+        "fix(i18n): 셀프 리뷰 반영 — 문구 비교 제거, 언어 캐시, 기본 경로 main 과 동일화",
+        "fix(docker): ARTEX_LANG 을 compose 로 컨테이너에 전달",
+        "fix(web): 런타임 intl 프로바이더에 timeZone 지정, biome check 정리",
+        "fix(i18n): 인증 오류 번역 누락과 표시 언어 설명 바로잡기",
+        "feat(i18n): 한국어 기본에 영어·중국어·스페인어 출력 전환 추가",
+        "docs(changelog): 관리자 계정 선점 취약점 제보자(Dangel) 표기"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "fix(i18n): 셀프 리뷰 반영 — 문구 비교 제거, 언어 캐시, 기본 경로 main 과 동일화 / fix(docker): ARTEX_LANG 을 compose 로 컨테이너에 전달",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "main",
+      "tip_sha": "06b36d7219244c5e2b6467394f60eca160c785cf",
+      "last_commit_at": "2026-11-20T00:55:08+09:00",
+      "author": "Chevy Phillip",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    }
+  ],
+  "branch_summary": {
+    "total": 2,
+    "feature": 1,
+    "default": 1
+  },
+  "files": 794,
+  "bytes": 0,
+  "languages": {
+    ".go": 392,
+    ".tsx": 155,
+    ".md": 56,
+    ".ts": 48,
+    ".json": 27,
+    ".yml": 25,
+    ".sh": 24,
+    ".png": 20,
+    ".py": 15,
+    "(none)": 10,
+    ".css": 5,
+    ".mjs": 4
+  },
+  "top_dirs": [
+    "web",
+    "server",
+    "db",
+    "detections",
+    "agent",
+    ".",
+    "notify",
+    "skills",
+    "screenshots",
+    ".github",
+    "sidequestion",
+    "intercept",
+    "traffic",
+    "selfupdate",
+    "docs",
+    "llmpool",
+    "llmrec",
+    "scripts",
+    "cmd",
+    "config",
+    "evidence",
+    "report",
+    "guard",
+    "mcphttp",
+    "enrich"
+  ],
+  "readme_head": "<div align=\"center\">\n\n# ARTEX — Global Edition\n\n**An autonomous penetration-testing system driven by LLM multi-agents** (Go backend + Next.js frontend)\n\nThe UI and generated output default to English, and **can be switched to Korean, Chinese, Spanish or Japanese in Settings (System → Settings → Display language).** Changing the language also changes the language of agent-generated reports, summaries and chat replies.\n\nEnglish · [한국어](README.ko.md) · [中文](README.zh.md) · [Español](README.es.md) · [日本語](README.ja.md)\n\n[![ci](https://github.com/jiwoochris/artex-global/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jiwoochris/artex-global/actions/workflows/ci.yml) [![detections](https://github.com/jiwoochris/artex-global/actions/workflows/detections.yml/badge.svg?branch=main)](https://github.com/jiwoochris/artex-global/actions/workflows/detections.yml) [![web](https://github.com/jiwoochris/artex-global/actions/workflows/web.yml/badge.svg?branch=main)](https://github.com/jiwoochris/artex-global/actions/workflows/web.yml) [![license: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)\n\n</div>\n\n---\n\n> ## 🚨 Security & misuse warning — read this first\n>\n> **This repository is published for use only within authorized environments, and only to build defensive and detection capabilities.**\n>\n> ARTEX is an autonomous offensive tool powerful enough to carry an attack from reconnaissance through intrusion to data exfiltration with little human involvement, so the harm from misuse is correspondingly large. In October 2026, several Korean news outlets reported that investigators had found indications the upstream ARTEX was used in personal-data breaches targeting Korean financial institutions; the related investigation is ongoing. This global edition is not published to help attackers. Its purpose is to help defenders understand how such autonomous AI attacks work and build the capability to detect and block them.\n>\n> - **Unauthorized use is a crime in itself.** Do not run any scanning, probing, or exploitation against systems you do not own or for which you lack explicit written authorization. In the Republic of Korea, unauthorized intrusion into an information and communications network violates the Network Act, and the Personal Information Protection Act also applies where personal data is involved.\n> - **Do not target live services or other parties' assets.** Verify only in learning, research, and locally isolated environments you own (deliberately vulnerable targets such as OWASP Juice Shop or DVWA).\n> - **Read it from a defender's point of view.** This repository also compiles defensive and detection material, such as detection signatures and hardening checklists, for autonomous AI attacks. → **[Defense & Detection Guide](docs/defense-en.md)** (also in [Korean](docs/defense-ko.md))\n>\n> If you do not agree to this warning and to the [usage restrictions and disclaimer](#license-and-disclaimer) below, do not download or use this repository.\n\n---\n\n> **This repository is a localized edition of the Chinese open-source project [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX) (AGPL-3.0 · upstream repository currently unreachable, checked 2026-10), adapted so that users and teams worldwide can adopt it as-is.** To preserve the agents' decision-making performance, the internal reasoning prompts are kept in the original language, and only the user-facing output (findings, summaries, reports, chat replies) is forced into the selected language (English by default). See [\"Why a global edition\"](#why-a-global-edition) below for the rationale.\n\nARTEX is a system in which several LLM-driven agents autonomously run a penetration test: they **break goals down on their own, execute real tools, and accumulate discovered assets and vulnerabilities into a graph** as they go. A single Go binary ships with the Next.js frontend embedded, and all data is stored in PostgreSQL.\n\n> **Note on this edition's language.** This fork makes the product usable in five languages — **English (default), Korean, Chinese, Spanish, and Japanese** — selectable in Settings. The user-facing output is forced into the selected language, while the agents' internal reasoning prompts are kept in the original language to preserve benchmarked performance. See [Configuration](#configuration) for how the output language is enforced by a small code-fixed directive.\n\n---\n\n## ⚠️ Read first — authorized use and legal notice\n\nARTEX may be used **only against targets you own or for which you have explicit written authorization.** Any scanning, probing, or exploitation beyond the authorized scope may itself be illegal.\n\n- In the Republic of Korea, intruding into or disrupting another party's information and communications network without authorization violates the **Act on Promotion of Information and Communications Network Utilization and Information Protection** (정보통신망법).\n- Personal data collected or exposed during a penetration test is subject to the Korean **Personal Information Protection Act** (개인정보보호법). Even with authorization, handle the access, retention, and deletion of personal data with care.\n- Wherever you are, comply with your own jurisdiction's laws on network security, data protection, and computer crime.\n- Use this for **learning, research, and verification in locally isolated environments.** Before targeting any live external system, secure written authorization and an agreed scope and time window.\n\nFull license terms, usage restrictions, and the disclaimer are in the [License and disclaimer](#license-and-disclaimer) section below. Using this tool constitutes your agreement to those terms.\n\n---\n\n## Why a global edition\n\nUpstream ARTEX has its prompts, UI, and documentation entirely in Chinese, which made it cumbersome for anyone who does not read Chinese to read the results and share them with a team. This edition aims to:\n\n- **Localize the output** — the findings, fact summaries, final reports, and chat replies that agents surface to a human are forced into the selected language (English by default; Korean, Chinese, Spanish, and Japanese selectable). Commands, payloads, code, URLs, and raw logs are needed for analysis and are left in their original form.\n- **Preserve performance** — the internal reasoning prompts (the behavioral instruction body) that drive the agents' judgment are **not** translated. Behavior benchmarked in the original language is kept intact, and only the output language is changed, avoiding the quality drift that translation introduces.\n- **State the legal boundaries** — the \"authorized scope only\" warning is stated clearly, together with Korea-specific notices on network and privacy law (the maintainers are based in Korea); the law of wherever you operate applies as well.\n- **Support diverse LLM stacks** — the LLM provider can be swapped from a frontier model to any OpenAI-compatible endpoint (domestic or open models). See [Configuration](#configuration).\n\n> The boundaries and design policy of this multilingual edition are documented in more detail in the repository's working notes. To make it easy to diff against the upstream repository, the original Chinese document is preserved as [`README.zh.md`](README.zh.md).\n\n---\n\n## Screenshots\n\nThe three screens below show the default English UI (switchable to Korean, Chinese, Spanish, and Japanese in Settings). The data comes from a local, isolated sandbox: every target is the fictional `acme.com` and private address ranges.\n\n<p align=\"center\">\n  <img src=\"screenshots/en/dashboard.png\" width=\"900\" alt=\"Dashboard overview\"><br>\n  <sub><b>Dashboard</b> — active tasks, confirmed findings, asset nodes, LLM token spend, and the activity feed on one screen.</sub>\n</p>\n\n<p align=\"center\">\n  <img src=\"screenshots/en/findings.png\" width=\"900\" alt=\"Findings list\"><br>\n  <sub><b>Findings</b> — results aggregated by severity, status, asset, and owning task, exportable to CSV.</sub><br>\n  <sub>Findin",
+  "fetched_at": "2026-12-11T10:08:18+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\jiwoochris__artex-global.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}

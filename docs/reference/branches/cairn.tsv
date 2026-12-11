@@ -1,0 +1,5 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+dev-0.3.0	add535abc89695ffac6761f8e3cc79be3926d59a	2026-06-30T15:06:49+08:00	淚笑	other	10	6	57	cairn,web,.github,.	5	Merge pull request #24 from ZacharyZcR/feat/user-auth-react / fix: resolve ruff lint errors in auth module
+feat/code-based-healthcheck	668d339d91ec51be66aef9395165b82f65533f0b	2026-07-16T02:13:19+08:00	leixiao	feature	0	2	0		0	[?]
+feat/local-execution-mode	233f5e8505b9b80de09fc031722a8e87209f3dd2	2026-07-16T01:28:42+08:00	leixiao	feature	0	4	0		0	[?]
+main	8e7e0ea67552383851dfcabfba0c4e9c8d007878	2026-09-07T23:22:56+08:00	leixiao	default	0	0	0		0	

@@ -1,0 +1,62 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+checkpoint/gh24-token-consumption-20261026	8f9c099dff5b48ae4bfd3826b97bd7bc02ce1c4b	2026-10-16T17:50:48+09:00	cskwork	experiment	8	171	58	agent,web,db,llmrec,server,.,docs,e2e	5	fix(llm): harden Claude 5.5 thinking and DeepSeek search config (#24) / docs(ko): fill the OpenAI bridge paragraph (stray placeholder) (#24)
+checkpoint/handoff-evidence-20261026	b99419127f70d068bd04e141502d96dca2c31534	2026-10-26T11:40:40+09:00	cskwork	experiment	2	125	11	handoff	0	docs: record successful GitHub-only checkpoint recovery / chore: preserve sanitized cross-PR continuation evidence
+checkpoint/legacy-ci-churn-20261026	f899be2f7a424e24847e46f25763bdfa91116989	2026-10-20T23:36:10+09:00	cskwork	experiment	1	147	1	.github	0	ci: run push checks on main only and cancel superseded runs
+checkpoint/pr40-before-six-locales-20261025	568231fa0c1cdc1c5cac5f2712f9ee4bdd8b3c45	2026-10-25T11:44:33+09:00	cskwork	experiment	7	143	269	third_party,agent,server,.,docs,web,locale,adapters	5	fix(agent): preserve terminal receipts and model context limits / fix: close shutdown and verification gaps before integration
+checkpoint/pr40-resume-20261026	4c51a7d0cc0fa2568e894f90053f14fdbae0b498	2026-10-26T11:20:47+09:00	cskwork	experiment	0	131	0		0	[?]
+checkpoint/pr46-resume-20261026	afb82ed95df7448841c2ea3517281ca73fba6e82	2026-10-25T08:17:06+09:00	cskwork	experiment	1	143	1	.github	0	ci: cancel superseded checks while retaining dev verification
+chore/contrib-docs-usage-ci	b80ec6ea8ee7bf3164ebac73821d7e0510113259	2026-10-10T11:10:19+09:00	cskwork	other	15	236	83	landing,web,.,server,.github,docs,e2e,db	5	ci(e2e): create the embed directory on clean checkouts / release: prepare ScopeWeaver v0.2.0
+chore/gh-62-v0.9.0-notes	0f1f45407d4e8f1ece46b12966f55b8cc4a64670	2026-10-30T09:07:16+09:00	cskwork	other	0	72	0		0	[?]
+chore/v0.9.4-notes	7b491b0ba72459323ed079dffedd809f3cd661bc	2026-11-16T17:31:26+09:00	cskwork	other	0	54	0		0	[?]
+dev	1e8f6f7500798dba4bd67202abe72a922f3554a0	2026-12-09T08:55:09+09:00	Agentic-Worker	default	0	0	0		0	
+feat/agent-control-adapter	3f9b4180e4e828e9560758108ce22730aa76b3a5	2026-10-03T07:23:48+09:00	cskwork	feature	0	236	0		0	[?]
+feat/cheaper-inference-gateway	50feea2ec877567ca5e85c617496550bd86567a0	2026-11-18T09:19:02+09:00	Agentic-Worker	feature	0	38	0		0	[?]
+feat/gh-15-complete-locales	8520eb710496d55544ba205c28ebc8cd6ffee028	2026-10-25T10:42:42+09:00	cskwork	feature	0	141	0		0	[?]
+feat/gh-15-extensible-i18n	d065410644ef76f2bd30a7429bf1460619749c51	2026-10-13T23:33:10+09:00	cskwork	feature	49	236	182	landing,web,server,locale,.,e2e,agent,db	5	test(i18n): target the log filter by its textbox role / fix(i18n): preserve informational report labels
+feat/gh-49-opencode-sdk	7036d5b1b23bca4b82330f2e095e07cecd0cd80f	2026-10-29T04:02:58+09:00	cskwork	feature	0	99	0		0	[?]
+feat/landing-page	856db04a9734c6e9d49a1f14f46d944cc9e57680	2026-10-03T08:54:38+09:00	cskwork	feature	3	236	50	landing,.,.github,.impeccable,adapters,log,tools	1	feat: publish bilingual GitHub Pages landing page / release: prepare ScopeWeaver v0.1.0
+feat/ollama-native-flexible-providers	10ffa60c59af2cbe1a84698f2a95d95f7843a21f	2026-10-15T07:02:18+09:00	cskwork	feature	54	236	232	landing,server,web,locale,agent,.,e2e,db	5	fix(llm): select installed Ollama models and prepare v0.4.0 / feat(llm): support native Ollama alongside flexible cloud providers
+feat/ollama-zero-egress-hardening	22ec0cb9159e1f89c1dd0cdf650f249278a8769b	2026-10-15T22:52:39+09:00	cskwork	feature	59	236	251	server,landing,web,agent,locale,.,e2e,db	5	docs(release): prepare v0.5.0 notes / feat(llm): harden native Ollama scheduling and local policy
+fix/changelog-v0.8.0	aaa964ade1cccf5758fb293fa9d1d215afe1577e	2026-10-29T07:01:56+09:00	cskwork	fix	0	95	0		0	[?]
+fix/chat-pr-review	ae687087352bdc358552ffc645de9d3b094241dd	2026-10-17T07:32:09+09:00	cskwork	fix	78	236	427	server,web,agent,db,landing,locale,e2e,.	5	test(server): cancel fixtures after startup recovery / test(chat): verify superseded blank attempts separately
+fix/chat-selected-conversation-loading	059d74f3a72eab22a681b74ed0c4dc4f16595b99	2026-11-17T11:37:07+09:00	cskwork	fix	0	48	0		0	[?]
+fix/ci-churn	fbbe340fd15282d6cf24a6b03dcf687e28937866	2026-10-20T23:36:10+09:00	cskwork	fix	90	236	450	server,web,db,agent,landing,locale,e2e,.	5	ci: run push checks on main only and cancel superseded runs / Merge pull request #42 from erlendstromsvik/fix/company-scope-host
+fix/cli-discovered-runtime-bugs	0d490f82aa47e2e57e12d77a53be27b838209131	2026-10-17T15:42:29+09:00	cskwork	fix	84	236	440	server,web,agent,db,landing,locale,e2e,.	5	fix(runtime): preserve chat shutdown writes / Merge pull request #36 from cskwork/fix/release-runtime-patch
+fix/gh-108-report-integrity	1a37366695b414b06baa126e844c2ec17db04bc4	2026-11-18T09:19:02+09:00	Agentic-Worker	fix	0	38	0		0	[?]
+fix/gh-24-token-consumption	a0f5b2832ea91341fcb6299dd8f2646e1d344158	2026-10-16T17:50:48+09:00	cskwork	fix	73	236	317	server,agent,web,landing,locale,db,.,e2e	5	fix(llm): harden Claude 5.5 thinking and DeepSeek search config (#24) / docs(ko): fill the OpenAI bridge paragraph (stray placeholder) (#24)
+fix/gh-50-scope-enforcement	744b5831cc051834a3089b9e69af16130a716ace	2026-10-25T19:26:04+09:00	cskwork	fix	0	132	0		0	[?]
+fix/gh-53-retry-dialog	1eec57c1491138ccd297e27c63216e4eb658506d	2026-10-25T21:21:32+09:00	cskwork	fix	0	128	0		0	[?]
+fix/gh-53-verification-gates	586ee79e200d66126a6194d20eabddef3bf71eb0	2026-10-25T20:42:45+09:00	cskwork	fix	0	130	0		0	[?]
+fix/gh-62-delete-worker-output	58f2bda418fb986176d3a78c3c1ed7c8469d751f	2026-10-29T21:47:38+09:00	cskwork	fix	0	74	0		0	[?]
+fix/gh-62-v0.9.0-notes	0f1f45407d4e8f1ece46b12966f55b8cc4a64670	2026-10-30T09:07:16+09:00	cskwork	fix	0	72	0		0	[?]
+fix/gh-67-opencode-core-2.3.0	c1a6dee0bbf452c819325dfd1f9eda852123af0f	2026-11-16T10:00:07+09:00	cskwork	fix	0	64	0		0	[?]
+fix/gh-67-v0.9.2-notes	1fec8552337d9dd7c9cc7daf4e692ce42c3f7e25	2026-11-16T10:44:49+09:00	cskwork	fix	0	62	0		0	[?]
+fix/gh-67-zod-override	0ea257dc9fbdc4aba9aec623a15c3e89d67a489b	2026-11-16T13:19:01+09:00	cskwork	fix	0	59	0		0	[?]
+fix/gh-79-windows-postgres	3b687989d83e73c5d9649e81ffe4926e321c2487	2026-11-04T10:15:26+09:00	cskwork	fix	0	66	0		0	[?]
+fix/gh-94-chat-browser-flake	8fda77196038768395aaba8d60e778ef4086efd0	2026-11-16T16:20:56+09:00	cskwork	fix	0	56	0		0	[?]
+fix/gh-94-context-readiness	610168d31d3081cb8c7c3eeec1203bb277e07f9f	2026-11-17T10:34:45+09:00	cskwork	fix	0	50	0		0	[?]
+fix/gh-94-v0.9.4-notes	7b491b0ba72459323ed079dffedd809f3cd661bc	2026-11-16T17:31:26+09:00	cskwork	fix	0	54	0		0	[?]
+fix/glm-agent-contracts	9b047546edf15d782978cdb78287f15055a6eace	2026-10-18T08:40:10+09:00	cskwork	fix	89	236	459	server,agent,web,db,landing,locale,e2e,.	5	fix(agent): preload bounded trigger evidence / fix(chat): preserve inspector during initial load
+fix/handoff-20261026	b5c619d607cc120a1e027bc944eb58156884ee44	2026-10-26T08:39:39+09:00	cskwork	fix	0	126	0		0	[?]
+fix/handoff-portable-20261026	ebbf9719745225fa9f934a277f21106e91762fb1	2026-10-26T11:47:23+09:00	cskwork	fix	0	124	0		0	[?]
+fix/legacy-sdk-system-config-isolation	f2e4ffaa97f1288047b1c3bfde8d008f803807f0	2026-10-29T05:04:58+09:00	cskwork	fix	0	97	0		0	[?]
+fix/logsink-canceled-insert	4eab023be122696ca341ff919307acb25fa513ec	2026-11-17T13:15:14+09:00	cskwork	fix	0	45	0		0	[?]
+fix/next-security-16.4.5	99210bf4cd1de5d2268a8b068cf46294220d672e	2026-11-17T09:48:10+09:00	cskwork	fix	0	52	0		0	[?]
+fix/notice-manifest-read	eb0f154648f8012210776e44b0652cc19f9be35e	2026-10-11T10:16:24+09:00	cskwork	fix	33	236	113	landing,server,web,.,e2e,docs,.github,evidence	5	fix(release): read raw platform manifests / Merge pull request #11 from cskwork/fix/release-license-notices
+fix/posix-capacity-probe-261028	2ca77bc7c7218833d08cf43d17fae41dd78f2ec7	2026-10-28T22:18:02+09:00	cskwork	fix	2	123	1	.github	0	ci: include ARM64 macOS in capacity probes / ci: probe POSIX runner capacity without building
+fix/pr40-resume	1532b66e3b022c00f8b5a3fb4356c509f9a4377a	2026-10-26T20:39:15+09:00	cskwork	fix	0	108	0		0	[?]
+fix/provider-env-auth	d61b41a7fbd13fd709c236051865d326027938b8	2026-10-15T07:14:49+09:00	cskwork	fix	56	236	234	landing,server,web,agent,locale,.,e2e,db	5	fix(llm): preserve authenticated gateway credentials / Merge pull request #22 from cskwork/feat/ollama-native-flexible-providers
+fix/release-0.2.1-quality	b0554af9ad6cb177e1d2d7ff1745f413ad239c05	2026-10-11T09:34:40+09:00	cskwork	fix	29	236	105	landing,server,web,.,e2e,evidence,.github,docs	5	fix(release): harden Windows for v0.2.1 / Merge pull request #8 from xKeNcHii/xKeNcHii/upgrade-next-react
+fix/release-license-notices	d6effc075850e815e93c7c108fc8350c17f60ec8	2026-10-11T10:01:59+09:00	cskwork	fix	31	236	113	landing,server,web,.,e2e,docs,.github,evidence	5	fix(release): retain third-party notices / Merge pull request #10 from cskwork/fix/release-0.2.1-quality
+fix/release-notes-links	114227dad85b3a7505b8ed61f4cdbdba0de30a86	2026-10-10T11:37:45+09:00	cskwork	fix	17	236	83	landing,web,.,server,.github,docs,e2e,db	5	ci(release): pin changelog links to the tag and title releases from the changelog / Merge pull request #5 from cskwork/chore/contrib-docs-usage-ci
+fix/release-runtime-patch	8bc65806bb517f14b21666f1c396717221717a2a	2026-10-17T10:21:49+09:00	cskwork	fix	82	236	430	server,web,agent,db,landing,locale,e2e,.	5	fix(chat): normalize empty attachment manifests in queued edits / Merge pull request #34 from cskwork/fix/release-v0.6.0
+fix/release-v0.6.0	bb64d9cf96a609f90dc0a3bb257baf79ac75ffb1	2026-10-17T08:29:21+09:00	cskwork	fix	80	236	428	server,web,agent,db,landing,locale,e2e,.	5	docs(release): prepare v0.6.0 release notes / Merge pull request #32 from cskwork/fix/chat-pr-review
+fix/scope-integrity-hardening	8990040e9d2d189a694b3c25c2a05a4317d985d7	2026-10-29T06:42:21+09:00	cskwork	fix	0	93	0		0	[?]
+fix/v0.8.1-prep	ec3d903bd6c370d40d78c318a3fbbce6672356d3	2026-10-29T07:52:18+09:00	cskwork	fix	0	88	0		0	[?]
+fix/v0.9.5-notes	f4d10eeec981e16db95699e141e2bb8078543293	2026-11-17T14:50:23+09:00	cskwork	fix	0	43	0		0	[?]
+fix/v0.9.6-release-notes	c5884f380b1cd6a158ea4da84534bd62fe2fc4cb	2026-11-18T11:16:50+09:00	cskwork	fix	0	33	0		0	[?]
+fix/web-staged-checks	e470f364bed79fc2241e1333f798243aa57291ab	2026-11-18T08:50:06+09:00	cskwork	fix	0	41	0		0	[?]
+main	a4815b69f5ccdec57976e174d51b10554faa6894	2026-12-09T09:13:16+09:00	Agentic-Worker	default	0	0	0		0	
+recovery/gh49-original-snapshot	5e644d48cfeac120b05a43b2fbdeb54b507b8a8c	2026-10-25T21:45:19+09:00	cskwork	other	1	143	42	adapters,web,server,db,.,agent,docs,opencodesdk	5	feat(llm): add guarded OpenCode SDK bridge
+release/v0.3.0	208949cd5ff63533f83fdf0895b1fe4b7e357a83	2026-10-13T21:52:03+09:00	cskwork	release	0	0	0		0	
+release/v0.3.1	c846b1e1733ebbd1c67edc21970e5d0e77506826	2026-10-14T02:02:29+09:00	cskwork	release	0	0	0		0	

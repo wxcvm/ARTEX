@@ -1,0 +1,90 @@
+{
+  "id": "elementalsouls-scopeweaver",
+  "name": "scopeweaver (elementalsouls)",
+  "repo_url": "https://github.com/elementalsouls/scopeweaver",
+  "tier": "B",
+  "family": [
+    "artex-family",
+    "localization"
+  ],
+  "aliases": [
+    "elementalsouls-scopeweaver"
+  ],
+  "notes": "ScopeWeaver fork.",
+  "stars_snapshot": null,
+  "status": "ok",
+  "pinned_sha": "a89795a98f9817d9ee50fdb152230ecac397a523",
+  "default_branch": "main",
+  "license": "AGPL-3.0",
+  "license_path": "LICENSE",
+  "branches": [
+    {
+      "branch": "main",
+      "tip_sha": "a89795a98f9817d9ee50fdb152230ecac397a523",
+      "last_commit_at": "2026-10-30T10:08:35+09:00",
+      "author": "Agentic-Worker",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    }
+  ],
+  "branch_summary": {
+    "total": 1,
+    "default": 1
+  },
+  "files": 1440,
+  "bytes": 0,
+  "languages": {
+    ".go": 803,
+    ".md": 196,
+    ".tsx": 158,
+    ".ts": 62,
+    ".mjs": 44,
+    ".json": 37,
+    ".png": 29,
+    ".webp": 22,
+    "(none)": 16,
+    ".sh": 12,
+    ".js": 10,
+    ".yml": 7
+  },
+  "top_dirs": [
+    "web",
+    "third_party",
+    "server",
+    "docs",
+    "db",
+    "agent",
+    "locale",
+    "landing",
+    ".",
+    "adapters",
+    "notify",
+    "screenshots",
+    "e2e",
+    "skills",
+    "intercept",
+    "log",
+    "sidequestion",
+    "traffic",
+    "llmrec",
+    "evidence",
+    "chatstate",
+    ".github",
+    "report",
+    "selfupdate",
+    "config"
+  ],
+  "readme_head": "<div align=\"center\">\n\n# ScopeWeaver\n\nAn LLM multi-agent autonomous penetration-testing system (Go backend + Next.js frontend)\n\nEnglish · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [Español](README.es.md)\n\n</div>\n\n---\n\n> **About this project.** ScopeWeaver is a derivative of [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX),\n> rebranded and translated into English and Korean. It is built from upstream commit `160fe13`.\n\nModification date: **2026-10-02**. See [provenance and changes](docs/PROVENANCE.md); this is not a release tag.\n\n[Verification status and known limitations](docs/VERIFICATION.md).\n\n> The code and architecture originate in ARTEX. This standalone derivative changes the product\n> name, English/Korean interface and messages, documentation, and distribution targets. See [Provenance and changes](#provenance-and-changes)\n> for the full list of what differs from upstream, and [License and disclaimer](#license-and-disclaimer)\n> for the terms, which are unchanged (AGPL-3.0).\n>\n> **Authorization.** This is a security-testing tool. Use it only against systems you own or are\n> explicitly authorized to test. The upstream usage restrictions still apply — read them below.\n\n---\n\n## Language\n\nEnglish is the default. Select English, Korean, Simplified Chinese (`zh-Hans`), Traditional Chinese\n(`zh-Hant`), Japanese (`ja`) or Spanish (`es`) in the interface.\nBare `zh`, `zh-CN` and `zh-SG` resolve to Simplified Chinese; explicit Hans tags keep their script even\nwith a Traditional region. `zh-TW`, `zh-HK` and `zh-MO` select Traditional Chinese;\nexplicit Hant tags keep their script even with a Simplified region. Japanese and Spanish regional\ntags resolve to `ja` and `es`. Unsupported languages fall through to the next preference. See the\n[contributor locale guide](web/src/i18n/README.md). The server's durable default is\n`language` in system settings; `SCOPEWEAVER_LANGUAGE` (or `ARTEX_LANGUAGE`) supplies the environment\nfallback. Operating-system `LANG` does not select the application language.\n\nRequests prefer `lang`, then supported `Accept-Language` preferences, then the `scopeweaver_locale`\ncookie, then the server default. New HTTP-created tasks retain their language across queues and\nrestarts; older tasks without saved language use the server default. Built-in agent guidance and\noutput instructions use the run language; user-edited templates and stored evidence remain intact.\nReport/CSV/ZIP labels use the export request's language. [Full documentation](docs/README.md) and\n[Korean references](docs/ko/README.md) include the bundled skill guidance.\n\nStandalone penetration-testing conversations save confirmed findings directly to the Findings\npage under the unassigned-task group. Each conversation keeps its own finding history across\nturns without starting a task. Missing or invalid prompts for Auto, Penetration testing, Report\nwriter, and Finding retest fall back to their role defaults; render failures appear in backend logs.\n\n## Screenshots\n\nThese captures show ScopeWeaver's English interface with the included fictional demo data.\nThey do not represent scans of live targets. See the [Korean screenshots](README.ko.md#스크린샷)\nand [mobile view](screenshots/en/mobile.png).\n\n| Dashboard | Tasks |\n| :---: | :---: |\n| ![English dashboard](screenshots/en/dashboard.png) | ![English task list](screenshots/en/tasks.png) |\n| Findings | Settings |\n| ![English findings](screenshots/en/findings.png) | ![English settings](screenshots/en/settings.png) |\n\nOriginal Chinese screenshots remain in [the screenshots directory](screenshots), credited to\n[upstream ARTEX](https://github.com/Autumn-27/ARTEX/tree/160fe13c243be361eeac5408c40a96e824fa842c/screenshots).\n\n---\n\n## Test scope and asset rules\n\nCompany/task scope is the declared test scope: prompt-level guidance plus an asset-recording\nand coverage filter, not a network boundary. To block out-of-scope tool calls such as WebFetch\nor Bash, configure **Interception rules**. No such rules are configured by default beyond the\nbuilt-in destructive-command rules. A real network boundary requires egress control outside\nScopeWeaver, such as a firewall or an enforced proxy.\n\nAsset allow/block rules gate recording (`insert_assets`, `add_intent` and agent scope writes),\nnot network calls. Edit task rules in **Task → Overview** and global block rules in\n**System → Intercept → Assets**. Task rules apply only inside a task; standalone chat uses\nglobal block rules only. Blocks take precedence over allows.\n\n**Domain (partial)** (`fuzzy_domain`) matches whole labels. Block rules match labels anywhere:\n`.gov` matches `x.gov` and `x.gov.uk`, not `a.government.com`. Allow rules match only the domain\nor its subdomains: `juice-shop.internal` allows `a.juice-shop.internal`, not\n`juice-shop.internal2` or `juice-shop.internal.attacker.com`. Existing rules may reject asset\ninserts that previously passed. Agent `add_task_scope` and worker automatic scope additions\nmust pass the current asset gate; rule-read errors reject the write or skip the addition.\nManual UI scope edits and pre-existing scope rows remain unchanged.\n\n## Approval records\n\nThe global \"Approval records\" view, the in-task \"Interception approval\" panel, and the approval\ncards shown inside conversations all expand to show full detail. The presentation follows the\n[approval-detail component from AegisHook](https://github.com/RuoJi6/AegisHook/blob/main/web/src/components/CallDetail.vue),\nreusing the upstream component and theme.\n\n## Asset sync (ScopeSentry)\n\nYou can sync asset data directly from [ScopeSentry](https://github.com/Autumn-27/ScopeSentry),\nwhich saves you from collecting the same data twice:\n\n- On the **Asset sync** page, enter your ScopeSentry address and API key to connect the data source.\n- Choose what to sync by **project** or by **task**, and pick the asset types (domain / subdomain /\n  IP / port / site / endpoint …).\n- Import in one click. Assets are merged into the company asset scope and go straight into the\n  asset graph for agents to explore.\n\n---\n\n## Installation\n\nRun only one active ScopeWeaver server per PostgreSQL database. Its data directory must also\nhave a single owner. Stop the previous server before starting a replacement; concurrent replicas\nsharing either resource are unsupported. Startup recovery treats unfinished chat work as\ninterrupted and reconciles unpublished transcript files before resuming queues.\n\n### GLM and other model providers\n\nThe **LLM → New** form includes GLM-5.3 configuration templates for Z.ai's General API and a\nseparately labeled Coding Plan reference. Add your own API key; template selection does not save,\nactivate, or contact a provider. Coding Plan use is restricted to officially supported tools, and\nScopeWeaver is not listed. See [provider setup and support limits](docs/llm-providers.md).\nTo reduce cloud token use, see [Controlling token use](docs/llm-providers.md#controlling-token-use).\n\nOptional **OpenCode SDK bridge** profiles support pinned `native` CLI/client **2.1.4** (default) and\n`legacy` SDK/CLI **1.19.4**, with a separate bridge token and `providerID/modelID`. ScopeWeaver's\nNorma runtime keeps host tools and approvals. Legacy preserves safe JSON structure, allowing benign\nwhitespace/escape normalization; it does not preserve original bytes and rejects unsafe integers. Both runtimes\nare unsupported on Windows. Prior runtime tests cover macOS arm64; Linux hosted CI results are pending.\nLocal-only LLM mode rejects this bridge because its downstream provider may be cloud-based. See\n[SDK setup, limits and downgrade preparation](docs/llm-providers.md#opencode-sdk-bridge);\nolder binaries cannot start with SDK profiles present.\n\nOptional **native Ollama** profiles run without an API key. Three templates cover Ollama on the same\nmachine, on the host from Docker, and the opt-in `docker compose --profile local-llm` service. Selecting one reads installed models and prefills one,",
+  "fetched_at": "2026-12-11T10:08:21+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\elementalsouls__scopeweaver.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}

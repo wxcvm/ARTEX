@@ -1,0 +1,58 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+core/2026-09-09-bac-evidence-guards	58d377358877fa2a179be84c02ecd8696101df7c	2026-09-13T09:49:22+08:00	cdxiaodong	other	0	0	0		0	
+docs/2026-09-02-usage-guide	bba2fdb930599bd4cc83f98b130f1ba8536b8098	2026-09-02T21:47:12+08:00	cdxiaodong	docs	0	0	0		0	
+docs/2026-09-04-changelog-roadmap	cffbe29f6f5cc1e9eb3e29a7b4ecaef04aaaa91f	2026-09-04T16:47:11+08:00	cdxiaodong	docs	0	0	0		0	
+docs/2026-09-04-v021-release-plan	eb8d982205fd5a25686e75bb6816e59301be6c47	2026-09-04T14:54:48+08:00	cdxiaodong	docs	0	0	0		0	
+docs/2026-09-05-pipeline-health	028a1a02f7e25395713ea197c1ebbd22eaca4719	2026-09-05T16:46:39+08:00	cdxiaodong	docs	0	0	0		0	
+docs/2026-09-10-outage-record	885fb71df20cfeccdff4c19f392da2c82ca82f88	2026-09-10T21:46:03+08:00	cdxiaodong	docs	0	0	0		0	
+docs/2026-09-17-phase5-roadmap	3554a0b13c0e5fb55a8f6ec9feb9bb4a4b170c78	2026-09-17T16:53:02+08:00	cdxiaodong	docs	0	0	0		0	
+docs/2026-09-29-changelog-5a	b9bd0e33e14f0280b9dc4db4ef3357aba018ebe5	2026-09-29T13:34:20+08:00	cdxiaodong	docs	0	0	0		0	
+docs/2026-09-30-status-record	946c24630eed596d65530efb1f61a9e534b16ea5	2026-09-30T17:59:04+08:00	cdxiaodong	docs	0	0	0		0	
+docs/2026-10-03-status	95344989272816ef09349a4142d1970343afaa25	2026-10-03T22:29:09+08:00	cdxiaodong	docs	0	0	0		0	
+docs/2026-10-09-c2-review-request	d9846ca1b226e980c9bbb220a1b82188cf2f2989	2026-10-09T13:46:28+08:00	cdxiaodong	docs	0	0	0		0	
+docs/2026-10-09-pace-policy	c7fb93878c7033890bc5ae6ad5eef8741e46a46e	2026-10-09T16:14:52+08:00	cdxiaodong	docs	0	0	0		0	
+feat/2026-08-12-iam-graph	90dbfd815919289d3402d311948fdf1cb8d4dad4	2026-08-12T15:08:15+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-15-parallel-verify	1bbdc877090fca05918e2eeeaea64ac664fbadd2	2026-08-15T13:59:01+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-16-verify-pipeline	0f74c2d26d32137e8dab989c119a4f634e79e960	2026-08-16T13:53:36+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-17-orchestrate	f093994ec1a92199c9926d55458ec99a282cc637	2026-08-17T17:28:44+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-19-autoprompt-wire	11a453b1e23336bc064e2dd3f39008e53acd0ace	2026-08-20T14:07:19+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-19-orchestrated-smoke	5b38b45705c751973af174cef24f33f552d903a7	2026-08-20T14:33:44+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-21-finding-fixture	f480cd39bde6f1478be05ab3676c44eda1b2893e	2026-08-22T20:05:47+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-21-scopeguard-fix	75f82c18829a9a0090bceb2174a68fdf706aeb90	2026-08-22T20:08:24+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-24-cloud-deps	87ab5e9bda1ff57d1e677ec62c2758cc2d4ec120	2026-08-25T00:33:38+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-24-release-v020	625464d37c8f5c34c30d31152aca6b4da165d835	2026-08-25T00:28:45+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-25-pi-providers	df95bc8c13aa94f53eb131a69350b00f2d45c900	2026-08-27T08:45:51+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-25-pi-smoke	f71512b61cfa28ee7f57b06953ff0f5a3fd6323d	2026-08-25T00:41:36+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-25-pi-tools	7bace4a0b7b8dcfd82c49d2ecf730a49ac72251d	2026-08-27T08:37:25+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-26-bench-backends	fdb02a9f9a24d2392ada1d7f43e0a20b6072aa31	2026-08-27T08:54:29+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-28-pi-docs-ci	efee94e12c8973269b7da584f4d944312b28a43c	2026-08-28T09:33:10+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-28-pi-orchestration	6d15bf033687ad3b993ab5cc08588ac21e583c6b	2026-08-28T09:53:35+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-28-pi-skills	e993d50e50013473a5426c98582ca0b66a02922c	2026-08-28T09:34:10+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-29-gitee-sync	39bfd7fb73faa4f8b5778229e31e18b6fa25265d	2026-08-30T15:02:29+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-29-model-routing	0fdde756d69ad442443921e3a81750f7498514ab	2026-08-29T17:44:55+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-29-model-routing-smoke-docs	4d76bd3c46582de3ae91f111018997c8955cb3da	2026-08-29T17:56:57+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-08-30-report-markdown	4d32d5ddb056b0ec791e9ba444a0d3e9654bc2a6	2026-08-30T14:57:45+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-09-01-ci-badge	7f31f33ffe581c3c2101cb2740d8a4bb781f07da	2026-09-01T10:26:41+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-09-07-bac-core	f9e3193e9d2195da3e9aef11c887197ef70304f6	2026-09-07T00:48:14+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-09-09-bac-evidence-input	accfd53af977fa1e48f076104ae1878a8747cf4e	2026-09-13T09:52:41+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-09-18-coverage-gate	dd700911637975363a733e4e452be85dfa6d0960	2026-09-18T16:39:56+08:00	cdxiaodong	feature	0	0	0		0	
+feat/2026-09-18-evidence-replay	38d8dcef564d58ed7c86cda24f12da77aee575f8	2026-09-18T21:49:32+08:00	cdxiaodong	feature	0	81	0		0	[?]
+feat/2026-09-18-model-dissent	3dd92a867533f1339bf3b1cad7481190525eb23e	2026-09-19T19:07:48+08:00	cdxiaodong	feature	0	76	0		0	[?]
+feat/2026-09-20-side-effect-gate	9e9a6870aef483dba1c4d5fc5d11efef2f448145	2026-09-20T10:12:40+08:00	cdxiaodong	feature	0	69	0		0	[?]
+feat/2026-09-29-patternlib	76837e1acbee20c83e15647857f9e029ab28326a	2026-09-29T01:44:36+08:00	cdxiaodong	feature	0	44	0		0	[?]
+feat/2026-10-01-scout	be9e7a1e698f2ec319a1dceacc448e3f9ce17914	2026-10-01T13:47:42+08:00	cdxiaodong	feature	0	33	0		0	[?]
+feat/2026-10-01-seed-gate	7fc7f3ac73e125df63ee303ac22ce8c927b52cb7	2026-10-01T23:20:50+08:00	cdxiaodong	feature	0	28	0		0	[?]
+feat/2026-10-05-patchdiff-parser	55ec03a5664b817b4805e803c17631c95d22a21b	2026-10-04T23:59:56+08:00	cdxiaodong	feature	0	20	0		0	[?]
+feat/2026-10-06-webpack-recon-skill	df005a1c483cea7e2a4fc649e7653ef069d72ff8	2026-10-06T20:11:57+08:00	cdxiaodong	feature	0	16	0		0	[?]
+feat/2026-10-09-predicate-distill	77b98aef6bb4d491c12d8d90c4d206f8c8905b8d	2026-10-09T00:35:19+08:00	cdxiaodong	feature	0	7	0		0	[?]
+fix/2026-08-15-scope-port-match	21cb28aad4b3a52987cff103610a6d937d877b44	2026-08-15T13:55:08+08:00	cdxiaodong	fix	0	0	0		0	
+fix/2026-09-02-pyright-zero	901ca83a23171fe1036cd5136459990f4621d23b	2026-09-02T15:33:49+08:00	cdxiaodong	fix	0	0	0		0	
+fix/2026-09-05-issue9-json-hardening	b7d4d69abcfaee08644b43945dd7b59c5b566c25	2026-09-05T16:53:14+08:00	cdxiaodong	fix	0	0	0		0	
+fix/2026-09-14-evidence-index-sort	42dc6b30b9eafd408e57ed4a7099cce0cc3cc0ad	2026-09-17T01:32:28+08:00	cdxiaodong	fix	0	0	0		0	
+fix/community-review-issues	665e3b9c34c50f5589e132311211ddd175aa6213	2026-09-03T00:31:21+08:00	cdxiaodong	fix	0	0	0		0	
+main	2e3f4f1c0c630264d8b6ed3f89d36aa5d900543c	2026-10-14T16:25:22+08:00	cdxiaodong	default	0	0	0		0	
+test/2026-08-29-vuln-tf-bench	99b6454909832f7bb5758f67bbcc772c1cd4ab23	2026-09-05T14:25:13+08:00	cdxiaodong	other	0	0	0		0	
+test/2026-09-04-release-gate	94676e83bf366ab9d1cd4ec47535d49aa24f4c01	2026-09-04T16:48:40+08:00	cdxiaodong	other	0	0	0		0	
+test/2026-09-09-report-trust-boundary	36e5f4cf9ca0a280450c5f97aa7576030e6baf6f	2026-09-13T09:56:14+08:00	cdxiaodong	other	0	0	0		0	
+test/2026-09-14-bac-chain-tests	cdf236a94297fcf368bdd3a234c27913c6a7a24a	2026-09-17T13:46:22+08:00	cdxiaodong	other	0	0	0		0	
+test/2026-09-23-phase5a-integration	76b219578e338d53e570efc7ed039dffd7ef4285	2026-09-23T14:52:23+08:00	cdxiaodong	other	0	52	0		0	[?]

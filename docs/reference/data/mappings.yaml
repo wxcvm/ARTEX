@@ -1,0 +1,352 @@
+- project: decepticon
+  external_mechanism: Bounty-hunter / blue-cell / quantum 系列分支
+  artx_module: agent/, intercept/, server/
+  current_implementation: planner + worker + retester + adversarial gate
+  gap: 领域专用 agent 编排与未合并实验能力
+  recommendation: design_ref
+  effort: M
+  license_risk: Apache-2.0
+  evidence: docs/reference/projects/decepticon.md
+- project: antifox
+  external_mechanism: 复现就地落库 + 每步关联真实流量包
+  artx_module: report/, db/finding_traffic.go, web/
+  current_implementation: finding evidence + traffic archive + DOCX 报告
+  gap: 利用链分步与流量包精确绑定
+  recommendation: adapter
+  effort: M
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/antifox.md
+- project: antifox
+  external_mechanism: 多用户 RBAC / token_version / 登录审计
+  artx_module: server/ 认证层
+  current_implementation: 单管理员 + 专用桥凭证
+  gap: 产品级多用户与权限矩阵
+  recommendation: ignore
+  effort: L
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/antifox.md
+- project: parrier
+  external_mechanism: Android / Frida / SSL unpinning / 流量捕获
+  artx_module: tools/, skills/
+  current_implementation: Web/内网工具为主，移动端能力有限
+  gap: 移动端证据链与 Frida 脚本库
+  recommendation: port_candidate
+  effort: L
+  license_risk: PolyForm-NC
+  evidence: docs/reference/projects/parrier.md
+- project: parrier
+  external_mechanism: Proof-first：Lead / Recon / Exploit / Validation / Reviewer 分层
+  artx_module: agent/
+  current_implementation: planner / worker / retester
+  gap: 显式验证角色与 no-proof-no-report 门
+  recommendation: design_ref
+  effort: M
+  license_risk: PolyForm-NC
+  evidence: docs/reference/projects/parrier.md
+- project: pentagi
+  external_mechanism: pgvector 三臂记忆（memory/guide/answer/code）
+  artx_module: knowledgeindex/, agent/, db/
+  current_implementation: 文档知识库 + 本地 embedding 索引
+  gap: 跨任务 agent 记忆与可检索经验
+  recommendation: design_ref
+  effort: L
+  license_risk: MIT
+  evidence: docs/reference/projects/pentagi.md
+- project: pentagi
+  external_mechanism: Execution Monitor / Adviser / Reflector 监督层
+  artx_module: agent/, server/engine.go
+  current_implementation: 任务生命周期与预算，缺少独立监督角色
+  gap: 运行中纠偏与反思
+  recommendation: design_ref
+  effort: M
+  license_risk: MIT
+  evidence: docs/reference/projects/pentagi.md
+- project: pojun
+  external_mechanism: 原生 C2 + Payload Lab + 会话台账
+  artx_module: c2/, session/, stage/
+  current_implementation: c2 manager / session / tunnel 已存在
+  gap: C2 UI、payload 生成与证据留痕
+  recommendation: port_candidate
+  effort: L
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/pojun.md
+- project: pojun
+  external_mechanism: 峰谷调度 + 断网/断电自动恢复
+  artx_module: server/engine.go, db/tasks.go
+  current_implementation: 任务生命周期与 deadline 冻结感知
+  gap: 成本调度与自动恢复策略
+  recommendation: design_ref
+  effort: M
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/pojun.md
+- project: scopeweaver
+  external_mechanism: 六语言本地化与上游对齐
+  artx_module: web/src/i18n/, server/
+  current_implementation: 现有 i18n 字典与中文文档
+  gap: 多语言覆盖与发布说明流程
+  recommendation: adapter
+  effort: S
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/scopeweaver.md
+- project: ruoji6-artex
+  external_mechanism: 只读复核 / 任务重开 / 截图设置 / finding 备注
+  artx_module: server/, agent/, web/
+  current_implementation: 任务模型与 finding 工作流已有
+  gap: 只读复核与若干 UX 增强
+  recommendation: design_ref
+  effort: S
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/ruoji6-artex.md
+- project: strix
+  external_mechanism: 动作审批判据与子 Agent 模型选择
+  artx_module: intercept/, llmpool/, agent/
+  current_implementation: guard/judge + llmpool 轮询
+  gap: 按动作风险分类与按角色选模型
+  recommendation: design_ref
+  effort: S
+  license_risk: Apache-2.0
+  evidence: docs/reference/projects/strix.md
+- project: shannon
+  external_mechanism: 源码分析→攻击路径→真实利用
+  artx_module: agent/, skills/, evidence/
+  current_implementation: 黑盒/流量证据为主，白盒源码分析有限
+  gap: 白盒 SAST 与利用验证融合
+  recommendation: design_ref
+  effort: L
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/shannon.md
+- project: cairn
+  external_mechanism: Fact / Intent / Hint 状态空间搜索
+  artx_module: db/exploration.go, agent/planner.go
+  current_implementation: 探索图 + intent 节点
+  gap: 通用搜索与动态 worker
+  recommendation: design_ref
+  effort: L
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/cairn.md
+- project: redamon
+  external_mechanism: RoE 强制 + append-only 审计 + 攻击面图
+  artx_module: guard/, db/assets.go, db/audit
+  current_implementation: scope/审批/资产图已有
+  gap: RoE 代码强制与不可变审计
+  recommendation: design_ref
+  effort: M
+  license_risk: MIT
+  evidence: docs/reference/projects/redamon.md
+- project: xalgorix
+  external_mechanism: 22 阶段方法论 + 独立 verifier 复打
+  artx_module: agent/, guard/, report/
+  current_implementation: planner/worker/retester + 证据复测
+  gap: 阶段 playbook 与二次利用验证
+  recommendation: adapter
+  effort: M
+  license_risk: Apache-2.0
+  evidence: docs/reference/projects/xalgorix.md
+- project: raptor
+  external_mechanism: 静态/二进制分析→PoC→补丁
+  artx_module: skills/, tools/
+  current_implementation: REA/Ghidra 与 skills 已接入
+  gap: 统一逆向分析流水线与 PoC 生成
+  recommendation: design_ref
+  effort: M
+  license_risk: MIT
+  evidence: docs/reference/projects/raptor.md
+- project: cyber-harness
+  external_mechanism: 一切皆 extension 的 harness 抽象
+  artx_module: agent/toolcatalog.go, mcpx/
+  current_implementation: 内置工具目录 + MCP 客户端
+  gap: 插件式扩展点与工具运行时隔离
+  recommendation: design_ref
+  effort: M
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/cyber-harness.md
+- project: cybermes
+  external_mechanism: 200+ 技能手册 + secret_scan + Go 工具链
+  artx_module: skills/, tools/, kbclient/
+  current_implementation: skills 目录 + 外部工具库
+  gap: 技能索引、secret 扫描与工具封装
+  recommendation: adapter
+  effort: M
+  license_risk: Apache-2.0
+  evidence: docs/reference/projects/cybermes.md
+- project: t3mp3st
+  external_mechanism: 复用本机编码 Agent 的多 Agent 框架
+  artx_module: agent/, skills/
+  current_implementation: 自有 agent loop
+  gap: 外部 coding agent 适配层
+  recommendation: design_ref
+  effort: M
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/t3mp3st.md
+- project: hexstrike
+  external_mechanism: MCP 工具桥（150+ 工具）
+  artx_module: mcphttp/, mcpx/, tools/
+  current_implementation: MCP 客户端 + 工具目录
+  gap: 大目录工具桥与调用约定
+  recommendation: design_ref
+  effort: S
+  license_risk: MIT
+  evidence: docs/reference/projects/hexstrike.md
+- project: agentzero
+  external_mechanism: 完整 Linux 工作区与桌面交互
+  artx_module: sandbox/
+  current_implementation: Docker/K8s 执行沙箱
+  gap: 交互式桌面与持久工作区
+  recommendation: design_ref
+  effort: L
+  license_risk: MIT
+  evidence: docs/reference/projects/agentzero.md
+- project: darkmoon
+  external_mechanism: 50 个专业 Agent 覆盖 Web/云/AD/CI-CD
+  artx_module: agent/
+  current_implementation: planner/worker + 多技能
+  gap: 按场景路由的 agent 角色库
+  recommendation: design_ref
+  effort: L
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/darkmoon.md
+- project: pentestgpt
+  external_mechanism: 阶段状态机 + XBOW benchmark
+  artx_module: scripts/benchmark/, agent/
+  current_implementation: L3 benchmark + 任务生命周期
+  gap: 阶段化评测与统一判分
+  recommendation: design_ref
+  effort: S
+  license_risk: MIT
+  evidence: docs/reference/projects/pentestgpt.md
+- project: hackingbuddy
+  external_mechanism: 最小研究框架与 50 行 Agent
+  artx_module: agent/
+  current_implementation: 完整多 agent 运行时
+  gap: 研究用最小内核与可复现实验
+  recommendation: design_ref
+  effort: S
+  license_risk: MIT
+  evidence: docs/reference/projects/hackingbuddy.md
+- project: huatex-0.4.1
+  external_mechanism: 知识库/技能/提示词资产包
+  artx_module: knowledge/, skills/, knowledge/prompts/
+  current_implementation: 28 个技能已并入，知识库另存
+  gap: 未吸收的提示词与知识条目
+  recommendation: adapter
+  effort: S
+  license_risk: NOASSERTION
+  evidence: docs/reference/projects/huatex-0.4.1.md
+- project: artex-0.4.8
+  external_mechanism: 离线许可证验签与 redteam 语料
+  artx_module: licensing/
+  current_implementation: licensing 保留不接线
+  gap: 离线验签与授权模型
+  recommendation: design_ref
+  effort: M
+  license_risk: NOASSERTION
+  evidence: docs/reference/projects/artex-0.4.8.md
+- project: strix
+  external_mechanism: counterevidence 三态 + coverage ledger
+  artx_module: agent/, guard/, evidence/
+  current_implementation: finding evidence + adversarial gate
+  gap: 反证字段与覆盖账本
+  recommendation: design_ref
+  effort: S
+  license_risk: Apache-2.0
+  evidence: docs/reference/projects/strix.md
+- project: shannon
+  external_mechanism: status=exploited + Proof Level 3+ 报告门；canonical report + sha256
+    manifest
+  artx_module: report/, db/finding_traffic.go
+  current_implementation: finding evidence + traffic binding
+  gap: 报告清单与不可抵赖性
+  recommendation: design_ref
+  effort: M
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/shannon.md
+- project: cairn
+  external_mechanism: Intent claim/heartbeat/conclude 协议 + 唯一 Dispatcher
+  artx_module: db/exploration.go, server/engine.go
+  current_implementation: intent CAS 与 exploration graph
+  gap: 显式心跳/结论状态机
+  recommendation: design_ref
+  effort: M
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/cairn.md
+- project: redamon
+  external_mechanism: ROE 三门（工具类别/阶段/预算）+ run credential + 进程回收
+  artx_module: guard/, intercept/, sandbox/
+  current_implementation: scope/approval/budget
+  gap: ROE 分阶段与运行凭据
+  recommendation: design_ref
+  effort: M
+  license_risk: MIT
+  evidence: docs/reference/projects/redamon.md
+- project: xalgorix
+  external_mechanism: hypothesis/evidence ledger + 独立 verifier 三标签
+  artx_module: agent/, guard/, report/
+  current_implementation: retester + adversarial gate
+  gap: 证据账本与验证标签
+  recommendation: adapter
+  effort: M
+  license_risk: Apache-2.0
+  evidence: docs/reference/projects/xalgorix.md
+- project: cyberstrike
+  external_mechanism: baseline→exploit→diff 三关 + evidence_request_ids
+  artx_module: traffic/, evidence/, report/
+  current_implementation: traffic archive + finding evidence
+  gap: 三关判定与证据 ID 强制
+  recommendation: adapter
+  effort: M
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/cyberstrike.md
+- project: scopeweaver
+  external_mechanism: 8 个外部 Agent 适配器（读默认/写显式）
+  artx_module: agent/, mcpx/
+  current_implementation: 内置工具目录 + MCP 客户端
+  gap: 外部 Agent 适配层与读写权限模型
+  recommendation: design_ref
+  effort: M
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/scopeweaver.md
+- project: ruoji6-artex
+  external_mechanism: MCP 服务端作用域令牌 + 来源白名单 + sandbox/gateway 分层
+  artx_module: mcpx/, server/, sandbox/
+  current_implementation: MCP 客户端与工具目录
+  gap: 服务端 MCP 与分层信任
+  recommendation: design_ref
+  effort: S
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/ruoji6-artex.md
+- project: artex-ymh
+  external_mechanism: session/tunnel/handoff/pending_scope/chainskel/honeydetect
+  artx_module: session/, tunnel/, stage/, recon/
+  current_implementation: 内网子系统已有同类包
+  gap: 完整作战链与状态机
+  recommendation: design_ref
+  effort: M
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/artex-ymh.md
+- project: wpsec-artex-pro
+  external_mechanism: 五节交付报告 + CVSS 4.0 + Burp 包 + 报告评测
+  artx_module: report/
+  current_implementation: Markdown/CSV/JSON/DOCX 报告
+  gap: 交付模板与评测
+  recommendation: adapter
+  effort: M
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/wpsec-artex-pro.md
+- project: artex-god
+  external_mechanism: FOFA collection + artex-auth-rce 后门检测 skill
+  artx_module: recon/, skills/
+  current_implementation: recon 与 skills 目录
+  gap: 测绘资产包与后门检测技能
+  recommendation: design_ref
+  effort: S
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/artex-god.md
+- project: forang
+  external_mechanism: Webshell 三协议 + C2 接口面
+  artx_module: session/, c2/
+  current_implementation: webshell 会话与 c2 manager
+  gap: 三协议适配与 C2 服务端
+  recommendation: design_ref
+  effort: M
+  license_risk: AGPL-3.0
+  evidence: docs/reference/projects/forang.md

@@ -1,0 +1,4 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+dependabot/go_modules/backend/go_modules-30a355ed0e	fec080e17990846359c732157b1435f99252b938	2026-11-13T23:40:47Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/frontend/npm_and_yarn-a633ac3130	7d1d6687cdbdfe49c5c9f1d710ab98f76eeb2dc1	2026-10-17T02:30:46Z	dependabot[bot]	dependabot	0	0	0		0	
+main	bfe9bf15a5748c71d265cad6c1ef8eab293ce98b	2026-12-05T18:16:54+03:00	Dmitry Ng	default	0	0	0		0	

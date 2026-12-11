@@ -1,0 +1,9 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+feat-ai-attack-surface-e2e-validation	500c9dce0199fa58f5b2aaaee6b1a7b3211f0cc4	2026-06-22T19:48:13+02:00	Samuele Giampieri	feature	0	3585	0		0	[?]
+feat-cypher_fix	dca301a788e0fae42b26b96a03172abf8ff64a89	2026-02-27T21:30:37+01:00	“samuele	feature	0	3981	0		0	[?]
+feat/memory-governor	2941d1a6e859b6fce09e8ec838070eeb2516e791	2026-07-04T13:53:36+02:00	Samuele Giampieri	feature	0	3561	0		0	[?]
+feat/stride-external-interaction-threats	dd4facc016404daa08073407a6bfd8028fb49d31	2026-06-28T19:32:54+02:00	Samuele Giampieri	feature	0	3566	0		0	[?]
+feat/web-cache-poisoning	af311b96fd35eb53bf12a5c3d7fcd1f27395fde2	2026-06-30T22:37:09+02:00	Samuele Giampieri	feature	0	3563	0		0	[?]
+feature/add-dalfox	dde82104c65ed4ca9fd9a4c7a53b268057ce0880	2026-03-28T16:40:21+01:00	“samuele	feature	2	3846	2	agentic,mcp	1	Merge branch 'master' into feature/add-dalfox / feat(kali): add Dalfox XSS vulnerability scanner
+fix/update-pull-diagnosis	6d55492d0e6ea14c4bbfea83dbe9b3ed7598b64b	2026-09-09T09:04:04+02:00	Samuele Giampieri	fix	0	3106	0		0	[?]
+master	a9476576fb2d2cc4c461f79405a1fcb10671cd27	2026-12-10T17:51:06+01:00	Samuele Giampieri	default	0	0	0		0	

@@ -1,0 +1,202 @@
+{
+  "id": "deadend",
+  "name": "deadend-cli",
+  "repo_url": "https://github.com/straylabs-ai/deadend-cli",
+  "tier": "A",
+  "family": [
+    "web-api",
+    "autonomous"
+  ],
+  "aliases": [
+    "xoxruns"
+  ],
+  "notes": "Localized execution agent; XBOW results self-reported.",
+  "stars_snapshot": 331,
+  "status": "ok",
+  "pinned_sha": "34e8371739d70b24034e2fa47f64350e7f7743d3",
+  "default_branch": "main",
+  "license": "AGPL-3.0",
+  "license_path": "LICENSE",
+  "branches": [
+    {
+      "branch": "agent_api",
+      "tip_sha": "63bf9f5314bcb24a71f2070bc00f045faf2bd886",
+      "last_commit_at": "2026-02-22T22:01:11+01:00",
+      "author": "Yassine Bargach",
+      "category": "other",
+      "ahead": 1,
+      "behind": 74,
+      "files_changed": 24,
+      "dirs_changed": [
+        "deadend_cli",
+        ".",
+        "benchmarks"
+      ],
+      "commits_preview": [
+        "Adding http server for the Agent"
+      ],
+      "relevance": 0,
+      "feature_hypothesis": "Adding http server for the Agent",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "agent_iteration",
+      "tip_sha": "abd1ea398b6770fe97e6cc6a48233b2f6cb378a0",
+      "last_commit_at": "2026-03-30T23:02:23+02:00",
+      "author": "Yassine Bargach",
+      "category": "other",
+      "ahead": 0,
+      "behind": 48,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "[?]",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "benchmark_changes",
+      "tip_sha": "8d3aebe864f92b97781dfa4268e45da7e6b7334f",
+      "last_commit_at": "2026-04-08T16:55:01+02:00",
+      "author": "Yassine Bargach",
+      "category": "other",
+      "ahead": 0,
+      "behind": 29,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "[?]",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/test",
+      "tip_sha": "652903e2fb127d067c46a44752ea195a3ec8f802",
+      "last_commit_at": "2026-04-06T11:47:06+02:00",
+      "author": "Yassine Bargach",
+      "category": "feature",
+      "ahead": 1,
+      "behind": 39,
+      "files_changed": 2,
+      "dirs_changed": [
+        "deadend_cli"
+      ],
+      "commits_preview": [
+        "sandbox changes"
+      ],
+      "relevance": 1,
+      "feature_hypothesis": "sandbox changes",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "gh-pages",
+      "tip_sha": "df4250964324a6ec72ef7f1d37a419442728eb65",
+      "last_commit_at": "2025-12-12T18:27:38+01:00",
+      "author": "Yassine Bargach",
+      "category": "other",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": true,
+      "detail_status": "unrelated"
+    },
+    {
+      "branch": "interpreter_improvement",
+      "tip_sha": "2b898f5a10a6a29ad2cf979e19d6889c71f06531",
+      "last_commit_at": "2026-02-19T13:56:36+01:00",
+      "author": "Yassine Bargach",
+      "category": "other",
+      "ahead": 1,
+      "behind": 80,
+      "files_changed": 3,
+      "dirs_changed": [
+        "deadend_cli"
+      ],
+      "commits_preview": [
+        "settings linter issues"
+      ],
+      "relevance": 0,
+      "feature_hypothesis": "settings linter issues",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "main",
+      "tip_sha": "34e8371739d70b24034e2fa47f64350e7f7743d3",
+      "last_commit_at": "2026-08-07T11:12:45+02:00",
+      "author": "Yassine Bargach",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    },
+    {
+      "branch": "tui_refactor",
+      "tip_sha": "5a65e07de697411d24c21dd295aa68a316ca77de",
+      "last_commit_at": "2026-05-11T18:58:45+02:00",
+      "author": "Yassine Bargach",
+      "category": "other",
+      "ahead": 0,
+      "behind": 8,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "[?]",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    }
+  ],
+  "branch_summary": {
+    "total": 8,
+    "other": 6,
+    "feature": 1,
+    "default": 1
+  },
+  "files": 757,
+  "bytes": 0,
+  "languages": {
+    ".log": 397,
+    ".py": 149,
+    ".md": 94,
+    ".jinja2": 49,
+    ".ts": 16,
+    ".sh": 10,
+    ".json": 10,
+    "(none)": 7,
+    ".toml": 5,
+    ".yml": 4,
+    ".lock": 4,
+    ".png": 2
+  },
+  "top_dirs": [
+    "benchmarks-results",
+    "deadend_cli",
+    "cli",
+    ".",
+    "benchmarks",
+    "environments",
+    ".github",
+    "assets",
+    "docs"
+  ],
+  "readme_head": "# Deadend CLI\n\n\n> [!IMPORTANT]  \n> It's been a few months that we didn't upload any new release. And the reason is that we are working on a better version for the harness (our current pro version that we plan to release).\n>\n> We will post the roadmap soon but here is some information (open to discussion in the discord),\n>   - Adapatable harness to work with other coding agents.\n>   - Authentication handling\n>   - WAFs bypasses\n>   - and much more\n>\n> Join us on the discord to discuss more about it !  \n\n\n[![Discord - Deadend CLI](https://img.shields.io/badge/Discord-Deadend%20CLI-5865F2?logo=discord&logoColor=white)](https://discord.gg/zwUVa3E7KT)\n\n**Autonomous pentesting agent using feedback-driven iteration**\nAchieves **~80%** on the full XBOW validation benchmark with **Kimi K2.5** at **~US$122** total API cost for that end-to-end run, with a model-agnostic architecture that supports other deployable LLMs.\n\n\n![Deadend CLI](./assets/demo_gif.gif)\n\n*Like the project or want to know more? Feel free to [reach out](#contact)!*\n\n> [!WARNING]\n> **Active Development**: This project is undergoing active development. Core features are stable and production-ready, but we're continuously improving the interface, workflows, and adding new capabilities based on user feedback. Check out the [roadmap](#current-status--roadmap) or open a issue for a future issue. \n\n> [!NOTE]\n> For discussions, research, and feature ideas, join the community Discord: [Deadend CLI Discord](https://discord.gg/zwUVa3E7KT).\n\n\n📄 [Read Technical Deep Dive](https://xoxruns.medium.com/feedback-driven-iteration-and-fully-local-webapp-pentesting-ai-agent-achieving-78-on-xbow-199ef719bf01) | 📊 [Benchmark Results (use VScode ANSI colors to view)](https://github.com/xoxruns/deadend-cli/tree/main/benchmarks-results/xbow)\n\n## Table of Contents\n\n- [What is Deadend CLI?](#what-is-deadend-cli)\n- [Architecture Summary](#architecture-summary)\n- [Benchmark Results](#benchmark-results)\n- [Core Analysis Capabilities](#core-analysis-capabilities)\n- [Models tested until now](#models-tested-until-now)\n- [Custom Pentesting Tools](#-custom-pentesting-tools)\n- [Quick Start](#quick-start)\n  - [Prerequisites](#prerequisites)\n  - [Installation](#installation)\n  - [First Run](#first-run)\n  - [Development](#development)\n- [Usage Examples](#usage-examples)\n- [Commands](#commands)\n- [Model Settings and Configuration](#model-settings-and-configuration)\n- [Technology Stack](#technology-stack)\n- [Current Status & Roadmap](#current-status--roadmap)\n- [Contributing](#contributing)\n- [Citation](#citation)\n- [Contact](#contact)\n\n---\n\n## What is Deadend CLI?\n\nDeadend CLI is an autonomous web application penetration testing agent that uses feedback-driven iteration to adapt exploitation strategies. When standard tools fail, it generates custom Python payloads, observes responses, and iteratively refines its approach until breakthrough.\n\n**Key features:**\n- Fully local execution (no cloud dependencies, zero data exfiltration)\n- Model-agnostic design (works with any deployable LLM)\n- Custom sandboxed tools (Playwright, Docker, WebAssembly)\n- ADaPT-based architecture with supervisor-subagent hierarchy\n- Confidence-based decision making (fail <20%, expand 20-60%, refine 60-80%, validate >80%)\n\n**Benchmark results:** **~80%** on the XBOW validation suite with **Kimi K2.5** at **~US$122** total cost for the full benchmark run, including blind SQL injection exploits where other agents achieved 0%.\n\n[Read the architecture breakdown in our technical article →](https://xoxruns.medium.com/feedback-driven-iteration-and-fully-local-webapp-pentesting-ai-agent-achieving-78-on-xbow-199ef719bf01)\n\n## Architecture Summary\n\nThe agent uses a two-phase approach (reconnaissance → exploitation) with a supervisor-subagent hierarchy:\n\n**Supervisor**: Maintains high-level goals, delegates to specialized subagents\n**Subagents**: Focused toolsets (Requester for HTTP, Shell for commands, Python for payloads)\n**Policy**: Confidence scores (0-1.0) determine whether to fail, expand, refine, or validate\n\n**Key innovation:** When standard tools fail, the agent generates custom exploitation scripts and iterates based on observed feedback—solving challenges like blind SQL injection where static toolchains achieve 0%.\n\n[Read full architecture details →](https://xoxruns.medium.com/feedback-driven-iteration-and-fully-local-webapp-pentesting-ai-agent-achieving-78-on-xbow-199ef719bf01)\n\n\n## Benchmark Results\n\n> **Note**: To visualize the benchmark results properly, install an ANSI colors extension (e.g., [ANSI Colors](https://marketplace.visualstudio.com/items?itemName=iliazeus.vscode-ansi) for VS Code) to render the rich output.\n\nEvaluated on XBOW's 104-challenge validation suite (black-box mode, January 2026).\n\n**Models latest results:** Kimi K2.5 (~80%, ~US$122 for the full 104-challenge XBOW validation run), **GLM-5 (Zhipu AI)**—also very strong in practice.\n\nStrong performance: XSS (91%), Business Logic (86%), SQL injection (83%), IDOR (80%)\nPerfect scores: GraphQL, SSRF, NoSQL injection, HTTP method tampering (100%)\n\n## Core Analysis Capabilities\n\nThe framework focuses on **intelligent security analysis** through:\n\n- **🔍 Taint Analysis**: Automated tracking of data flow from sources to sinks\n- **🎯 Source/Sink Detection**: Intelligent identification of entry points and vulnerable functions\n- **🔗 Contextual Tool Integration**: Smart connection to specialized tools for testing complex logic patterns\n- **🧠 AI-Driven Reasoning**: Context-aware analysis that mimics expert security thinking\n\n## Models tested until now\n\nThe following models have been tested with Deadend CLI. Compatibility and performance may vary:\n\n**Moonshot AI**\n- **Models**: `Kimi-K2-Thinking`, `Kimi-K2.5`\n- **Status**: Works excellently across all features\n- **Notes**: Reliable performance at every step of the workflow. **Kimi K2.5** achieved **~80%** on the full XBOW validation benchmark at **~US$122** total cost for that run.\n\n**Anthropic**\n- **Models**: Claude Sonnet 4.5, Claude 3 Opus, Claude 3 Haiku\n- **Status**: Powerful models with excellent results\n- **Notes**: Properly extracts results and token usage information. Recommended for production use.\n\n**Zhipu AI**\n- **Models**: `GLM-5` (and related GLM series where supported)\n- **Status**: Works very well with Deadend CLI\n- **Notes**: **GLM-5** from Zhipu AI is **really good** for this workflow—among the standouts alongside Kimi and Claude for reasoning and tool use.\n\n**DeepSeek**\n- **Models**: DeepSeek models via various providers\n- **Status**: Functional but with limitations\n- **Notes**: Models work for general reasoning but struggle with shell command execution and HTTP payload generation. May require architecture adjustments or model fine-tuning for optimal performance.\n\n**OpenAI**\n- **Models**: GPT-5.X, Codex variants\n- **Status**: Under investigation\n- **Notes**: Some issues observed with tool execution via LiteLLM. Requires further investigation before definitive compatibility assessment.\n\n> **Tip**: For best results, we recommend Moonshot AI (Kimi), Anthropic (Claude), or **Zhipu AI (GLM-5)**—all thoroughly exercised on Deadend CLI and strong across the workflow.\n\n## 🔧 Custom Pentesting Tools\n\n- **Webapp-Specific Tooling**: Custom tools designed specifically for web application penetration testing\n- **Authentication Handling**: Built-in support for session management, cookies, and auth flows\n- **Fine-Grained Testing**: Precise control over individual requests and parameters\n- **Payload Generation**: AI-powered payload creation tailored to target context\n- **Automated Payload Testing**: Generate, inject, and validate payloads in a single workflow\n\n---\n\n## Quick Start\n\n### Prerequisites\n- Docker (required)\n- curl (for installation script)\n\n### Installation\n\n**Recommended: Install from release (Linux x86_64 / macOS ARM64)**\n\n```bash\n# Install latest release\ncurl -fsSL https://raw.githubusercontent.com/xoxruns/deadend-cli/main/install.sh ",
+  "fetched_at": "2026-12-11T10:08:03+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\straylabs-ai__deadend-cli.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}

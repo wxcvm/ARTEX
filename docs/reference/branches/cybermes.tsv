@@ -1,0 +1,21 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+dependabot/go_modules/dev/go-dependencies-7003cf66ad	ae6825e09174b9a88216958ab26871d930b84958	2026-12-01T21:36:16Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/body-parser-2.4.0	de339a977606026c40b285f177dbb3cc02c0748f	2026-11-24T00:06:03Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/cross-spawn-7.1.2	33a1bb5ba03c692e5b19a0a47708689f65a55fc7	2026-12-02T00:15:47Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/fast-uri-3.1.9	1bc8a3498769e71855dbe58afd5a5ec46a8d8cb8	2026-11-24T00:05:44Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/hono-4.13.18	2ff4cb6900d63159dd6cf0da9927b1810af546c6	2026-11-13T09:05:00Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/hono/node-server-2.1.8	7f4dd79b55034ce51500c9b4b9f9520aebf2f922	2026-11-12T22:57:40Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/ip-address-10.7.6	8be84b9e5701fc1b4d017f07a9a0e44fa9078c5d	2026-11-24T02:05:21Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/multi-63fab8d36c	415d69433ced1dfdb825174037fde6ef51111def	2026-11-24T02:05:23Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/qs-6.17.1	b93c68b130c20eb6be6d13235c9d36e8a3fcfd4f	2026-11-24T00:05:52Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/tools/strix/strix/interface/viewer/frontend/vite-6.4.6	5c1df25b7467d848217a1f089b679e08d1279bc0	2026-11-24T02:06:07Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/npm_and_yarn/ws-8.23.1	eee842f0627556cb81dff992cbc1b1cfb876096c	2026-12-02T00:15:47Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/tools/strix/dev/strix-dependencies-c2566d71fa	175eaf5fb963b2169f9f96c5d1d5d5bfa3d6a389	2026-12-01T21:39:48Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/tools/strix/filelock-4.3.0	1dc1fcd2f0d5bf940b006d6a06f8bfd460ec6e37	2026-12-08T00:53:04Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/tools/strix/multidict-6.9.1	2d7648e01074e55184aab65ed107a3f171242aad	2026-11-24T02:06:02Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/tools/strix/pyjwt-2.15.0	2c34259aed7118840a616a95a163dde1ea01e311	2026-11-24T00:05:51Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/tools/strix/semver-3.1.3	070d0bc3f9cca6b3d6aa20a77dcc3b218f296a82	2026-12-01T23:19:19Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/tools/strix/setuptools-84.1.0	24eaa709623ceac2330653394627d4c4c7ed8888	2026-11-24T00:05:52Z	dependabot[bot]	dependabot	0	0	0		0	
+dependabot/uv/tools/strix/urllib3-2.8.0	be30c91e373c47541cb5550712c47107841137da	2026-11-24T02:05:47Z	dependabot[bot]	dependabot	0	0	0		0	
+dev	149b9a66752244bbb78926dcdc94dfc5b647ed80	2026-11-16T21:01:45+07:00	Zyrexnn	default	0	0	0		0	
+main	657b5b27947cc614cc4b2f3752efa86f58317099	2026-11-26T15:26:03+07:00	Zyrexnn	default	0	0	0		0	

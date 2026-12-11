@@ -1,0 +1,346 @@
+{
+  "id": "cyber-harness",
+  "name": "cyber-harness",
+  "repo_url": "https://github.com/chainreactors/cyber-harness",
+  "tier": "A",
+  "family": [
+    "harness"
+  ],
+  "aliases": [
+    "cyber-harness"
+  ],
+  "notes": "General security agent harness; single binary; AGPL.",
+  "stars_snapshot": 423,
+  "status": "ok",
+  "pinned_sha": "9b0d42a64c66070bdad3fcabd48fb125f2c87332",
+  "default_branch": "master",
+  "license": "AGPL-3.0",
+  "license_path": "LICENSE",
+  "branches": [
+    {
+      "branch": "RuoJi6/feat-skills-skill",
+      "tip_sha": "7fcbea4c164936f5e6096115a7b25b9b7d87c7c2",
+      "last_commit_at": "2026-11-25T19:26:48+08:00",
+      "author": "ji ruo",
+      "category": "feature",
+      "ahead": 1,
+      "behind": 9,
+      "files_changed": 31,
+      "dirs_changed": [
+        "exts",
+        "tools",
+        "cmd",
+        "docs",
+        "examples"
+      ],
+      "commits_preview": [
+        "feat(passive): 未配置测绘来源时不加载 passive 命令、文档与 skill"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "feat(passive): 未配置测绘来源时不加载 passive 命令、文档与 skill",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "dependabot/go_modules/all-go-dependencies-dcfd3c8b07",
+      "tip_sha": "aada6adadb5346198d65a8195494e0189bf129d7",
+      "last_commit_at": "2026-12-06T20:05:06Z",
+      "author": "dependabot[bot]",
+      "category": "dependabot",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "metadata_only"
+    },
+    {
+      "branch": "feat/curl-retry",
+      "tip_sha": "763042e1c24080d97883b0eda6a9e5f10051a666",
+      "last_commit_at": "2026-12-08T18:28:52+08:00",
+      "author": "何止",
+      "category": "feature",
+      "ahead": 1,
+      "behind": 6,
+      "files_changed": 6,
+      "dirs_changed": [
+        "tools",
+        "exts"
+      ],
+      "commits_preview": [
+        "feat(curl): support --retry, --retry-delay and --retry-max-time"
+      ],
+      "relevance": 3,
+      "feature_hypothesis": "feat(curl): support --retry, --retry-delay and --retry-max-time",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/deepseek-web-search-ext",
+      "tip_sha": "d97f702ec7c5d204198682d838289ecaf0f521a5",
+      "last_commit_at": "2026-11-17T19:38:05+08:00",
+      "author": "M09Ic",
+      "category": "feature",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "metadata_only"
+    },
+    {
+      "branch": "feat/gateway-config",
+      "tip_sha": "69b38e6f29750fe935fc200dcbfbed057cee0ace",
+      "last_commit_at": "2026-11-20T23:56:21+08:00",
+      "author": "M09Ic",
+      "category": "feature",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "metadata_only"
+    },
+    {
+      "branch": "feat/host-extension-points",
+      "tip_sha": "869648e65e32f160597f8ffa86b4982852ed9b6d",
+      "last_commit_at": "2026-12-10T04:13:44+08:00",
+      "author": "何止",
+      "category": "feature",
+      "ahead": 1,
+      "behind": 2,
+      "files_changed": 17,
+      "dirs_changed": [
+        "tools",
+        "core",
+        "pkg"
+      ],
+      "commits_preview": [
+        "feat: add host extension points for embedding the tool runtime"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "feat: add host extension points for embedding the tool runtime",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/playwright-drag-by",
+      "tip_sha": "8c6a46b3b99789c2a4dc87cf4de0abd34737036d",
+      "last_commit_at": "2026-12-08T18:00:14+08:00",
+      "author": "何止",
+      "category": "feature",
+      "ahead": 1,
+      "behind": 6,
+      "files_changed": 6,
+      "dirs_changed": [
+        "tools",
+        "exts"
+      ],
+      "commits_preview": [
+        "feat(playwright): add drag-by and bounding-box session commands"
+      ],
+      "relevance": 3,
+      "feature_hypothesis": "feat(playwright): add drag-by and bounding-box session commands",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "feat/relay-gateway",
+      "tip_sha": "aa82858f9a2b4a3a80c560c0cf0cfae7cb7b2027",
+      "last_commit_at": "2026-11-29T17:19:39+08:00",
+      "author": "ji ruo",
+      "category": "feature",
+      "ahead": 4,
+      "behind": 8,
+      "files_changed": 25,
+      "dirs_changed": [
+        "exts",
+        "tools",
+        "cmd",
+        ".",
+        "docs",
+        "pkg"
+      ],
+      "commits_preview": [
+        "fix(relay): satisfy nilerr in skill virtual reader",
+        "fix(relay): keep stored key in connection check like gateway save",
+        "fix(relay): harden connection check, CLI payload bounds, and skill error guidance",
+        "feat(relay): integrate Cyber Relay data-plane SDK and gateway-gated skill"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "fix(relay): satisfy nilerr in skill virtual reader / fix(relay): keep stored key in connection check like gateway save",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "fix/aopws-slow-link-keepalive",
+      "tip_sha": "26a0cd18b5a4068a806c6e34fe4e582982e937b4",
+      "last_commit_at": "2026-12-08T18:34:29+08:00",
+      "author": "何止",
+      "category": "fix",
+      "ahead": 1,
+      "behind": 6,
+      "files_changed": 2,
+      "dirs_changed": [
+        "pkg"
+      ],
+      "commits_preview": [
+        "fix(aopws): keep WebSocket streams alive on slow links"
+      ],
+      "relevance": 0,
+      "feature_hypothesis": "fix(aopws): keep WebSocket streams alive on slow links",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "fix/relay-skill-guardrails",
+      "tip_sha": "31e693018b728c23b82291b84ed16738957ef2f3",
+      "last_commit_at": "2026-12-05T19:00:36+08:00",
+      "author": "ji ruo",
+      "category": "fix",
+      "ahead": 2,
+      "behind": 7,
+      "files_changed": 4,
+      "dirs_changed": [
+        "exts"
+      ],
+      "commits_preview": [
+        "fix(relay): drop route_mode fanout from asset-search skill",
+        "fix(relay): scope web fetch to public research and stop on rejected proxy keys"
+      ],
+      "relevance": 2,
+      "feature_hypothesis": "fix(relay): drop route_mode fanout from asset-search skill / fix(relay): scope web fetch to public research and stop on rejected proxy keys",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "fix/relay-web-fetch-prompt",
+      "tip_sha": "7c6f866c5f4f08a44bb188c4e893264ae604294f",
+      "last_commit_at": "2026-12-07T00:53:38+08:00",
+      "author": "ji ruo",
+      "category": "fix",
+      "ahead": 1,
+      "behind": 6,
+      "files_changed": 2,
+      "dirs_changed": [
+        "exts"
+      ],
+      "commits_preview": [
+        "fix(relay): keep web fetch guidance in the skill entry, not only web.md"
+      ],
+      "relevance": 1,
+      "feature_hypothesis": "fix(relay): keep web fetch guidance in the skill entry, not only web.md",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "fix/scanner-workdir-and-capture",
+      "tip_sha": "1d2224d040217d301bf5392bca5288b33803a7ea",
+      "last_commit_at": "2026-12-08T19:45:47+08:00",
+      "author": "何止",
+      "category": "fix",
+      "ahead": 1,
+      "behind": 6,
+      "files_changed": 10,
+      "dirs_changed": [
+        "tools",
+        "exts"
+      ],
+      "commits_preview": [
+        "fix(tools): resolve scanner files per execution and record failed CONNECTs"
+      ],
+      "relevance": 5,
+      "feature_hypothesis": "fix(tools): resolve scanner files per execution and record failed CONNECTs",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "fix/terminal-drain-and-panic",
+      "tip_sha": "355f49d5c96b0941ce569d57b1b37c2a0158ac27",
+      "last_commit_at": "2026-12-08T18:31:10+08:00",
+      "author": "何止",
+      "category": "fix",
+      "ahead": 1,
+      "behind": 6,
+      "files_changed": 3,
+      "dirs_changed": [
+        "tools"
+      ],
+      "commits_preview": [
+        "fix(terminal): drain shell handlers and recover interpreter panics"
+      ],
+      "relevance": 1,
+      "feature_hypothesis": "fix(terminal): drain shell handlers and recover interpreter panics",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "master",
+      "tip_sha": "9b0d42a64c66070bdad3fcabd48fb125f2c87332",
+      "last_commit_at": "2026-12-10T05:07:04+08:00",
+      "author": "何止",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    }
+  ],
+  "branch_summary": {
+    "total": 14,
+    "feature": 7,
+    "dependabot": 1,
+    "fix": 5,
+    "default": 1
+  },
+  "files": 1626,
+  "bytes": 0,
+  "languages": {
+    ".go": 1142,
+    ".ts": 141,
+    ".md": 90,
+    ".tsx": 65,
+    ".yaml": 31,
+    ".html": 20,
+    ".py": 19,
+    ".bin": 19,
+    ".proto": 18,
+    ".golden": 12,
+    "(none)": 11,
+    ".json": 11
+  },
+  "top_dirs": [
+    "exts",
+    "tools",
+    "pkg",
+    "web",
+    "agent",
+    "cmd",
+    "core",
+    "aop",
+    "docs",
+    "examples",
+    "proto",
+    ".",
+    ".github"
+  ],
+  "readme_head": "<p align=\"center\">\n  <img src=\"web/assets/logo.svg\" width=\"180\" alt=\"cyber logo\">\n  <h1 align=\"center\">cyber-harness</h1>\n  <p align=\"center\">A general-purpose agent harness for cyber workflows — everything is an extension</p>\n</p>\n\n<p align=\"center\">\n  <a href=\"https://github.com/chainreactors/cyber-harness/releases\"><img src=\"https://img.shields.io/github/v/release/chainreactors/cyber-harness?style=flat-square&color=00E59B\" alt=\"Release\"></a>\n  <a href=\"https://github.com/chainreactors/cyber-harness/actions/workflows/ci.yml\"><img src=\"https://img.shields.io/github/actions/workflow/status/chainreactors/cyber-harness/ci.yml?branch=master&style=flat-square&label=CI\" alt=\"CI\"></a>\n  <a href=\"https://github.com/chainreactors/cyber-harness/releases\"><img src=\"https://img.shields.io/github/downloads/chainreactors/cyber-harness/total?style=flat-square&color=00B4D8\" alt=\"Downloads\"></a>\n  <a href=\"https://github.com/chainreactors/cyber-harness/blob/master/LICENSE\"><img src=\"https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square\" alt=\"AGPL-3.0\"></a>\n  <a href=\"https://github.com/chainreactors/cyber-harness/stargazers\"><img src=\"https://img.shields.io/github/stars/chainreactors/cyber-harness?style=flat-square&color=yellow\" alt=\"Stars\"></a>\n</p>\n\n<p align=\"center\">\n  <a href=\"README_CN.md\">中文文档</a>\n</p>\n\n---\n\ncyber-harness is a general-purpose agent harness for cyber workflows. Model reasoning, tool execution, knowledge, observation, and collaboration are assembled through the same extension lifecycle. Tasks and installed extensions determine the tools and workflows to use. Use the reference distribution or compose the capabilities your own Go application needs.\n\nChoose an entry point for your task:\n\n| Entry point | Use it for |\n| --- | --- |\n| `cyber-scan` | Agent tasks, scanners, proxy routing, IOA, browser automation, passive recon and crawling |\n| [`cyber-audit`](cmd/audit/README.md) | Model-led source-code and binary audits, evidence collection and reports |\n| `cyber-harness` | A profile-neutral Web Hub for sessions, events and artifacts from scan, audit or custom AOP nodes |\n| `agent` | A minimal local Agent built from source, with files, terminal, Skills and local subagents |\n\n> Use only on explicitly authorized targets.\n\n## Start here\n\nDownload the archive matching your operating system and architecture from [GitHub Releases](https://github.com/chainreactors/cyber-harness/releases/latest). For CLI use, choose `cyber-scan` or `cyber-audit`, extract it and put the executable on PATH. Configure a model as described below before running an Agent task:\n\n```sh\n# With an LLM configured: run a local task and save its events\ncyber-scan agent -p \"Read the current directory and explain its structure; do not modify files\" -o jsonl -f first-run.jsonl\n\n# Audit a local repository\ncyber-audit --workdir /path/to/repository -p \"Audit authentication and tenant isolation\"\n\n# Run a deterministic scan against your own local lab, without AI verification\ncyber-scan scan -i http://127.0.0.1:3000 --verify=off\n```\n\nFor the Web workbench, download `cyber-harness` and start it:\n\n```sh\ncyber-harness --token replace-me\n```\n\nOpen `http://127.0.0.1:8080` and sign in with the access key. Quick Connect generates a one-line command that downloads and starts a scan or audit node on the execution host. To connect a node you already installed, run one of these commands in another terminal:\n\n```sh\ncyber-scan agent --server-url http://replace-me@127.0.0.1:8080\ncyber-audit --workdir /path/to/repository --server-url http://replace-me@127.0.0.1:8080\n```\n\nSee [Getting started (中文)](docs/getting-started.md) for installation, PowerShell configuration and a complete first run. The Agent lets the model choose tool calls; the scan pipeline chooses work through rules and scan events, with optional AI stages.\n\n## Configure a model\n\nRun `cyber-harness init` or `cyber-scan init` to configure your model in `~/.cyber/cyber.yaml`. For project overrides, add `--project`. These are shared cyber-harness commands, also available in the minimal `agent` CLI. Existing files are preserved. [Configuration guide](docs/configuration.md).\n\nExample `cyber.yaml`:\n\n```yaml\nllm:\n  provider: openai\n  base_url: https://api.deepseek.com/v1\n  model: deepseek-chat\n```\n\nSet `CYBER_API_KEY` to your credential and use the endpoint and model available to your account. For Anthropic-compatible services, use `provider: anthropic` and the corresponding settings. See the [configuration reference](docs/reference.md) for protocols, profiles and precedence.\n\n## Documentation\n\nStart at the [documentation home](docs/README.md). The guides and references describe current behavior and are maintained primarily in Chinese. For a release, read the documentation at its Git tag.\n\n| What you need | Guide |\n| --- | --- |\n| Understand the harness, models, tools and sessions | [Concepts](docs/concepts.md) |\n| Install, configure and complete a first task | [Getting started](docs/getting-started.md) · [Model configuration](docs/configuration.md) |\n| Use sessions, tools, Skills, scanning and collaboration | [User guide](docs/README.md#使用者指南) · [Audit guide](cmd/audit/README.md) |\n| Build a Go application or embed a session | [Developer guide](docs/development.md) |\n| Connect an external client or look up parameters | [Client integration](docs/integration.md) · [API](docs/api.md) · [Configuration and commands](docs/reference.md) |\n| Understand lifecycle, execution and data ownership | [Architecture](docs/architecture.md) |\n| Review changes before upgrading | [Changelog](docs/changelog.md) |\n\n## Build and embed\n\n### Prepare the source\n\nInstall Git and the Go version declared in [go.mod](go.mod) (currently Go 1.26). The Makefile requires GNU Make and a POSIX shell; on Windows, install an MSYS2 toolchain and put its tools on PATH, or use the direct PowerShell build below.\n\n```sh\ngit clone --recurse-submodules https://github.com/chainreactors/cyber-harness.git\ncd cyber-harness\n# For an existing checkout\ngit submodule update --init --recursive\n```\n\n### Build a distribution\n\nRun these commands from the repository root. Outputs go to `bin/`; Windows binaries have an `.exe` suffix.\n\n| Command | Output | Capabilities | Frontend required |\n| --- | --- | --- | --- |\n| `make` / `make standard` | `bin/cyber-scan` | Agent, core scanners, proxy, Skills and IOA | No |\n| `make full` / `make web-build` | `bin/cyber-harness` | Main Web Hub for peer execution nodes | Yes |\n| `make audit` | `bin/cyber-audit` | Source-code and binary audit; built from the independent `cmd/audit` module | No |\n| `make agent` | `bin/agent` | Local Agent, files, terminal, Skills and local subagents | No |\n| `make all` | `bin/cyber-scan`, `bin/agent` and `bin/cyber-harness` | Scan node, minimal Agent and main Hub | Yes |\n\nFor targets that require the frontend, install Node.js/npm (CI uses Node.js 22), then install dependencies once before building:\n\n```sh\nnpm --prefix web/frontend ci\nmake\nmake full\n```\n\nThese targets use `CGO_ENABLED=0`. `make full` and `make web-build` build the main `cyber-harness` program with Web; `make web` also starts it. `cyber-scan`, RE and audit are peer execution products. The repository currently ships scan and audit nodes. Build tags are maintained in [editions.env](editions.env), and build steps in [Makefile](Makefile). Native recording extends the scan node through `make record`, requires CGO and its SDK, and has separate [build instructions](docs/record.md).\n\n### Build the minimal local Agent\n\n`make agent` needs only Go and the Makefile toolchain. It excludes scanner, proxy, IOA, browser, recording and Web dependencies. After [configuring a model](docs/configuration.md), run it directly with `-p`:\n\n```sh\nmake agent\n./bin/agent -p \"Read the current directory and explain its structure; do not modify files\"\n```\n\nTo build without Make, use PowerShell from the repository root:\n\n```powershell\n$env:CGO_ENABLED = \"0\"\ngo build -trimpath -buildvcs=false -ldfla",
+  "fetched_at": "2026-12-11T10:07:59+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\chainreactors__cyber-harness.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}

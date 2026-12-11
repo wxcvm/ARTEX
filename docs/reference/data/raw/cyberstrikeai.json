@@ -1,0 +1,30 @@
+{
+  "id": "cyberstrikeai",
+  "name": "CyberStrikeAI",
+  "repo_url": "https://github.com/AIPentest/CyberStrikeAI",
+  "tier": "A",
+  "family": [
+    "agent-platform"
+  ],
+  "aliases": [
+    "ed1s0nZ"
+  ],
+  "notes": "AI-native security testing platform; Go.",
+  "stars_snapshot": 8800,
+  "status": "unavailable",
+  "pinned_sha": "",
+  "default_branch": "",
+  "license": "NOASSERTION",
+  "license_path": "",
+  "branches": [],
+  "branch_summary": {},
+  "files": 0,
+  "bytes": 0,
+  "languages": {},
+  "top_dirs": [],
+  "readme_head": "",
+  "fetched_at": "2026-12-11T10:07:58+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\AIPentest__CyberStrikeAI.git",
+  "fetch_status": "clone_failed",
+  "fetch_error": "remote: Repository not found.\nfatal: repository 'https://github.com/AIPentest/CyberStrikeAI/' not found"
+}

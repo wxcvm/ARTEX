@@ -1,0 +1,4 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+dependabot/uv/uv-9f60966ca3	56e5d6d1545498e833ff4c288ce9f3659d98198a	2026-10-24T22:54:03Z	dependabot[bot]	dependabot	0	0	0		0	
+development	f910519cbe9aafef5e98c10937e7fa67d18d7a07	2026-09-13T13:18:37+02:00	Andreas Happe	other	4	12	21	src,tests,.	0	Merge pull request #161 from philippnormann/root-canary-verification / refactor: move root verification out of connectors
+main	e23d918592556f71b8e3b2ee152449e82fa14794	2026-10-24T17:28:18+02:00	Andreas Happe	default	0	0	0		0	

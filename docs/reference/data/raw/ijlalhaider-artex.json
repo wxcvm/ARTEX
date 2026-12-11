@@ -1,0 +1,89 @@
+{
+  "id": "ijlalhaider-artex",
+  "name": "ijlalhaider313/ARTEX",
+  "repo_url": "https://github.com/ijlalhaider313/ARTEX",
+  "tier": "B",
+  "family": [
+    "artex-family",
+    "secrets"
+  ],
+  "aliases": [
+    "ijlalhaider-artex"
+  ],
+  "notes": "ARTEX fork with secret-scanning prompt recipe.",
+  "stars_snapshot": null,
+  "status": "ok",
+  "pinned_sha": "cc96dd31bb0770c95c86d62ae538beef21927400",
+  "default_branch": "main",
+  "license": "AGPL-3.0",
+  "license_path": "LICENSE",
+  "branches": [
+    {
+      "branch": "main",
+      "tip_sha": "cc96dd31bb0770c95c86d62ae538beef21927400",
+      "last_commit_at": "2026-10-11T16:24:26+03:00",
+      "author": "ijlalhaider313",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    }
+  ],
+  "branch_summary": {
+    "total": 1,
+    "default": 1
+  },
+  "files": 1918,
+  "bytes": 0,
+  "languages": {
+    ".md": 864,
+    ".go": 580,
+    ".tsx": 160,
+    ".png": 87,
+    ".svg": 64,
+    ".ts": 43,
+    ".json": 17,
+    "(none)": 15,
+    ".py": 15,
+    ".ps1": 11,
+    ".dll": 9,
+    ".css": 7
+  },
+  "top_dirs": [
+    "skills",
+    "third_party",
+    "web",
+    "server",
+    "db",
+    "agent",
+    "notify",
+    ".",
+    "screenshots",
+    "sidequestion",
+    "traffic",
+    "intercept",
+    "selfupdate",
+    "llmpool",
+    "llmrec",
+    "evidence",
+    "cmd",
+    "config",
+    "guard",
+    "mcphttp",
+    "report",
+    ".github",
+    "docs",
+    "enrich"
+  ],
+  "readme_head": "<div align=\"center\">\n\n# ARTEX\n\nAI autonomous penetration testing system (Go backend + Next.js frontend)\n\n\n🌐 **Online Demo**: [https://artex-demo.vercel.app/](https://artex-demo.vercel.app/)\n\n</div>\n\n---\n\n## Screenshots\n\n> Full interaction available at the [online demo](https://artex-demo.vercel.app/).\n\n| Dashboard (overview / token usage / activity stream) | Task list |\n| :---: | :---: |\n| ![Dashboard](screenshots/dashboard.png) | ![Tasks](screenshots/tasks.png) |\n\n| Task · Execution process (session / tool calls) | Exploration graph |\n| :---: | :---: |\n| ![Execution](screenshots/sessions.png) | ![Exploration](screenshots/graph.png) |\n\n| Findings | Assets |\n| :---: | :---: |\n| ![Findings](screenshots/findings.png) | ![Assets](screenshots/assets.png) |\n\n| Asset coverage graph (force-directed layout · tested highlighting · node collapse/expand) |\n| :---: |\n| ![Asset coverage](screenshots/assets_test.png) |\n\n| Traffic recording | Human-in-the-loop chat |\n| :---: | :---: |\n| ![Traffic](screenshots/traffic.png) | ![Chat](screenshots/chat.png) |\n\n| Agent management | LLM config |\n| :---: | :---: |\n| ![Agent](screenshots/agents.png) | ![LLM](screenshots/llm.png) |\n\n| Intercept approval | Backend logs |\n| :---: | :---: |\n| ![Intercept](screenshots/intercept.png) | ![Logs](screenshots/logs.png) |\n\n\n---\n\n## Approval record details\n\nThe global \"approval records\", in-task \"intercept approvals\", and approval cards in conversations all support expanding to view details. The display structure references\n[AegisHook's approval detail component](https://github.com/RuoJi6/AegisHook/blob/main/web/src/components/CallDetail.vue), using ARTEX's own components and theme:\n\n\n## Asset sync (ScopeSentry)\n\nSupports syncing asset data directly from [ScopeSentry](https://github.com/Autumn-27/ScopeSentry), eliminating redundant collection:\n\n- On the \"**Asset Sync**\" page, fill in the ScopeSentry address and API Key to connect the data source;\n- Select targets and asset types to sync by **project** or **task** dimension (domain / subdomain / IP / port / site / endpoint...);\n- One-click import and merge by company asset scope, directly into ARTEX's asset graph for agent exploration.\n\n---\n\n## Installation\n\n> Requires database **PostgreSQL**; exploration requires **LLM** configuration (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, also configurable in the UI).\n\n### Method 1: One-click install script (recommended)\n\n```bash\ngit clone https://github.com/Hinln/ARTEX.git\ncd ARTEX\n./install.sh\n```\n\nThe script will: detect / auto-install Docker → let you choose **① Full Docker** or **② Local build and run**:\n\n- **① Full Docker**: Enter a Postgres password (Enter for random) → auto-write `.env` → `docker compose up -d`.\n- **② Local run**: Choose database (connect existing / start one with Docker) → generate `config.json` → `go` compile embedded single binary → start.\n\nAfter installation, open **http://localhost:8787** (first visit goes to `/setup` to set admin password).\n\n### Method 2: Docker Compose (manual)\n\n```bash\ngit clone https://github.com/Hinln/ARTEX.git\ncd ARTEX\ncp .env.example .env          # Fill in POSTGRES_PASSWORD, optional ANTHROPIC_API_KEY\ndocker compose up -d          # Pull autumn27/artex image + postgres\n# → http://localhost:8787\n```\n\nThe image includes common tools (ripgrep/curl/vim/npm/nmap...); `./skills` and `./data` are persisted via bind mounts.\n\nRemote MCP can be configured in system settings as `http` (Streamable HTTP) or `sse` (legacy SSE).\nLegacy SSE services typically use `GET /sse` to establish an event stream, then accept JSON-RPC requests via\n`/message?sessionId=...` returned by the service; set the URL to `/sse` and the request header to\n`Authorization=Bearer <token>`.\n\n### Method 3: Download pre-compiled binary (Releases)\n\nGo to [Releases](https://github.com/Hinln/ARTEX/releases) and download the zip for your platform. After extraction you get `artex` + `start.sh` (or `start.bat` on Windows) + `skills/` + `config.example.json`:\n\n```bash\ncp config.example.json config.json   # Fill in database connection\n./start.sh                           # → http://localhost:8787\n```\n\n> Please use `start.sh` / `start.bat` to launch, not `./artex` directly. It's a daemon script: after the program exits, it decides whether to restart based on the exit code. **The [one-click update](#method-1-page-one-click-update-recommended) on the page relies on it for hot-swapping.** Running `./artex` directly means the updated binary won't be relaunched after an update.\n> Background mode: `nohup ./start.sh >artex.log 2>&1 &`.\n\n### Method 4: Build single binary from source\n\n```bash\n# 1) Frontend static export\ncd web && npm ci && npm run build:static && cd ..\n# 2) Copy to embed directory\ncp -r web/out server/webui/dist\n# 3) Build (use -tags embedui to embed frontend)\nCGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex\n./start.sh\n```\n\n### Method 5: Build cross-platform release archives\n\n`build.sh` first builds and embeds the frontend, then uses the Go linker to strip debug info, and compresses the release files into zip. Release mode generates zips for Linux amd64/arm64, macOS amd64/arm64, and Windows amd64 by default:\n\n```bash\n./build.sh --release\n# Output: dist/artex-0.3.3-*.zip\n```\n\nUPX self-extracting binaries may be incompatible with some Linux kernels, virtualization environments, or security policies, so it's disabled by default. Use `ARTEX_TARGETS` to customize targets; when you confirm the target runtime is compatible, you can explicitly pass `--upx` to further reduce binary size:\n\n```bash\nARTEX_TARGETS=linux/amd64,windows/amd64 ./build.sh --release\n./build.sh --target linux/amd64 --upx\n```\n\n---\n\n## Update / Upgrade\n\n> Upgrades only replace the program, not the data: Postgres data volume `pgdata`, `./data` (jwt.key / SQLite etc.), `./skills` are all preserved. **Database migration requires no manual execution** — `artex` idempotently re-runs `schema.sql` on every startup (including `ADD COLUMN` / `CREATE INDEX IF NOT EXISTS`), i.e. \"restart = migration\". Still recommended to back up `./data` and the database before upgrading.\n\n### This repo's private Release update source\n\nThe page one-click update always checks and downloads versions from [Hinln/ARTEX Releases](https://github.com/Hinln/ARTEX/releases). Cloning or updating source via Git also uses `Hinln/ARTEX`; the original project's Go module path remains unchanged.\n\nThis is a private repository. Please set `ARTEX_UPDATE_GITHUB_TOKEN` for the backend process running ARTEX; the token only needs **Contents: read** permission for this repo. The token is used by the backend to query Releases and download attachments, is never sent to the browser, and should not be committed to Git.\n\n```bash\n# First set ARTEX_UPDATE_GITHUB_TOKEN in the current shell or service environment\n./start.sh\n```\n\nWhen launching locally, `start.sh` does not automatically read `.env`; the variable must be exported into the process environment. For Docker Compose deployments, fill the variable in the Git-ignored `.env` and rebuild the artex container; the image must contain this branch's update code, old images won't switch the upgrade source.\n\nA non-draft, non-prerelease official Release with `artex-<version>-<os>-<arch>.zip` and `SHA256SUMS` attachments must be published in this repo before the page can offer installable updates. With only source code in the repo, online upgrades are not yet available. The existing Release workflow generates these attachments for the current repo when a `v*` tag is pushed.\n\n### Method 1: Page one-click update (recommended)\n\nOn the **System Config** page (sidebar \"System Config\" → `/system/settings`), in the **Version & Update** card, you can directly check and install new versions without logging into the server.\n\nAfter clicking \"Update\": download the release package for your platform → verify against Release's `SHA256SUMS` → smoke-test the new binary with `-h` → stage as `artex.new` → program exits, `start.sh` / `start.bat` r",
+  "fetched_at": "2026-12-11T10:08:20+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\ijlalhaider313__ARTEX.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}

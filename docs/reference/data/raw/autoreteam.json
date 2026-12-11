@@ -1,0 +1,102 @@
+{
+  "id": "autoreteam",
+  "name": "AutoRedTeam-Orchestrator",
+  "repo_url": "https://github.com/Coff0xc/AutoRedTeam-Orchestrator",
+  "tier": "B",
+  "family": [
+    "mcp",
+    "audit"
+  ],
+  "aliases": [
+    "autoreteam"
+  ],
+  "notes": "Local MCP/AI attack-surface audit with evidence gating.",
+  "stars_snapshot": 270,
+  "status": "ok",
+  "pinned_sha": "3723930d7da3f7abb04518b160fdfd14effc5aa5",
+  "default_branch": "main",
+  "license": "MIT",
+  "license_path": "LICENSE",
+  "branches": [
+    {
+      "branch": "cursor/release-4.1.1-be9e",
+      "tip_sha": "a9ad69b391a2aefd0fac547d763823429b6792e6",
+      "last_commit_at": "2026-12-08T03:36:32Z",
+      "author": "Cursor Agent",
+      "category": "other",
+      "ahead": 1,
+      "behind": 0,
+      "files_changed": 10,
+      "dirs_changed": [
+        ".",
+        "docs",
+        "tests",
+        ".github"
+      ],
+      "commits_preview": [
+        "Release 4.1.1: changelog cut and version bump"
+      ],
+      "relevance": 0,
+      "feature_hypothesis": "Release 4.1.1: changelog cut and version bump",
+      "unrelated_history": false,
+      "detail_status": "detailed"
+    },
+    {
+      "branch": "main",
+      "tip_sha": "3723930d7da3f7abb04518b160fdfd14effc5aa5",
+      "last_commit_at": "2026-12-08T03:16:46Z",
+      "author": "Coff0xc",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    }
+  ],
+  "branch_summary": {
+    "total": 2,
+    "other": 1,
+    "default": 1
+  },
+  "files": 585,
+  "bytes": 0,
+  "languages": {
+    ".py": 499,
+    ".md": 33,
+    ".yaml": 13,
+    ".json": 11,
+    "(none)": 8,
+    ".yml": 8,
+    ".txt": 7,
+    ".example": 4,
+    ".toml": 1,
+    ".cfg": 1
+  },
+  "top_dirs": [
+    "core",
+    "tests",
+    "handlers",
+    ".",
+    "utils",
+    ".github",
+    "docs",
+    "autort",
+    "config",
+    "templates",
+    "wordlists",
+    "cli",
+    "scripts",
+    "logs",
+    "reports"
+  ],
+  "readme_head": "# AutoRedTeam-Orchestrator\n\nTwo loops, one allowlist. The default is a local MCP/AI attack-surface audit: you point it at your own code, your AI client config, or your instruction files. It reads them, writes what it found with a file and a line, and only offers the tools your permission level allows. The offline map is `autort ai-surface ledger` (OWASP MCP Top 10; MCP08 is a gap).\n\nThe other loop is an authorized engagement. You write one target file. Humans and models share the same steps: plan, recon, detect, verify, export. A finding is confirmed only after an outside check. The same step three times in a row stops the run.\n\nThe model can decide. This program keeps the permission, the evidence, and the record. Package version **4.1.0**.\n\n![Python](https://img.shields.io/badge/python-3.10%2B-blue)\n![License](https://img.shields.io/badge/license-MIT-green)\n![Version](https://img.shields.io/badge/version-4.1.0-orange)\n![Status](https://img.shields.io/badge/status-Beta%20%2F%20Research%20Preview-yellow)\n\n[Maturity notes](docs/capability-maturity.md) · [Trust boundaries](docs/security-model.md) · [Gaps](GAPS.md) · [Security audits](docs/security-audits/) · [Disclaimer](DISCLAIMER.md)\n\nCompanion tool: **[AI API Key Scanner](https://github.com/Coff0xc/Github-API-scan)** — find leaked OpenAI / Claude / Gemini / DeepSeek keys, pair each one with the relay URL beside it, and check if it still works.\n\n\n> [!IMPORTANT]\n> Beta. The supported work is reading your own project, dry-runs, and tests on systems you are allowed to touch. A setting named \"sandbox\" is a note in the record. It is not a container, and it is not an operating-system boundary.\n\n## In one minute\n\n- The default permission level is `safe`. It reads your project. It does not contact a target.\n- `autort engage init` writes a local engagement file. `engage run --dry-run` plans recon → detect → verify → export without touching the host. Live `engage run` needs `scan`.\n- Default `--help` leads with `ai-surface`, `capabilities`, `skills`, and `engage`. `pentest`, `code-agent`, `runtime-api`, and `sandbox` stay callable and are hidden from that list.\n- `autort ai-surface ledger` is the offline OWASP MCP Top 10 map. MCP08 is a gap. MCP02 is partial: this server records `tool_enable` grants (`autort capabilities grants`); it does not read another MCP server's grants.\n- There are four levels. Each higher level includes everything below it.\n- The model does not read the old notes in the code. It reads a short card: name, level, risk, effects, and limits.\n- The file reader parses Python. It does not import it, and it does not call the tools.\n- `pip install` and the container leave out the experimental engines. The git repository still has them.\n\n```mermaid\nflowchart LR\n  files[\"Your code, client config, or notes\"]\n  reader[\"Read only<br/>no tool calls\"]\n  report[\"Findings<br/>file and line\"]\n  files --> reader --> report\n```\n\nThe counts in this page come from the allowed list in this tree: **153 entries** (143 tools, 6 prompts, 4 resources). `tools/list` registers resident surfaces only (`registered_count`: safe 21, scan 26, active-lab 27, full 27). Catalog-only tools are found with `tool_search` and run through `detect_run` / `recon_run` / `exploit_run`, or unlocked with `tool_enable`. Pinned SKILL.md packs are metadata only: `skill_catalog` / `skill_read` scan a local checkout and never clone or execute third-party scripts. `autort capabilities profiles` is the live count after a later change.\n\n## Contents\n\n- [Three ways in](#three-ways-in)\n- [Start](#start)\n- [Default local contracts](#default-local-contracts)\n- [Authorized engagement](#authorized-engagement)\n- [Four permission levels](#four-permission-levels)\n- [The card the model reads](#the-card-the-model-reads)\n- [What the server does at startup](#what-the-server-does-at-startup)\n- [How a project check works](#how-a-project-check-works)\n- [When a result counts](#when-a-result-counts)\n- [The install and the git tree](#the-install-and-the-git-tree)\n- [Commands](#commands)\n- [Gaps](GAPS.md)\n- [GitHub Action](#github-action)\n- [Container and client](#container-and-client)\n- [Names in the code](#names-in-the-code)\n- [License](#license)\n\n## Three ways in\n\nSame program, three doors. All three ask the same allowed list before they run a tool.\n\n```mermaid\nflowchart TB\n  subgraph doors [\"How you call it\"]\n    cli[\"autort<br/>the command line\"]\n    mcp[\"autoredteam-mcp<br/>stdio, for an editor\"]\n    sdk[\"import autort<br/>Python\"]\n  end\n  list[\"Allowed list<br/>core/capability_manifest.py\"]\n  work[\"Only the tools this level permits\"]\n  cli --> list\n  mcp --> list\n  sdk --> list\n  list --> work\n```\n\n| Door | Command | What a first run should be |\n|---|---|---|\n| Command line | `autort` or `python -m cli.main` | Read your own handlers |\n| Editor server | `autoredteam-mcp --stdio` | Start at `safe` |\n| Python | `from autort import Scanner` | Search local CVE notes, or export findings you already have |\n\n`Scanner` and `Reporter` load immediately. `Engagement`, `Exploiter`, `AutoPentest`, and `RedTeam` load the first time you ask for them. Importing `Scanner` does not load those four.\n\nA script that imports `core` directly does not pass this check. The check is the three doors above. It is also separate from the API key, from \"did a person approve this\", and from any container.\n\n## Start\n\nFrom a checkout, `typer` is enough for the read-only commands.\n\n```bash\npip install typer\npython -m cli.main ai-surface scan --path handlers --format sarif -o surface.sarif\npython -m cli.main ai-surface diff --baseline tests/fixtures/ai_surface/handlers.baseline.json --path handlers --ci\npython -m cli.main ai-surface inventory\npython -m cli.main ai-surface ledger\npython -m cli.main ai-surface scan-mcp-config --path .mcp.json\npython -m cli.main capabilities manifest --profile safe\npython -m cli.main capabilities grants\npython -m cli.main skills catalog\npython -m cli.main engage init http://127.0.0.1:3000 --profile scan\npython -m cli.main engage run --dry-run\npython -m cli.main accuracy-lab --ci\npython -m cli.main ai-redteam eval-run config/ai_redteam.eval.example.yaml --ci\n```\n\nOn your path:\n\n```bash\npip install autoredteam-orchestrator\npipx install autoredteam-orchestrator\nuvx --from autoredteam-orchestrator autort --help\n```\n\nOr from git, when the package index is behind the branch you want:\n\n```bash\npip install \"git+https://github.com/Coff0xc/AutoRedTeam-Orchestrator.git\"\ngit clone https://github.com/Coff0xc/AutoRedTeam-Orchestrator.git\ncd AutoRedTeam-Orchestrator\npip install -r requirements.txt\npython -m cli.main --help\n```\n\nPython 3.10 or newer. Version `4.1.0` lives only in `_version.py`. The two commands are `autort` and `autoredteam-mcp`.\n\nAny subcommand, including `--help`, prints the legal notice on stderr. `--help` does not ask the allowed list.\n\n## Default local contracts\n\nThese commands hit loopback only. They are the fast product pins in CI (no Juice Shop container on the default path).\n\n| Command | What it pins |\n|---|---|\n| `python -m cli.main accuracy-lab --ci` | Detector lab `loopback-local/v1` (`autort.detector.accuracy/v1`): headers, CORS, open redirect, and loopback engagement confirmation (`autort.engage.loopback_confirmation/v1` — search SQLi and `/reflect` XSS confirmed, homepage XSS self-report unconfirmed) |\n| `python -m cli.main ai-redteam eval-run config/ai_redteam.eval.example.yaml --ci` | Local eval contract, including probe `isolated` (one allowlisted runtime step, network deny) |\n| `python -m cli.main engage run --path config/engage.lab.example.yaml --dry-run --ci` | Engagement dry-run and export gate on the lab YAML |\n| `python -m cli.main runtime-api run config/runtime.local.example.yaml --local --ci` | Runtime loop policy/sandbox pin on the local example plan |\n| `python -m cli.main ai-surface diff --baseline tests/fixtures/ai_surface/handlers.baseline.json --path handlers --ci` | Handler surface drift gate against the pinned baseline |\n\nThe Ub",
+  "fetched_at": "2026-12-11T10:08:14+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\Coff0xc__AutoRedTeam-Orchestrator.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}

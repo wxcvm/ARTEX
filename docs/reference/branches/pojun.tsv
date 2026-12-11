@@ -1,0 +1,36 @@
+branch	tip_sha	last_commit_at	author	category	ahead	behind	files_changed	dirs_changed	relevance	feature_hypothesis
+feat/backport-async-cleanup	21f216195789e2cf686e56789e79545915eeddff	2026-11-26T17:55:19+08:00	xingchuan	feature	6	46	29	db,server,traffic,web,.	5	fix(server): 留存未配置时跳过定时清理，避免无意义告警 / docs: 记录异步清理队列与流量/LLM 留存治理
+feat/backport-internal-batch1	5456d88691c6b6c37875bf6e940f8f3a6b4f8c8c	2026-11-26T12:29:29+08:00	xingchuan	feature	1	48	25	db,agent,server,.,skills,web,cmd,eval	5	feat: 下放内部版安全与稳定性首批（任务隔离/证据WAL/归档经验/依赖安全）
+feat/backport-internal-batch2	ed22dce95bf553ee53d77b0da36c50e2e670075e	2026-11-26T16:52:14+08:00	xingchuan	feature	4	47	33	agent,db,server,web,llmrec,vulnintel,.	5	test: 修复白盒路径逃逸用例的跨平台期望 / feat: LLM 正文策略、任务 Playbook v4 与白盒/triage 收尾
+feat/backport-kb	dda8d091a34dcf00ab3681bda11284d3cc48b787	2026-11-26T19:35:41+08:00	xingchuan	feature	7	44	29	db,skills,agent,cmd,web,server,eval	5	fix(kb): 回退 legacy 时只记一条最终结果日志 / feat(kb): 知识库 API 与管理页
+feat/backport-m-remaining	092a50f3ea1de482762957b8f00ba268b576a74d	2026-11-26T20:49:27+08:00	xingchuan	feature	3	41	30	server,web,vulnintel,.,llmpresets,agent,db,"docs	5	feat(update): 更新进度跨刷新 + 更新专用代理 / feat(llm): Base URL 归一、协议建议与自动探测
+feat/backport-resource	8aed0f75b5ad092e7efe14cc244118d60f317921	2026-11-26T19:49:21+08:00	xingchuan	feature	7	43	30	web,resource,server,agent,.,scripts,vulnintel,.github	5	test(server): 资源 API 测试使用可取消 context / docs: 资源自适应默认策略、部署与回滚说明
+feat/backport-tls	9f3bf7fc10eecdceb8c80edd61862918c1f217e9	2026-11-26T18:14:07+08:00	xingchuan	feature	13	45	27	tlsmgr,.,web,hostd,server,cmd,"docs	4	fix(web): TLSCard 改用 order-17，避免与留存卡片同序 / Merge remote-tracking branch 'origin/main' into feat/backport-tls
+feat/backport-vision	7669cc6b8c1edfef7d74d70513dd56073337ef17	2026-11-26T19:42:50+08:00	xingchuan	feature	11	44	37	agent,server,web,db,.,llmpresets,llmrec,mcphttp	5	test(server): 保存配置缺省/显式清空 vision_mode 的兼容性用例 / fix(server): 保存配置缺省 vision_mode 时保留原值
+feat/chain-page-redesign	28a0f1883807f2059c8e6b370b3bb67cceef53b5	2026-11-28T10:24:58+08:00	芙兰朵布丁	feature	10	41	36	web,server,db,.,agent,"docs	5	feat: 独立提示词拆为配置默认与 (Agent × 配置) 覆盖 (#89) / fix: 修评审发现的链页竞态与键盘可达性
+feat/egress-receipt	2232ca1dc99b17003eeb7b581e1ee83755a1203b	2026-11-23T23:01:52+08:00	FldBudin	feature	0	87	0		0	[?]
+feat/llm-effort-backend	6075561ddc4cbe25ebfb7e26925dd4a032f64732	2026-11-25T19:24:46+08:00	FldBudin	feature	19	54	47	server,agent,db,"docs,.,sidequestion	5	docs: effort 解耦、回退链与路由 API 契约 / refactor(server): 装配链投影按 agent 分发到共享 TailOptions 构造器
+feat/llm-effort-web	33a110d8a1d5ba7d4ead56f4b8b3917ebedb6e15	2026-11-25T21:51:31+08:00	FldBudin	feature	33	53	19	web,.github,.	5	docs(web): 记录全链路收尾修复；声明前端测试所需 Node 版本 / fix(web): mock 与真实端点同语义，演示保存立即生效
+feat/llm-profile-prompt	61ee4bf38ca9ad8ef16399d9ce75c04a4a39b44d	2026-11-25T10:08:47+08:00	FldBudin	feature	13	59	31	server,agent,web,db,.,"docs	5	fix(web): 容错空链与 mock 响应 / docs: 标注工具可见性上限的静态视图边界
+feat/mcp-asset-presets	68cb06f2f20ec627d00948a38dd309d085a5adcf	2026-12-01T08:30:38+08:00	xingchuan	feature	1	29	2	.,web	0	feat(mcp): 资产测绘/空间引擎官方 MCP 预设——Quake/Censys/ZoomEye（issue #103）
+feat/peak-valley-and-auto-resume	201a57ceb3af66735994d17959727ae57fdb46f3	2026-11-29T10:34:39+08:00	xingchuan	feature	2	36	7	server,db,.	3	fix(db): taskCols 去除重复 peak_hold 列、scanTask 补 PeakHold 扫描 / feat: 峰谷价调度与断网断电自动恢复 (#99)
+feat/peak-valley-ui	df999ec59959a4808bca181de62aa43df3497b8d	2026-11-29T10:59:03+08:00	xingchuan	feature	1	34	3	web	1	feat(web): 设置页新增峰谷调度与自动恢复卡片
+feat/prompt-limit-and-skill-index	5962f1ac814a8cc1bd26c362a723069b6c052446	2026-11-28T10:24:36+08:00	芙兰朵布丁	feature	4	41	29	web,server,db,.,"docs	5	feat(web): 全链路页重构为清单与关系图两种读法 (#88) / fix: 按评审校正三态文案、上限测试口径与前端预校验归一
+feat/prompt-scope-two-layers	459f072805a9a13023bfdad980f93074d0a5bb08	2026-11-28T10:25:20+08:00	芙兰朵布丁	feature	14	41	54	web,server,db,.,agent,docs,"docs	5	fix(webui): 静态产物按命名空间提供，换装后旧标签页可自检过期 (#90) / fix: 影响面未知时拒绝保存、DELETE 幂等、覆盖表补不变式
+feat/s1-fixes-and-quota	d0b99f3c7831e47d48ac73d20fc1b4eecb8c2018	2026-12-01T00:45:18+08:00	xingchuan	feature	12	32	46	server,web,llmquota,db,hostd,traffic,llmpresets,mihomo	5	test(proxypool): 全无效行的 replace 导入期望 400 / feat(web): 帮助与快速开始页
+feat/s2-batch-tasks-webshell-skills	6e1450d52311005fbf62a259fdcaec6d628498bc	2026-12-01T01:06:20+08:00	xingchuan	feature	7	31	74	skills,web,server,db,agent	5	fix: 清理 schema 冲突残留标记；侧栏补 c2_online（衔接 S3 原生 C2） / test: 批量建任务端点（部分失败/上限 50）
+feat/s3-c2-payload-lab	87dd406096df96c0bb3fbbfccc41f8f4064104c7	2026-12-01T00:10:16+08:00	xingchuan	feature	7	33	32	c2,db,server,web,agent,payload,.,intercept	5	docs(changelog): 记录原生 C2 与 Payload Lab（S3 批） / feat(web): C2 原生卡片（中文审批 UI）+ 载荷实验室页
+feat/timeout-task-restart	154bc94b818af4cf6fb34836ecfa993b9f5ae594	2026-12-01T08:39:25+08:00	xingchuan	feature	1	28	9	server,web,.,db	4	feat: 超时任务可重新启动（timeout → running 续跑）(#110)
+fix/confirm-dialog	3095b931e1930d9f13023c54cfd2e8bd1a0a3aa7	2026-11-26T20:42:08+08:00	FldBudin	fix	20	41	66	web,server,db,.,agent,docs,"docs	5	fix(web): 确认框退场闪空白、Esc 重复触发与危险按钮配色 / docs(changelog): 确认框一行改为应用内 AlertDialog 的实际行为
+fix/finding-expand-readability	203e206c6814c840544d99ac9a3342c14bcc2d8d	2026-12-05T18:10:33+08:00	FldBudin	fix	1	5	6	web,.	2	fix(ui): 发现展开区完整显示证据并自动换行 (#142)
+fix/install-robustness	73a9ab499da0797aa99dc2da64043a3edbf5d36f	2026-12-04T00:57:40+08:00	xingchuan	fix	1	10	4	server,.,web	1	fix: 一键装齐 skipped null 前端崩溃 + install.sh 宝塔式预检与分组交互
+fix/issue-batch-20261130	d7a0dc6a2ce7fb78334064422fae955624a028d9	2026-12-01T08:01:21+08:00	xingchuan	fix	1	30	2	hosttools,web	0	fix: #105 模板下拉滚动 + #106 macOS PATH 增强
+fix/land-stack-88-91	5de47b56c5b2c6a74643927785e3e7aec4da4dbf	2026-11-28T19:15:20+08:00	芙兰朵布丁	fix	4	36	64	web,server,db,.,agent,docs,"docs	5	fix(web): 用应用内 AlertDialog 替换 window.confirm，修正危险按钮配色 (#91) / fix(webui): 静态产物按命名空间提供，换装后旧标签页可自检过期 (#90)
+fix/reflection-utf8-20261126	6ffe97f6bd3c2861ad1dd1ae5dc4ed92f6c120ac	2026-11-26T01:53:37+08:00	xingchuan	fix	1	50	3	server,.	1	fix: 终态经验按 UTF-8 边界截断，避免 SQLSTATE 22021 (#75)
+fix/update-check-token	ce5171dcf030d6e0327f4142a14d82372fffd53d	2026-11-28T10:33:13+08:00	xingchuan	fix	1	38	3	selfupdate,server	0	fix(update): 更新检查复用 vulnintel GitHub token，避免匿名 60/hour 限流 (#95)
+fix/webui-static-and-stale-tab	33e2f96b88cc199595c198ca404f6204a6dce031	2026-11-28T10:25:41+08:00	芙兰朵布丁	fix	18	41	66	web,server,db,.,agent,docs,"docs	5	fix(web): 用应用内 AlertDialog 替换 window.confirm，修正危险按钮配色 (#91) / fix: 重载冷却跨载入、资源失败不抢草稿、更新基线取服务端、meta 注入边界
+fix/windows-start-launcher	62c5f0d2dee7ef28bd2f477317048c671b89e203	2026-11-25T23:13:49+08:00	xingchuan	fix	1	51	1	.	0	fix: Windows start.bat 改为 Docker Desktop 启动器
+main	4add13058ee84d05b68014a605759b5d73806c16	2026-12-08T19:26:14+08:00	xingchuan	default	0	0	0		0	
+release/v0.4.121	35e5eced8ea8449d28407c09ffff41e3312cc843	2026-11-25T22:11:25+08:00	xingchuan	release	0	0	0		0	
+release/v0.4.122	b0c2d82f471be5b5f135668fa0aa445732de6283	2026-11-26T01:58:45+08:00	xingchuan	release	0	0	0		0	
+release/v0.4.123	05b9fafff04fed626c276f82e42b90f7b6170c0f	2026-11-26T21:02:07+08:00	xingchuan	release	0	0	0		0	

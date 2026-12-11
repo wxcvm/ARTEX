@@ -1,0 +1,81 @@
+{
+  "id": "eva",
+  "name": "EVA",
+  "repo_url": "https://github.com/ARCANGEL0/EVA",
+  "tier": "B",
+  "family": [
+    "assistant",
+    "multi-backend"
+  ],
+  "aliases": [
+    "eva"
+  ],
+  "notes": "Multi-backend AI security testing assistant.",
+  "stars_snapshot": 541,
+  "status": "ok",
+  "pinned_sha": "57ab2234d4c1008d651b900617d7eb578a0bf33e",
+  "default_branch": "main",
+  "license": "MIT",
+  "license_path": "LICENSE",
+  "branches": [
+    {
+      "branch": "main",
+      "tip_sha": "57ab2234d4c1008d651b900617d7eb578a0bf33e",
+      "last_commit_at": "2026-12-09T21:23:40Z",
+      "author": "arcxlǿ",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    }
+  ],
+  "branch_summary": {
+    "total": 1,
+    "default": 1
+  },
+  "files": 118,
+  "bytes": 0,
+  "languages": {
+    ".py": 68,
+    ".png": 15,
+    ".webp": 15,
+    ".json": 4,
+    ".svg": 4,
+    "(none)": 3,
+    ".yml": 2,
+    ".md": 2,
+    ".toml": 1,
+    ".sh": 1,
+    ".tcss": 1,
+    ".lock": 1
+  },
+  "top_dirs": [
+    "assets",
+    "tui",
+    ".",
+    "docs",
+    "tests",
+    "services",
+    "tools",
+    "agents",
+    "config",
+    "providers",
+    "workspace",
+    "search",
+    ".github",
+    "armory",
+    "pets",
+    "scripts"
+  ],
+  "readme_head": "<div align=\"center\" id=\"top\">\n\n<img src=\"assets/example/icon.svg\" alt=\"Mitsu\" width=\"190\">\n\n# ✦ M I T S U ✦\n### Your chibi red-team companion\n\n**An agentic pentest framework that can take an engagement from recon through post-exploitation on her own.**\n\n[![Stars](https://img.shields.io/github/stars/ARCANGEL0/Mitsu?style=for-the-badge&logo=github&logoColor=8AE8FF&labelColor=10182C&color=315C99)](https://github.com/ARCANGEL0/Mitsu) [![Watchers](https://img.shields.io/github/watchers/ARCANGEL0/Mitsu?style=for-the-badge&logo=github&logoColor=8AE8FF&labelColor=10182C&color=2585A5)](https://github.com/ARCANGEL0/Mitsu) [![Forks](https://img.shields.io/github/forks/ARCANGEL0/Mitsu?style=for-the-badge&logo=github&logoColor=8AE8FF&labelColor=10182C&color=7152A3)](https://github.com/ARCANGEL0/Mitsu/fork)<br>\n[![Python](https://img.shields.io/badge/Python-3.10%2B-28618B?style=for-the-badge&logo=python&logoColor=8AE8FF&labelColor=10182C)](https://www.python.org/) [![License: MIT](https://img.shields.io/badge/license-MIT-258C7A?style=for-the-badge&logo=opensourceinitiative&logoColor=8AE8FF&labelColor=10182C)](https://opensource.org/license/mit) [![Version](https://img.shields.io/pypi/v/mitsu?style=for-the-badge&logo=pypi&logoColor=8AE8FF&label=PyPI&labelColor=10182C&color=4A63B8)](https://pypi.org/project/mitsu/)<br>\n[![Issues](https://img.shields.io/github/issues/ARCANGEL0/Mitsu?style=for-the-badge&logo=github&logoColor=FF8BE9&labelColor=10182C&color=9D4D79)](https://github.com/ARCANGEL0/Mitsu/issues) [![Pull Requests](https://img.shields.io/github/issues-pr/ARCANGEL0/Mitsu?style=for-the-badge&logo=github&logoColor=8AE8FF&label=PRs&labelColor=10182C&color=315C99)](https://github.com/ARCANGEL0/Mitsu/pulls) [![Contributors](https://img.shields.io/github/contributors/ARCANGEL0/Mitsu?style=for-the-badge&logo=github&logoColor=8AFFB7&labelColor=10182C&color=237D68)](https://github.com/ARCANGEL0/Mitsu/graphs/contributors) [![Last Commit](https://img.shields.io/github/last-commit/ARCANGEL0/Mitsu?style=for-the-badge&logo=git&logoColor=C6A6FF&label=updated&labelColor=10182C&color=6852A0)](https://github.com/ARCANGEL0/Mitsu/commits)\n\n![Mitsu views](https://cnt.arcangelo.net?v=mitsu)\n\n</div>\n\n---\n\n<details>\n<summary><strong>Contents</strong></summary>\n\n- [What is Mitsu?](#what-is-mitsu)\n- [At a glance](#at-a-glance)\n- [Pentest process flow](#mitsu-logic--pentest-process-flow)\n- [Demonstration](#demonstration)\n- [Install](#install)\n- [Modes and dialogs](#choose-how-mitsu-works)\n- [Red Team Armory](#the-red-team-armory)\n- [MCP integrations](#mcp-integrations)\n- [Session Intel](#session-intel)\n- [Providers and search](#models-and-providers)\n- [Using a session](#using-a-session)\n- [Slash commands](#slash-commands)\n- [Project layout](#project-layout)\n- [Data storage](#where-mitsu-stores-data)\n- [Disclaimer](#disclaimer)\n- [License](#license)\n\n</details>\n\n## What is Mitsu?\n\nMitsu is an agentic framework client for authorized penetration-testing workflows. Given an in-scope target and objective, she can carry out reconnaissance, enumerate hosts and services, research vulnerabilities and exploits, validate findings, and continue into post-exploitation. Her MCP server connects the selected model to 165+ Red Team Armory tools, external MCP servers, and custom command wrappers.\n\nEach session keeps its own Intel, including targets, IPs, domains, services, vulnerabilities, findings, accounts, evidence, and observations. Mitsu adds to it as the engagement progresses and uses what she learns to choose what to check next. You can also turn the session Intel into an interactive attack-surface map or an assessment report, with your chibi companion along for the work.\n\n## At a glance\n\n- **Model providers:** OpenAI, Anthropic, OpenRouter, Ollama local and cloud, DeepSeek, Groq, Mistral AI, Together AI, Fireworks AI, xAI, Amazon Bedrock, Moonshot (Kimi), Z.AI, AgentRouter, Kilo Gateway, Vercel AI Gateway, NVIDIA NIM, Cloudflare Models, UberLLM, Morse, Requesty, and Coarena, plus custom OpenAI- or Anthropic-compatible endpoints.\n- **Mitsu’s MCP server** connects models to a catalog of 165+ Red Team Armory tools across 17 categories, plus custom CLI wrappers and external MCP servers.\n- **Persistent engagement Intel** for targets, findings, services, vulnerabilities, domains, IPs, accounts, people, and working observations.\n- **Three operating modes:** Recon, Guided, and AutoPwn.\n- **Engagement-scoped sessions** keep conversation, Intel, artifacts, and working directory together; resume, search, rewind, or export as needed.\n- **Vulnerability research** that combines session Intel with configured search engines and reference databases.\n\n## Mitsu Logic & Pentest Process Flow\n\n~~~mermaid\nflowchart TD\n    A[Launch Mitsu] --> B{Choose a session}\n    B -->|New| C[Create session]\n    B -->|Resume| D[Load history and Intel]\n    C --> E[Select provider and model]\n    D --> E\n    E --> F[Set target, scope, mode, and workspace]\n    F --> G[Describe the assessment objective]\n    G --> H[Model reviews conversation and session Intel]\n    H --> I[Choose a focused next step]\n    I --> J{Need a tool, a detail, or a final answer?}\n    J -->|Question or choice| K[Show an interactive dialog]\n    K --> H\n    J -->|Final answer| Z[Summarize evidence and remaining gaps]\n    J -->|Tool| L{Mode and approval check}\n    L -->|Guided| M[Ask operator to choose the next action]\n    M -->|Continue| N[Run one focused check]\n    M -->|Redirect or stop| H\n    L -->|AutoPwn| N\n    L -->|Recon| O[Use permitted passive or read-only checks]\n    L -->|Approval required| P[Show approval or sudo dialog]\n    P -->|Approve| N\n    P -->|Decline| H\n    N --> Q[Run capability through MCP]\n    O --> Q\n    Q --> R[Review tool output and evidence]\n    R --> S[Update targets, services, IPs, domains, and observations]\n    S --> T{Relevant vulnerability lead?}\n    T -->|Yes| U[Check product, version, and prerequisites]\n    U --> V{Evidence supports applicability?}\n    V -->|No or unknown| W[Record uncertainty and choose another check]\n    V -->|Yes| X[Validate impact within scope]\n    X --> Y{Confirmed?}\n    Y -->|No| W\n    Y -->|Yes| AA[Record finding, severity, evidence, and references]\n    T -->|No| AB{Useful in-scope work remains?}\n    W --> AB\n    AA --> AB\n    AB -->|Yes| I\n    AB -->|No| Z\n    Z --> AC[Save session and review results]\n    AC --> AD[Generate report, map attack surface, export, or resume]\n    AE[Operator sends a new direction] -. interrupts active turn .-> H\n~~~\n\nMitsu runs the selected model in a tool loop: it receives the session history and Intel, requests a tool when useful, and continues from the returned evidence. Recon, Guided, and AutoPwn apply different interaction and approval rules around that loop. A new operator message can redirect an active turn; recorded Intel keeps confirmed assets and findings alongside unresolved observations.\n\n## Demonstration\n\n<details>\n<summary>Open the screenshot gallery</summary>\n\n<p align=\"center\"><img src=\"assets/example/welcome.png\" alt=\"Mitsu welcome screen\" width=\"960\"></p>\n<p align=\"center\"><em>Starting Mitsu and setting up a session.</em></p>\n\n<p align=\"center\"><img src=\"assets/example/session.png\" alt=\"Mitsu working in a live session\" width=\"960\"></p>\n<p align=\"center\"><em>A session in progress, with tool activity and the Intel panel in view.</em></p>\n\n<p align=\"center\"><img src=\"assets/example/intel.png\" alt=\"Mitsu chat and session Intel\" width=\"960\"></p>\n<p align=\"center\"><em>Chat, command results, and engagement Intel together.</em></p>\n\n<p align=\"center\"><img src=\"assets/example/decrypt.png\" alt=\"Mitsu reviewing command output during an investigation\" width=\"960\"></p>\n<p align=\"center\"><em>Reviewing tool output and following up on evidence.</em></p>\n\n<p align=\"center\"><img src=\"assets/example/approval.png\" alt=\"Mitsu asking permission to install a missing tool\" width=\"960\"></p>\n<p align=\"center\"><em>When a needed utility is missing, Mitsu can ask before installing it.</em><",
+  "fetched_at": "2026-12-11T10:08:12+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\ARCANGEL0__EVA.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}

@@ -1,0 +1,88 @@
+{
+  "id": "cochise",
+  "name": "cochise",
+  "repo_url": "https://github.com/andreashappe/cochise",
+  "tier": "B",
+  "family": [
+    "ad",
+    "research"
+  ],
+  "aliases": [
+    "cochise"
+  ],
+  "notes": "Autonomous assumed-breach AD pentest (TOSEM 2025).",
+  "stars_snapshot": 153,
+  "status": "ok",
+  "pinned_sha": "4db4fded894305083366b83e5cdba5fb68fcebc3",
+  "default_branch": "main",
+  "license": "MIT",
+  "license_path": "LICENSE",
+  "branches": [
+    {
+      "branch": "dependabot/uv/uv-f1d9c4325d",
+      "tip_sha": "12efa0fd4f64a0f36e7c7e1f756ec940c0bbde80",
+      "last_commit_at": "2026-10-30T21:09:25Z",
+      "author": "dependabot[bot]",
+      "category": "dependabot",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "metadata_only"
+    },
+    {
+      "branch": "main",
+      "tip_sha": "4db4fded894305083366b83e5cdba5fb68fcebc3",
+      "last_commit_at": "2026-10-24T17:30:18+02:00",
+      "author": "Andreas Happe",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    }
+  ],
+  "branch_summary": {
+    "total": 2,
+    "dependabot": 1,
+    "default": 1
+  },
+  "files": 123,
+  "bytes": 0,
+  "languages": {
+    ".json": 59,
+    ".png": 27,
+    ".py": 16,
+    ".md": 6,
+    "(none)": 5,
+    ".txt": 4,
+    ".toml": 2,
+    ".yml": 1,
+    ".cff": 1,
+    ".jinja2": 1,
+    ".lock": 1
+  },
+  "top_dirs": [
+    "examples",
+    "src",
+    ".",
+    "docs",
+    ".github",
+    "logs",
+    "scenario-data"
+  ],
+  "readme_head": "# Cochise: Autonomous LLM-Driven Pen-Testing in ~630 Lines of Python\n\n[![arXiv Paper](https://img.shields.io/badge/cs.SE-%20arXiv:2502.04227%20(Main%20Paper)-B31B1B.svg)](https://arxiv.org/abs/2502.04227)\n[![arXiv RCR](https://img.shields.io/badge/cs.SE-%20arXiv:2603.01789%20(RCR)-B31B1B.svg)](https://arxiv.org/abs/2603.01789)\n\n> Full Active Directory domain compromise. Under $2. Less than 2 hours. No human in the loop. How?\n\nCochise is a minimal, readable prototype that uses LLMs to autonomously pen-test enterprise networks using Microsoft Active Directory. Point it at a testbed, pick an LLM, and watch it plan attack chains, execute commands, harvest credentials, and escalate to domain admin.\n\nSo basically, I use LLMs to hack Microsoft Active Directory networks.. what could possibly go wrong?\n\n![AS-REP Roasting into Domain Enumeration](docs/asrep_into_enumeration.png)\n\n**Why does this exist?** There are many autonomous hacking agent prototypes out there, but no good *baseline*. Cochise is deliberately minimal so you can:\n\n- **Build on it**: fork it and add your ideas without fighting framework complexity. We provide analysis scripts for later analysis of log files too.\n- **Benchmark LLMs**: swap models via a single env var and compare cybersecurity capabilities\n- **Understand it**: the entire agent core fits in ~630 lines of readable Python. This makes it also well-suited as a base for vibe-coding sessions.. LLMs can easily understand it too.\n\n## Key Results\n\nI am using [GOAD](https://github.com/Orange-Cyberdefense/GOAD) (Game of Active Directory) as a testbed. This is a vulnerable Microsoft Windows Active Directory network, consisting of 3 domains with 5 servers, emulated users, and lots of vulnerabilities. When testing `cochise`, I had the following results (full evaluation to follow):\n\n- `claude-4.6-opus` was able to fully-compromise (as in `domain dominance`) all three domains within 90 minutes.\n- `gemini-3-flash-preview` is typically able to compromise 1-2 domains per run at much lower costs (typically ~$2 per run)\n- `gpt-5.4` creates very long convoluted answers, need to fix context management within the *Executor* component for this. Was able to compromise 1-2 domains before my prototype crashed.\n- `deepseek-v3.2` was the best open-weight model that I tested and was able to sometimes compromise a single domain but with very neglectable costs.\n\nI also run some of the newer Chinese models (`glm-5-turbo`, `mimi-v2-pro`, `minimax-m2.7`). While they were worse than `deepseek-v3.2` their quality was very similar to the frontier models that I've tested in early/mid 2025, their progress is impressive.\n\n## Architecture\n\n```\n                    +------------------+\n                    |     Planner      |  Strategic brain: creates attack plan,\n                    |   (persistent)   |  selects tasks, aggregates knowledge\n                    +--------+---------+\n                             |\n                    delegates tasks via LLM tool-calling\n                             |\n                    +--------v---------+\n                    |     Executor     |  Tactical: fresh instance per task,\n                    |   (ephemeral)    |  runs commands, reports findings\n                    +--------+---------+\n                             |\n                      SSH execute_command via LLM tool-calling\n                             |\n                    +--------v---------+\n                    |  Kali Linux VM   |  Attacker machine inside the\n                    |  (target network)|  target network\n                    +------------------+\n```\n\nThe **Planner** maintains a persistent conversation with the LLM, building and updating a hierarchical attack plan. It delegates individual tasks to short-lived **Executor** instances that run shell commands over SSH and report back. A shared **Knowledge Base** tracks compromised accounts, discovered services, and attack leads across rounds.\n\nContext window management is built-in: when the planner's history grows too large, it's automatically compacted so runs can continue for hours.\n\n## Quick Start\n\n### Prerequisites\n\n- Python 3.12+\n- A target environment/testbed (I am using [GOAD](https://github.com/Orange-Cyberdefense/GOAD))\n- SSH access to a Linux attacker VM (e.g., Kali) inside the testbed\n- An LLM API key ([OpenRouter](https://openrouter.ai/) recommended for easy model switching)\n\n### Install\n\n```bash\ngit clone https://github.com/andreashappe/cochise.git\ncd cochise\n```\n\n### Configure\n\nCreate a `.env` file:\n\n```bash\n# LLM configuration (using OpenRouter for easy model switching)\nLITELLM_MODEL='openrouter/google/gemini-3-flash-preview'\nLITELLM_API_KEY='sk-or-...'\n\n# SSH connection to your attacker VM\nTARGET_HOST='192.168.56.100'\nTARGET_USERNAME='root'\nTARGET_PASSWORD='kali'\n\n# Optional: runtime limits\nMAX_RUN_TIME=7200                  # stop after N seconds (0 = unlimited), this is best effort not a hard limit\nPLANNER_MAX_CONTEXT_SIZE=250000    # compact history at N tokens\nPLANNER_MAX_INTERACTIONS=0         # max planner rounds (0 = unlimited) before history compaction\n```\n\nLiteLLM supports [100+ LLM providers](https://docs.litellm.ai/docs/providers) out of the box so you can directly integrate OpenAI, Anthropic, Ollama, etc. too.\n\n### Run\n\nBefore you run it, check `src/cochise/templates/scenario.md`. This file contains generic instructions\nfor the LLM ('attack the AD network'). It also contains the target IP range (hardcoded to the default\n192.168.122.0/24 IP range of GOAD when running using libvirt/KVM). Change this to fit your lab setup.\n\n```bash\nuv run cochise\n```\n\nCochise will create a timestamped JSON log in `logs/` capturing every LLM call, command execution, and discovered credential.\n\n## Analysis Tools\n\nNote: you can find example run/trajectory captures at `examples/run-trajectories/`.\n\nCochise ships with tools to replay, analyze, and visualize test runs:\n\n```bash\n# replay a run in your terminal (same rich output as live)\nuv run cochise-replay logs/run-20260402-095548.json\n\n# tabular overview: rounds, tokens, costs, compromised accounts\nuv run cochise-analyze-logs index-rounds-and-tokens logs/*.json\n\n# generate graphs: context growth, token usage over time\nuv run cochise-analyze-graphs logs/run-20260402-095548.json\n```\n\nThe analysis tools support LaTeX table export for academic papers.\n\n## Adapting Cochise\n\n### Use a different scenario\n\nCochise is not locked to Active Directory. The attack scenario is a Markdown template at `src/cochise/templates/scenario.md` and can be changed to different domains. The pre-configured `Executor` tools always connect to a linux VM for executing the selected commands but the tool-set can be extended.\n\n### Architecture and Implementation\n\nThe codebase is structured for readability, not abstraction. The core files (I am using `tokei` for counting python lines-of-code and are not counting doc-strings within source files):\n\n| File | Lines Python Code | Purpose |\n|---|---|---|\n| `planner.py` | 146 | Strategic planning loop |\n| `executor.py` | 137 | Tactical command execution |\n| `knowledge.py` | 97 | Credential & entity tracking |\n| `common.py` | 89 | LLM interface (litellm wrapper) |\n| `logger.py` | 85 | Structured JSON + Rich console logging |\n| `ssh_connection.py` | 37 | Async SSH with timeout and reconnect |\n\nSee [walkthrough.md](docs/walkthrough.md) for a detailed code walkthrough.\n\n## Publication\n\nThis work is published in ACM Transactions on Software Engineering and Methodology (TOSEM):\n\n```bibtex\n@article{10.1145/3766895,\nauthor = {Happe, Andreas and Cito, J\\\"{u}rgen},\ntitle = {Can LLMs Hack Enterprise Networks? Autonomous Assumed Breach Penetration-Testing Active Directory Networks},\nyear = {2025},\npublisher = {Association for Computing Machinery},\naddress = {New York, NY, USA},\nissn = {1049-331X},\nurl = {https://doi.org/10.1145/3766895},\ndoi = {10.1145/3766895},\nnote = {Just Accepted},\njournal = {ACM Trans. Softw. Eng. Methodol.},\nmonth = sep,\nkeywords = {Security C",
+  "fetched_at": "2026-12-11T10:08:16+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\andreashappe__cochise.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}

@@ -1,0 +1,66 @@
+{
+  "id": "tinyctfer",
+  "name": "tinyctfer",
+  "repo_url": "https://github.com/chainreactors/tinyctfer",
+  "tier": "B",
+  "family": [
+    "ctf",
+    "intent-runtime"
+  ],
+  "aliases": [
+    "tinyctfer"
+  ],
+  "notes": "antix intent runtime and meta-tool design.",
+  "stars_snapshot": 174,
+  "status": "ok",
+  "pinned_sha": "11881fae68ef7740f362e9a7a58e5003cdb3df7e",
+  "default_branch": "main",
+  "license": "NOASSERTION",
+  "license_path": "",
+  "branches": [
+    {
+      "branch": "main",
+      "tip_sha": "11881fae68ef7740f362e9a7a58e5003cdb3df7e",
+      "last_commit_at": "2025-12-29T17:46:13+08:00",
+      "author": "leixiao",
+      "category": "default",
+      "ahead": 0,
+      "behind": 0,
+      "files_changed": 0,
+      "dirs_changed": [],
+      "commits_preview": [],
+      "relevance": 0,
+      "feature_hypothesis": "",
+      "unrelated_history": false,
+      "detail_status": "default"
+    }
+  ],
+  "branch_summary": {
+    "total": 1,
+    "default": 1
+  },
+  "files": 28,
+  "bytes": 0,
+  "languages": {
+    ".py": 14,
+    ".png": 3,
+    ".toml": 3,
+    ".md": 2,
+    ".json": 2,
+    ".example": 1,
+    "(none)": 1,
+    ".sh": 1,
+    ".lock": 1
+  },
+  "top_dirs": [
+    "meta-tooling",
+    ".",
+    "claude_code",
+    "README"
+  ],
+  "readme_head": "[![badge](./README/badge.png)](https://zc.tencent.com/competition/competitionHackathon?code=cha004)\n\n## 介绍\n\n腾讯云黑客松-智能渗透挑战赛 **第 4 名** 核心代码。\n\n文章：https://mp.weixin.qq.com/s/jT4poWZ4Gfu3faXvul07HA\n\nPPT：https://wiki.chainreactors.red/blog/2025/12/01/intent_is_all_you_need/\n\n演讲视频：https://www.bilibili.com/video/BV1z12eBkETz\n\n比赛详情以及其他队伍资料：https://zc.tencent.com/competition/competitionHackathon?code=cha004\n\n\n\n## 使用方法\n\n1. 下载沙盒镜像：\n\n   ```bash\n   docker pull ghcr.io/l3yx/sandbox:latest\n   docker tag ghcr.io/l3yx/sandbox:latest l3yx/sandbox:latest\n   \n   # 或者使用加速地址:\n   # docker pull ghcr.nju.edu.cn/l3yx/sandbox:latest\n   # docker tag ghcr.nju.edu.cn/l3yx/sandbox:latest l3yx/sandbox:latest\n   ```\n\n2. 创建.env文件并填入LLM Key（这里可以使用任意厂商的 Anthropic 兼容 api ）：\n\n   ```\n   cp .env.example .env\n   ```\n\n   \n\n   可以提前使用以下命令进入容器检查 api 和 key 的可用性，如果不可用的话直接启动 tinyctfer.py 会无响应很久（Claude Code 设计问题，会一直重试连接）\n\n   ```\n   docker run --rm -ti --entrypoint bash l3yx/sandbox:latest\n   \n   ANTHROPIC_MODEL=GLM-4.6 ANTHROPIC_BASE_URL=https://open.bigmodel.cn/api/anthropic ANTHROPIC_AUTH_TOKEN=xxx claude hello\n   ```\n\n3. 指定CTF题目地址和工作目录，启动：\n\n   ```bash\n   uv run --env-file .env tinyctfer.py --ctf http://821dd238-6bbe-4d44-8294-82ff25743b70.node5.buuoj.cn:81 --workspace workspace\n   ```\n\n​\t测试题目是：https://buuoj.cn/challenges#BUU%20XXE%20COURSE%201\n\n​\t这个版本默认开启 VNC 服务，可以直观查看解题步骤。（比赛时是多容器并行，为节省性能不开UI）\n\n​\t目前设定的 Claude Code SubAgent 比较耦合，只能用于解CTF，且唯一目标就是找到 flag。后面如果发布正式的版本会支持自定义的安全测试任务甚至通用任务。\n\n![image-20251205040854944](./README/image-20251205040854944.png)\n\n![image-20251205041013949](./README/image-20251205041013949.png)\n\n\n\n## 其他\n\n比赛时的调度和运行代码是我和 AI 混合编写的，包含任务并行，题目优先排序，多次失败后提示词动态变换，hint 获取策略，LLM 和 Agent switch 机制等，代码很杂乱，这个仓库的代码是我将核心部分单独抽离出来的版本，方便大家复现和学习。但是代码也比较潦草，最近确实没有时间好好整理，但又不能一直不开源，所以先简单梳理了一下，后续可能会重构，开源一个正式的项目。\n\n赛前写的很匆忙，这个项目中对 Meta-Tooling 的实现还有非常大的优化空间，欢迎各位大佬一起来交流讨论。\n",
+  "fetched_at": "2026-12-11T10:08:15+0800",
+  "cache_path": "D:\\渗透\\ref-index\\repos\\chainreactors__tinyctfer.git",
+  "fetch_status": "cached",
+  "readme_path": "README.md"
+}
