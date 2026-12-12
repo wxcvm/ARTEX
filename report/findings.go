@@ -95,6 +95,35 @@ func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
 	return b.String()
 }
 
+// FindingsMarkdownLocalized is the findings DOCX source: the upstream body is
+// English, so the historical Chinese headings are restored for zh/zh-TW reports.
+func FindingsMarkdownLocalized(fs []*db.DBFinding, generatedAt time.Time, locale string) string {
+	md := FindingsMarkdown(fs, generatedAt)
+	if locale == "en" {
+		return md
+	}
+	replacements := [][2]string{
+		{"# Vulnerability Findings Summary Report", "# 漏洞发现汇总报告"},
+		{"## Summary", "## 摘要"},
+		{"- **Generated at**", "- **生成时间**"},
+		{"- **Total findings**", "- **发现总数"},
+		{"| Severity | Count |", "| 严重程度 | 数量 |"},
+		{"## Vulnerability Details", "## 漏洞详情"},
+		{"- **Class**", "- **类型**"},
+		{"- **Status**", "- **状态**"},
+		{"- **Report stage**", "- **报告阶段**"},
+		{"- **Task**", "- **任务**"},
+		{"- **Found at**", "- **发现时间**"},
+		{"**Evidence:**", "**证据：**"},
+		{"**Detailed report:**", "**详细报告：**"},
+		{"_No matching vulnerabilities._", "_没有符合条件的漏洞。_"},
+	}
+	for _, pair := range replacements {
+		md = strings.ReplaceAll(md, pair[0], pair[1])
+	}
+	return md
+}
+
 // SingleFindingMarkdown renders a single vulnerability as a standalone Markdown (used for "one file per vulnerability" packaging).
 func SingleFindingMarkdown(f *db.DBFinding, generatedAt time.Time) string {
 	var b strings.Builder

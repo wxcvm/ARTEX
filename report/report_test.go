@@ -494,3 +494,21 @@ func TestMarkdownLeavesOutTriagedFindings(t *testing.T) {
 		t.Errorf("all-triaged report still claims findings:\n%s", md)
 	}
 }
+func TestMarkdownTrafficEvidence(t *testing.T) {
+	n := reportNode(7, "high", "SQLi")
+	md := Markdown(Input{
+		Title: "t", GeneratedAt: time.Unix(0, 0), Findings: []*db.Node{n},
+		Traffic: map[int64]*db.FindingTraffic{
+			7: {Bindings: []db.FindingTrafficBinding{{
+				ID: 9, Role: "proof",
+				Snapshot: db.TrafficEvidenceSnapshot{SourceTrafficID: "t-1"},
+				Note:     "saved fixture note",
+			}}},
+		},
+	})
+	for _, want := range []string{"## Related Traffic Evidence", "Finding #7", "binding #9 (proof)", "traffic t-1", "saved fixture note"} {
+		if !strings.Contains(md, want) {
+			t.Errorf("missing %q in report:\n%s", want, md)
+		}
+	}
+}

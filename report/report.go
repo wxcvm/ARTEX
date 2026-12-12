@@ -33,6 +33,11 @@ type Input struct {
 	// row exists. Collapsing failure into absence would turn a database error into a
 	// statement about the finding.
 	Quality map[int64]db.FindingQuality
+
+	// Traffic carries the bound traffic evidence per finding node id. It is nil
+	// when the caller did not load bindings (pg-less deployments), which renders
+	// no evidence section rather than claiming none exists.
+	Traffic map[int64]*db.FindingTraffic
 }
 
 // reportMaxGaps caps the coverage gap list of the report; the rest is counted.
@@ -98,6 +103,7 @@ func Markdown(in Input) string {
 	// vulnerability of this task (the same rule as findings_total and goal
 	// proof), so the deliverable neither counts nor lists it.
 	fs := make([]findingView, 0, len(in.Findings))
+	included := make(map[int64]bool, len(in.Findings))
 	excluded := 0
 	for _, n := range in.Findings {
 		v := parseFinding(n)
@@ -110,6 +116,7 @@ func Markdown(in Input) string {
 			excluded++
 			continue
 		}
+		included[n.ID] = true
 		fs = append(fs, v)
 	}
 
@@ -152,6 +159,34 @@ func Markdown(in Input) string {
 			b.WriteString(staleReportNotice(f.Q.ReportStale()))
 			b.WriteString(detailedReport(f.Q.Report, "**Detailed report:**"))
 			b.WriteString(reproductionSection(f.Reproduction))
+		}
+	}
+
+	if len(in.Traffic) > 0 {
+		b.WriteString("## Related Traffic Evidence\n\n")
+		for _, n := range in.Findings {
+			if !included[n.ID] {
+				continue
+			}
+			ft := in.Traffic[n.ID]
+			if ft == nil || len(ft.Bindings) == 0 {
+				continue
+			}
+			fmt.Fprintf(&b, "### Finding #%d\n\n", n.ID)
+			for _, binding := range ft.Bindings {
+				line := fmt.Sprintf("- binding #%d", binding.ID)
+				if binding.Role != "" {
+					line += " (" + binding.Role + ")"
+				}
+				if binding.Snapshot.SourceTrafficID != "" {
+					line += " traffic " + binding.Snapshot.SourceTrafficID
+				}
+				if binding.Note != "" {
+					line += ": " + binding.Note
+				}
+				b.WriteString(line + "\n")
+			}
+			b.WriteString("\n")
 		}
 	}
 

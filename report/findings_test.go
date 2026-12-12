@@ -123,3 +123,14 @@ func TestFindingsCSVEmpty(t *testing.T) {
 		t.Fatalf("unexpected records for empty input: %v", recs)
 	}
 }
+func TestFindingsMarkdownLocalized(t *testing.T) {
+	md := FindingsMarkdownLocalized(nil, time.Unix(0, 0), "zh-CN")
+	for _, want := range []string{"漏洞发现汇总报告", "摘要", "生成时间", "发现总数", "没有符合条件的漏洞"} {
+		if !strings.Contains(md, want) {
+			t.Errorf("missing %q in localized findings markdown:\n%s", want, md)
+		}
+	}
+	if got := FindingsMarkdownLocalized(nil, time.Unix(0, 0), "en"); got != FindingsMarkdown(nil, time.Unix(0, 0)) {
+		t.Fatal("en locale changed the upstream body")
+	}
+}

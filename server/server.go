@@ -2822,10 +2822,10 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Disposition", downloadDisposition(filename))
 	}
 
-	// One locale switch for the Word layout: the markdown body itself is the
-	// upstream form (no locale parameter); DOCXWithTemplate still selects its
-	// built-in headings with it.
-	lang := q.Get("lang")
+	// One locale switch for the Word layout: the findings body and the DOCX
+	// headings share the same normalized locale so a Chinese report cannot mix
+	// English headings with a Chinese body (or the reverse).
+	lang := report.ReportLocale(q.Get("lang"))
 	switch format {
 	case "md-single":
 		setDownload("text/markdown; charset=utf-8", "findings-"+stamp+".md")
@@ -2840,7 +2840,7 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return
 		}
-		payload, err := report.DOCXWithTemplate(report.FindingsMarkdown(fs, now), fs, lang, layout, template)
+		payload, err := report.DOCXWithTemplate(report.FindingsMarkdownLocalized(fs, now, lang), fs, lang, layout, template)
 		if err != nil {
 			writeErr(w, 500, "failed to generate Word report")
 			return
@@ -5061,11 +5061,40 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 	if t.CoverageEnabled && s.m.Assets() != nil {
 		ledger, _ = s.m.Assets().CoverageLedger(taskID)
 	}
+	// Bound traffic evidence is part of the task report contract: load it per
+	// finding node so the report can show what was actually proven.
+	traffic := map[int64]*db.FindingTraffic{}
+	if s.m.pg != nil {
+		for _, n := range findings {
+			findingID, ferr := s.m.pg.FindingIDByNodeID(n.ID)
+			if ferr != nil {
+				continue
+			}
+			if ft, ferr := s.m.pg.GetFindingTraffic(r.Context(), findingID); ferr == nil && ft != nil {
+				traffic[n.ID] = ft
+			} else if ferr != nil {
+				log.Printf("[report] task=%s node=%d finding=%d traffic: %v", t.ID, n.ID, findingID, ferr)
+			}
+		}
+	}
 	md := report.Markdown(report.Input{
 		Title: t.Description, Goal: t.Goal, GeneratedAt: time.Now(),
 		AssetCounts: counts, Findings: findings, Coverage: ledger,
-		Quality: quality,
+		Quality: quality, Traffic: traffic,
 	})
+	if r.URL.Query().Get("format") == "docx" {
+		payload, err := report.DOCX(md)
+		if err != nil {
+			writeErr(w, 500, "failed to generate Word report")
+			return
+		}
+		stamp := time.Now().Format("20060102-150405")
+		w.Header().Set("Content-Type", report.DOCXContentType)
+		w.Header().Set("Content-Disposition", downloadDisposition("report-"+stamp+".docx"))
+		w.WriteHeader(200)
+		_, _ = w.Write(payload)
+		return
+	}
 	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 	w.WriteHeader(200)
 	_, _ = w.Write([]byte(md))
