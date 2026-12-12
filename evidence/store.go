@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -119,7 +120,13 @@ func (s *Store) writeBody(r io.Reader, expectedLength int64, expectedHash string
 		return "", err
 	}
 	defer d.Close()
-	return hash, d.Sync()
+	// Windows rejects FlushFileBuffers on a directory handle with access denied;
+	// the body file itself is already synced above. Other platforms must still
+	// surface a directory sync failure so a lost rename is not reported as durable.
+	if err := d.Sync(); err != nil && runtime.GOOS != "windows" {
+		return "", err
+	}
+	return hash, nil
 }
 
 // StageFindingsExport freezes bindings/report versions and makes private body
