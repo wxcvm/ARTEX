@@ -41,6 +41,22 @@ func writeFindingsZipEntries(zw *zip.Writer, findings []*db.DBFinding, stage str
 		if _, err = io.WriteString(w, report.SingleFindingMarkdown(f, now)); err != nil {
 			return err
 		}
+		for _, shot := range f.Screenshots {
+			if len(shot.Image) == 0 {
+				continue
+			}
+			ext := "png"
+			if shot.MIME == "image/jpeg" {
+				ext = "jpg"
+			}
+			w, err := zw.Create(fmt.Sprintf("screenshots/%d/%s.%s", f.ID, shot.ID, ext))
+			if err != nil {
+				return err
+			}
+			if _, err = w.Write(shot.Image); err != nil {
+				return err
+			}
+		}
 		for _, b := range f.TrafficBindings {
 			prefix := fmt.Sprintf("evidence/%d/%d/", f.ID, b.ID)
 			w, err := zw.Create(prefix + "manifest.json")

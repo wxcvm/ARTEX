@@ -90,6 +90,7 @@ func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
 		b.WriteString(detailedReportFull(f.Report, "**Detailed report:**"))
 		b.WriteString(findingTrafficMarkdown(f, false))
 		b.WriteString(reproductionMarkdown(f, "**复现步骤：**"))
+		b.WriteString(findingReproductionMarkdown(f, "zh-CN", "**人工复现记录：**"))
 		b.WriteString("---\n\n")
 	}
 	return b.String()
@@ -151,6 +152,14 @@ func SingleFindingMarkdown(f *db.DBFinding, generatedAt time.Time) string {
 	b.WriteString(detailedReportFull(f.Report, "## Detailed Report"))
 	b.WriteString(findingTrafficMarkdown(f, true))
 	b.WriteString(reproductionMarkdown(f, "## 复现步骤"))
+	b.WriteString(findingReproductionMarkdown(f, "zh-CN", "## 人工复现记录"))
+	if len(f.Screenshots) > 0 {
+		b.WriteString("## 截图证据\n\n")
+		for i, shot := range f.Screenshots {
+			fmt.Fprintf(&b, "%d. %s\n", i+1, nz(shot.Caption, "无图注"))
+		}
+		b.WriteString("\n")
+	}
 	return b.String()
 }
 

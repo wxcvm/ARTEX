@@ -38,12 +38,23 @@ type Input struct {
 	// when the caller did not load bindings (pg-less deployments), which renders
 	// no evidence section rather than claiming none exists.
 	Traffic map[int64]*db.FindingTraffic
+
+	// ToolUsage records the task's tool calls. A nil slice with Unavailable=false
+	// renders nothing; a failed lookup renders the explicit unavailable notice.
+	ToolUsage            []db.ReportToolUsage
+	ToolUsageUnavailable bool
+
+	// Details carries the standalone finding row per finding node id. The row
+	// holds recorded reproduction steps and screenshot metadata that the
+	// exploration payload does not carry.
+	Details map[int64]*db.DBFinding
 }
 
 // reportMaxGaps caps the coverage gap list of the report; the rest is counted.
 const reportMaxGaps = 200
 
 type findingView struct {
+	NodeID    int64
 	VulnClass string
 	Name      string
 	Severity  string
@@ -107,6 +118,7 @@ func Markdown(in Input) string {
 	excluded := 0
 	for _, n := range in.Findings {
 		v := parseFinding(n)
+		v.NodeID = n.ID
 		v.Q = qualityFromRows(n.ID, in.Quality)
 		status := v.Status
 		if row, ok := in.Quality[n.ID]; ok && strings.TrimSpace(status) == "" {
@@ -140,6 +152,8 @@ func Markdown(in Input) string {
 	}
 	b.WriteString("\n\n")
 
+	writeReportToolUsage(&b, in.ToolUsage, in.ToolUsageUnavailable, "en")
+
 	// findings
 	fmt.Fprintf(&b, "## Findings\n\n")
 	if len(fs) == 0 {
@@ -159,6 +173,9 @@ func Markdown(in Input) string {
 			b.WriteString(staleReportNotice(f.Q.ReportStale()))
 			b.WriteString(detailedReport(f.Q.Report, "**Detailed report:**"))
 			b.WriteString(reproductionSection(f.Reproduction))
+			if d := in.Details[f.NodeID]; d != nil {
+				b.WriteString(findingReproductionMarkdown(d, "en", "**Recorded reproduction steps:**"))
+			}
 		}
 	}
 

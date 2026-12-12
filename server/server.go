@@ -5061,6 +5061,42 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 	if t.CoverageEnabled && s.m.Assets() != nil {
 		ledger, _ = s.m.Assets().CoverageLedger(taskID)
 	}
+	// The standalone rows carry screenshots, reproduction steps and template
+	// metadata. Only rows whose graph node belongs to this task contribute.
+	var included []*db.DBFinding
+	details := map[int64]*db.DBFinding{}
+	if s.m.pg != nil {
+		rows, rerr := s.m.pg.ListFindingsForExport(db.FindingFilter{TaskID: t.ID}, nil)
+		if rerr != nil {
+			log.Printf("[report] task=%s finding rows: %v", t.ID, rerr)
+			writeErr(w, 500, "report unavailable: could not load finding rows, retry")
+			return
+		}
+		graphNodes := make(map[int64]bool, len(findings))
+		for _, n := range findings {
+			graphNodes[n.ID] = true
+		}
+		for _, row := range rows {
+			if row.NodeID != nil && graphNodes[*row.NodeID] {
+				included = append(included, row)
+				details[*row.NodeID] = row
+			}
+		}
+		if len(included) > 0 {
+			if err := s.m.pg.LoadFindingReportEvidence(r.Context(), included, r.URL.Query().Get("format") == "docx"); err != nil {
+				writeErr(w, 500, "failed to read screenshot evidence")
+				return
+			}
+		}
+	}
+	var toolUsage []db.ReportToolUsage
+	toolUsageUnavailable := false
+	if s.m.pg != nil {
+		var terr error
+		if toolUsage, terr = s.m.pg.ReportToolUsages(r.Context(), t.ExpID); terr != nil {
+			toolUsageUnavailable = true
+		}
+	}
 	// Bound traffic evidence is part of the task report contract: load it per
 	// finding node so the report can show what was actually proven.
 	traffic := map[int64]*db.FindingTraffic{}
@@ -5080,10 +5116,19 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 	md := report.Markdown(report.Input{
 		Title: t.Description, Goal: t.Goal, GeneratedAt: time.Now(),
 		AssetCounts: counts, Findings: findings, Coverage: ledger,
-		Quality: quality, Traffic: traffic,
+		Quality: quality, Traffic: traffic, ToolUsage: toolUsage, ToolUsageUnavailable: toolUsageUnavailable, Details: details,
 	})
 	if r.URL.Query().Get("format") == "docx" {
-		payload, err := report.DOCX(md)
+		layout := r.URL.Query().Get("layout")
+		if layout != "" && layout != "simple" && layout != "professional" {
+			writeErr(w, 400, "invalid Word report layout")
+			return
+		}
+		template, ok := s.resolveReportTemplate(w, r)
+		if !ok {
+			return
+		}
+		payload, err := report.DOCXWithTemplate(md, included, report.ReportLocale(r.URL.Query().Get("lang")), layout, template)
 		if err != nil {
 			writeErr(w, 500, "failed to generate Word report")
 			return
