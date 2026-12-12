@@ -110,7 +110,6 @@ type Stats struct {
 	Resources  int
 	Plans      int
 	Categories int
-	Excluded   int
 	ByCategory map[string]int
 	ByTier     map[string]int
 	ByKind     map[string]int
@@ -122,7 +121,6 @@ func (c *Catalog) Stats() Stats {
 		Resources:  len(c.Resources),
 		Plans:      len(c.Plans),
 		Categories: len(c.Categories),
-		Excluded:   len(c.Excluded),
 		ByCategory: map[string]int{},
 		ByTier:     map[string]int{},
 		ByKind:     map[string]int{},

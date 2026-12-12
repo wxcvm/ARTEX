@@ -172,8 +172,8 @@ func runDoctor(args []string) int {
 			check(docFail, "军火库目录", "内嵌目录不可用: "+cErr.Error())
 		default:
 			st := cat.Stats()
-			note := fmt.Sprintf("%d 条资源 / %d 条能力链 / %d 分类 / 不收录 %d 条",
-				st.Resources, st.Plans, st.Categories, st.Excluded)
+			note := fmt.Sprintf("%d 条资源 / %d 条能力链 / %d 分类",
+				st.Resources, st.Plans, st.Categories)
 			if manifest == nil {
 				check(docWarn, "军火库目录", note+"；钉版清单缺失，跳过集成校验")
 				break

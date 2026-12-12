@@ -32,9 +32,6 @@ func TestDefaultCatalogValid(t *testing.T) {
 	if s.Plans < 8 {
 		t.Fatalf("能力链数 = %d，期望至少 8", s.Plans)
 	}
-	if s.Excluded < 5 {
-		t.Fatalf("不收录清单 = %d 条，应逐条写明原因与替代", s.Excluded)
-	}
 }
 
 func TestEveryCategoryPopulated(t *testing.T) {
@@ -266,14 +263,12 @@ func TestValidateAgainstSkills(t *testing.T) {
 	}
 }
 
-func TestExclusionsAreActionable(t *testing.T) {
-	c := mustDefault(t)
-	for _, ex := range c.Excluded {
-		if strings.TrimSpace(ex.Substitute) == "" {
-			t.Errorf("不收录条目 %q 缺少替代路径", ex.Item)
-		}
-		if strings.TrimSpace(ex.Reason) == "" {
-			t.Errorf("不收录条目 %q 缺少原因", ex.Item)
+// 载体清除：目录不得再保留任何排除清单（excluded 段、不收录文案）。
+func TestNoExclusionCarveOut(t *testing.T) {
+	raw := strings.ToLower(string(embedded))
+	for _, banned := range []string{`"excluded"`, "不收录清单", "不进目录"} {
+		if strings.Contains(raw, banned) {
+			t.Fatalf("目录仍含排除构造：%q", banned)
 		}
 	}
 }

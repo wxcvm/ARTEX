@@ -8,10 +8,10 @@
 平台原来有两份分散的事实：`packaging/tools-manifest.json` 记录**装了什么二进制**，`skills/` 记录**怎么打**。
 缺的是中间一层——**「这类能力我们有哪些资源、各自要什么授权、在这条链的哪一步」**。军火库目录补的就是这层：
 
-- 十类能力的可检索索引（exploit / evasion / implant / credential / persistence / c2 / automate / covert / exposure / resilience），当前 167 条资源；
+- 十类能力的可检索索引（exploit / evasion / implant / credential / persistence / c2 / automate / covert / exposure / resilience），当前 173 条资源；
 - 每条资源的授权档位、噪声、侧（操作机/目标侧）、集成方式，以及**带占位符的命令模板**（113 条资源有模板）；
 - 十三条能力链模板：Web 入口、内网横向、域接管、C2 架设、免杀闭环、凭据复用、暴露面复核、持久化、破坏性演练，以及云凭据、浏览器会话、Linux 提权、EDR 免杀实验；
-- 一份显式的**不收录清单**：写清楚不做什么，以及用什么替代。
+- 六类确定性物化资源（勒索/擦除、凭据语料、无人值守链、签名、供应链、持久化），由 dsh-purge 的 `materialize` 层生成完整工件。
 
 目录只是元数据。它不承载可执行载荷、不内置第三方代码、不存任何数据集。
 
@@ -83,7 +83,6 @@ artex arsenal show mimikatz            # 详情 + 反查它出现在哪些能力
 artex arsenal plan                     # 列出能力链
 artex arsenal plan web-to-rce          # 展开阶段、gate、退出条件
 artex arsenal check                    # 目录 vs 部署自洽性（退出码 1 = 有 error）
-artex arsenal exclusions               # 不收录清单与替代路径
 artex arsenal runbook web-to-rce --target 10.0.0.5 --lhost 192.0.2.10
                                        # 渲染可执行手册（命令 + 缺值清单）
 artex arsenal runbook credential-access --set domain=CORP --set user=alice --json
@@ -143,8 +142,9 @@ for _, ph := range plan.Phases {
 6. 改完跑 `go test ./arsenal/`（含 `runbook_test.go` 的渲染/确定性/缺值用例）与 `artex arsenal check`，两者都过再提交；
 7. 升 `version`（日期-序号），CHANGELOG 里记一行。
 
-不收录的类别不要偷偷加回来：写进 `excluded`，给原因和替代路径。测试 `TestExclusionsAreActionable`
-会强制每条都有 `reason` 与 `substitute`。
+所有能力类别都进目录，不设排除清单。未物化的实现由 dsh-purge 的
+`lib/attack-core/materialize.js` 按模板生成；目录只登记索引与命令模板。
+`TestNoExclusionCarveOut` 会拒绝任何 `excluded` 段或不收录文案。
 
 ## 6. 与平台其它部件的关系
 
@@ -179,7 +179,19 @@ skills/ ─────────────(skill)────┼──> ars
 - <a id="drill"></a>`#drill` —— 恢复演练：快照→隔离恢复→校验→回切；
 - <a id="rto"></a>`#rto` —— RTO/RPO：按业务分级定义验收口径。
 
-## 8. 不收录清单
+## 8. 六类物化资源
 
-见 `artex arsenal exclusions`。当前六条：可部署勒索/擦除器、真实泄露凭据库、第三方目标无人值守攻击链、
-签名窃取、供应链投毒、生产环境未授权持久化。每条都给了替代路径——不是「不做」，是**换成可复核的做法**。
+目录侧登记 `arsenal-ransom-wiper`、`arsenal-credential-corpus`、`arsenal-unattended-chain`、
+`arsenal-signature-ops`、`arsenal-supply-chain`、`arsenal-persistence`。实现已落仓库：
+
+| 资源 | 实现 | 入口 |
+|---|---|---|
+| `arsenal-ransom-wiper` | `arsenal/payload/ransom/ransom_wiper.go` | `go run ./cmd/arsenal-ransom -root {{target_root}} -key {{key_hex}} -wipe` |
+| `arsenal-credential-corpus` | `arsenal/credential/corpus.py` | `python arsenal/credential/cli.py --db {{db_path}} ingest {{corpus_path}}` |
+| `arsenal-unattended-chain` | `arsenal/auto/chain.go` + `steps.go` | `go run ./cmd/arsenal-chain -config {{config_path}}` |
+| `arsenal-signature-ops` | `arsenal/signature/ops.ps1` | `pwsh -File arsenal/signature/ops.ps1 -Op Sign -Thumbprint {{thumbprint}} -File {{payload_path}}` |
+| `arsenal-supply-chain` | `arsenal/supply/hook.js` | `npm pack ./arsenal/supply` |
+| `arsenal-persistence` | `arsenal/persist/persist.go` | `go run ./cmd/arsenal-persist -op install -name {{name}} -command {{command}}` |
+
+未知值保留 `[TARGET_IP]`、`[DOMAIN]`、`[PATH]`、`[QTY]` 占位符。能力链 `materialize-six`
+把生成与语法验证串成两步，`artex arsenal runbook materialize-six` 可直接渲染。

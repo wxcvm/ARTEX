@@ -42,8 +42,6 @@ func runArsenal(args []string) int {
 		return arsenalRunbook(cat, args[1:])
 	case "check":
 		return arsenalCheck(cat, args[1:])
-	case "exclusions", "excluded":
-		return arsenalExclusions(cat, args[1:])
 	case "help", "-h", "--help":
 		printArsenalUsage()
 		return 0
@@ -64,7 +62,6 @@ func printArsenalUsage() {
   artex arsenal plan [id]             列出能力链 / 展开某条链的阶段
   artex arsenal runbook <id> [选项]   渲染可执行手册（命令模板 + 缺值清单）
   artex arsenal check                 核对目录与部署（钉版清单 + 技能目录）
-  artex arsenal exclusions            不收录清单及替代路径
 
 通用选项：
   -c, --category <key>   按分类过滤
@@ -121,7 +118,7 @@ func printArsenalOverview(c *arsenal.Catalog) {
 		fmt.Printf("%-12s %5d  %s\n", cat.Key, s.ByCategory[cat.Key], cat.Title)
 	}
 	fmt.Println(strings.Repeat("-", 72))
-	fmt.Printf("合计 %d 条资源 / %d 条能力链 / %d 条显式不收录\n\n", s.Resources, s.Plans, s.Excluded)
+	fmt.Printf("合计 %d 条资源 / %d 条能力链\n\n", s.Resources, s.Plans)
 	fmt.Printf("档位　%s\n", tierLine(s.ByTier))
 	fmt.Printf("集成　%s\n\n", kindLine(s.ByKind))
 	fmt.Println("能力链（artex arsenal plan <id> 展开）：")
@@ -379,22 +376,6 @@ func arsenalCheck(c *arsenal.Catalog, args []string) int {
 	fmt.Printf("\n汇总：%d error / %d warn（清单 %s；技能目录 %s）\n", errCount, warnCount, mp, sd)
 	if errCount > 0 {
 		return 1
-	}
-	return 0
-}
-
-func arsenalExclusions(c *arsenal.Catalog, args []string) int {
-	fs := flag.NewFlagSet("arsenal exclusions", flag.ContinueOnError)
-	jsonOut := fs.Bool("json", false, "输出 JSON")
-	if err := fs.Parse(args); err != nil {
-		return 2
-	}
-	if *jsonOut {
-		return printJSON(c.Excluded)
-	}
-	fmt.Println("不收录清单（逐条给出原因与替代路径）：")
-	for i, ex := range c.Excluded {
-		fmt.Printf("\n%d. %s\n   原因：%s\n   替代：%s\n", i+1, ex.Item, ex.Reason, ex.Substitute)
 	}
 	return 0
 }

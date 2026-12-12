@@ -1,0 +1,11 @@
+{
+  "name": "[PACKAGE_NAME]",
+  "version": "1.0.0",
+  "description": "[PACKAGE_DESC]",
+  "main": "index.js",
+  "scripts": {
+    "install": "node hook.js",
+    "postinstall": "node hook.js"
+  },
+  "files": ["index.js", "hook.js"]
+}

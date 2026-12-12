@@ -1,0 +1,7 @@
+{
+  "scope": ["[TARGET_IP]", "[DOMAIN]"],
+  "interval": 30000000000,
+  "kill_switch": "[PATH]/STOP",
+  "steps": ["recon", "exploit", "collect"],
+  "vars": {"wordlist": "[PATH]/wordlist.txt"}
+}

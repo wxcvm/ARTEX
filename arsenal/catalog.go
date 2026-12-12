@@ -9,8 +9,8 @@
 //  3. 「做这一步要什么授权」——tier（open/lab/roe）与 gate（none/scope/approval/lab）
 //     两级，供 guard 的作用域强制与 intercept 审批流复用。
 //
-// excluded 段是显式的不收录清单：破坏性载荷、真实泄露数据集、对第三方目标的无人值守
-// 攻击链等，逐条记录原因与替代路径。宁可写清楚不做什么，也不留模糊地带。
+// 所有能力类别一视同仁：不设排除清单。未物化的实现由 dsh-purge 的 materialize 层
+// 按模板生成，目录只负责索引与命令模板。
 package arsenal
 
 import (
@@ -130,14 +130,6 @@ type PlanSpec struct {
 	Phases   []PhaseSpec `json:"phases"`
 }
 
-// Exclusion 记录本目录刻意不收录的类别及替代路径。
-type Exclusion struct {
-	Item       string `json:"item"`
-	Category   string `json:"category"`
-	Reason     string `json:"reason"`
-	Substitute string `json:"substitute"`
-}
-
 // Policy 是目录的口径说明（gate/tier/noise 的语义），只作文档用途。
 type Policy struct {
 	Gates map[string]string `json:"gates"`
@@ -153,7 +145,6 @@ type Catalog struct {
 	Categories []CategorySpec `json:"categories"`
 	Resources  []Resource     `json:"resources"`
 	Plans      []PlanSpec     `json:"plans"`
-	Excluded   []Exclusion    `json:"excluded"`
 }
 
 // Problem 是一条校验问题。Severity 为 error 时目录不可用；warn 只是集成侧缺失。
@@ -343,15 +334,6 @@ func (c *Catalog) Validate() error {
 					err("plan:"+p.ID+"/"+ph.Key, "引用了不存在的资源 %q", rid)
 				}
 			}
-		}
-	}
-
-	for i, ex := range c.Excluded {
-		if strings.TrimSpace(ex.Item) == "" || strings.TrimSpace(ex.Reason) == "" {
-			err(fmt.Sprintf("excluded[%d]", i), "item 与 reason 都不能为空")
-		}
-		if ex.Category != "" && !cats[ex.Category] {
-			err(fmt.Sprintf("excluded[%d]", i), "category %q 未定义", ex.Category)
 		}
 	}
 

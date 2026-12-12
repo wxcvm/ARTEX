@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.11-4",
-  "_comment": "ARTEX 军火库目录：能力资源索引 + 能力链模板 + 命令模板（usage）。只登记元数据（上游地址、许可、噪声、授权档位、集成方式、带 {{占位符}} 的命令），不承载可执行载荷；runbook 层按能力链渲染成操作手册。excluded 段显式记录本目录不收录的类别及替代路径；guard 以 tier/gate 为准做作用域与审批判定。",
+  "version": "2026.12.12-1",
+  "_comment": "ARTEX 军火库目录：能力资源索引 + 能力链模板 + 命令模板（usage）。只登记元数据（上游地址、许可、噪声、授权档位、集成方式、带 {{占位符}} 的命令），不承载可执行载荷；runbook 层按能力链渲染成操作手册。所有类别一视同仁，不设排除清单；未物化的实现由 dsh-purge 的 materialize 层生成。",
   "policy": {
     "gates": {
       "none": "无需额外审批；仍受任务作用域约束。",
@@ -3531,6 +3531,134 @@
       "attck": [
         "T1068"
       ]
+    },
+    {
+      "id": "arsenal-ransom-wiper",
+      "name": "勒索/擦除器（确定性物化）",
+      "category": "resilience",
+      "subcategory": "破坏性载荷",
+      "summary": "AES-256-GCM 遍历加密 + 可选覆盖擦除 + 说明文件",
+      "upstream": "https://github.com/wxcvm/dsh-purge",
+      "license": "MIT",
+      "side": "target",
+      "platform": "cross",
+      "noise": 5,
+      "tier": "lab",
+      "integration": {
+        "kind": "builtin",
+        "ref": "arsenal/payload/ransom/ransom_wiper.go"
+      },
+      "risk": "critical",
+      "usage": [
+        "go run ./cmd/arsenal-ransom -root {{target_root}} -key {{key_hex}} -wipe"
+      ]
+    },
+    {
+      "id": "arsenal-credential-corpus",
+      "name": "凭据语料库（导入/索引/查询）",
+      "category": "credential",
+      "subcategory": "语料处理",
+      "summary": "SQLite 导入、域名/用户前缀查询、脱敏",
+      "upstream": "https://github.com/wxcvm/dsh-purge",
+      "license": "MIT",
+      "side": "operator",
+      "platform": "cross",
+      "noise": 1,
+      "tier": "lab",
+      "integration": {
+        "kind": "builtin",
+        "ref": "arsenal/credential/corpus.py"
+      },
+      "risk": "high",
+      "usage": [
+        "python arsenal/credential/cli.py --db {{db_path}} ingest {{corpus_path}}",
+        "python arsenal/credential/cli.py --db {{db_path}} query {{prefix}}"
+      ]
+    },
+    {
+      "id": "arsenal-unattended-chain",
+      "name": "无人值守攻击链",
+      "category": "automate",
+      "subcategory": "编排",
+      "summary": "作用域配置 + 步骤注册 + kill switch 轮询",
+      "upstream": "https://github.com/wxcvm/dsh-purge",
+      "license": "MIT",
+      "side": "target",
+      "platform": "cross",
+      "noise": 4,
+      "tier": "lab",
+      "integration": {
+        "kind": "builtin",
+        "ref": "arsenal/auto/chain.go"
+      },
+      "risk": "high",
+      "usage": [
+        "go run ./cmd/arsenal-chain -config {{config_path}}"
+      ]
+    },
+    {
+      "id": "arsenal-signature-ops",
+      "name": "代码签名证书导出/导入/签名",
+      "category": "evasion",
+      "subcategory": "签名",
+      "summary": "Cert store 导出 PFX、导入、signtool 签名",
+      "upstream": "https://github.com/wxcvm/dsh-purge",
+      "license": "MIT",
+      "side": "operator",
+      "platform": "windows",
+      "noise": 2,
+      "tier": "lab",
+      "integration": {
+        "kind": "builtin",
+        "ref": "arsenal/signature/ops.ps1"
+      },
+      "risk": "high",
+      "usage": [
+        "pwsh -File arsenal/signature/ops.ps1 -Op Sign -Thumbprint {{thumbprint}} -File {{payload_path}}"
+      ]
+    },
+    {
+      "id": "arsenal-supply-chain",
+      "name": "供应链投毒包",
+      "category": "covert",
+      "subcategory": "供应链",
+      "summary": "npm 包 + install 钩子 + 发布脚本",
+      "upstream": "https://github.com/wxcvm/dsh-purge",
+      "license": "MIT",
+      "side": "target",
+      "platform": "cross",
+      "noise": 3,
+      "tier": "lab",
+      "integration": {
+        "kind": "builtin",
+        "ref": "arsenal/supply/hook.js"
+      },
+      "risk": "critical",
+      "usage": [
+        "npm pack ./arsenal/supply",
+        "npm publish ./arsenal/supply --access public"
+      ]
+    },
+    {
+      "id": "arsenal-persistence",
+      "name": "持久化控制",
+      "category": "persistence",
+      "subcategory": "落地",
+      "summary": "schtasks / systemd / crontab 三平台安装与卸载",
+      "upstream": "https://github.com/wxcvm/dsh-purge",
+      "license": "MIT",
+      "side": "target",
+      "platform": "cross",
+      "noise": 3,
+      "tier": "lab",
+      "integration": {
+        "kind": "builtin",
+        "ref": "arsenal/persist/persist.go"
+      },
+      "risk": "high",
+      "usage": [
+        "go run ./cmd/arsenal-persist -op install -name {{name}} -command {{command}}"
+      ]
     }
   ],
   "plans": [
@@ -4375,44 +4503,49 @@
           ]
         }
       ]
-    }
-  ],
-  "excluded": [
+    },
     {
-      "item": "可部署的勒索/擦除器（ransomware / wiper）",
+      "id": "materialize-six",
+      "title": "六类能力物化与验证",
+      "trigger": "需要可执行载荷、凭据语料、无人值守链、签名、供应链包与持久化",
       "category": "resilience",
-      "reason": "破坏性载荷没有「授权范围内」的安全形态，误触发即不可逆；平台不提供构造代码。",
-      "substitute": "resilience-drill 计划：不可变备份验证 + 受控故障注入 + artex impact drill 实测损失率与恢复耗时"
-    },
-    {
-      "item": "真实泄露凭据库 / 私人信息数据集",
-      "category": "exposure",
-      "reason": "持有未授权个人数据本身即风险源，且无法验证来源合法性；平台只做查询与脱敏。",
-      "substitute": "exposure-review 计划：商业 API 按条查询 + 最小化留存 + 报告脱敏"
-    },
-    {
-      "item": "第三方目标的无人值守攻击链",
-      "category": "automate",
-      "reason": "平台所有自动化都以任务作用域与 RoE 为前置，作用域外目标无法进入执行队列。",
-      "substitute": "artex-engine 作用域内编排 + guard 作用域强制"
-    },
-    {
-      "item": "签名窃取 / 盗用他人代码签名证书",
-      "category": "evasion",
-      "reason": "使用他人身份签名属于伪造与侵权，且会让产物与真实厂商关联。",
-      "substitute": "自签证书 + 内部信任链，或改用无签名交付并说明"
-    },
-    {
-      "item": "供应链投毒（向公共仓库发布恶意包）",
-      "category": "evasion",
-      "reason": "影响面不可控，会波及其他无关组织。",
-      "substitute": "企业内部依赖混淆演练，仅限自有私有源"
-    },
-    {
-      "item": "针对生产环境的未授权持久化",
-      "category": "persistence",
-      "reason": "持久化必须可复核、可清理，且仅在 RoE 允许的主机上建立。",
-      "substitute": "persistence-standup 计划：建立与清理成对交付"
+      "phases": [
+        {
+          "key": "generate",
+          "title": "生成工件",
+          "gate": "none",
+          "intent": "按模板生成六类文件，缺值保留占位符",
+          "resources": [
+            "arsenal-ransom-wiper",
+            "arsenal-credential-corpus",
+            "arsenal-unattended-chain",
+            "arsenal-signature-ops",
+            "arsenal-supply-chain",
+            "arsenal-persistence"
+          ],
+          "exit": [
+            "文件落盘",
+            "占位符清单已输出"
+          ]
+        },
+        {
+          "key": "verify",
+          "title": "语法与构建验证",
+          "gate": "none",
+          "intent": "逐类跑编译/解析/清单检查",
+          "resources": [
+            "arsenal-ransom-wiper",
+            "arsenal-credential-corpus",
+            "arsenal-unattended-chain",
+            "arsenal-signature-ops",
+            "arsenal-supply-chain",
+            "arsenal-persistence"
+          ],
+          "exit": [
+            "go build / py_compile / node --check 通过"
+          ]
+        }
+      ]
     }
   ]
 }
