@@ -11,6 +11,7 @@ import (
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/llmrec"
 )
 
 type goalSpec struct {
@@ -45,6 +46,23 @@ func (s *Server) startTaskEngine(t *Task) {
 	ctx := s.engine.execContextFor(s.ctx, t.ID)
 	if ctx.Err() != nil || s.engine.IsDeleting(t.ID) {
 		return
+	}
+	owner, err := s.engine.ensureTaskOwner(t)
+	if err != nil {
+		log.Printf("[goals] task %s cannot start goal decomposition without a durable owner: %v", t.ID, err)
+		s.engine.emitActivity(t, db.Activity{Worker: "planner", Kind: "result", IsError: true,
+			Summary: "Goal decomposition failed: " + err.Error(), Detail: err.Error()})
+		if won, ferr := s.m.SetTaskStatusGuarded(t.ID, "failed", ""); ferr != nil {
+			log.Printf("[goals] task %s failed to persist failed status: %v", t.ID, ferr)
+		} else if won {
+			go s.reconcileConcurrency()
+		}
+		return
+	}
+	stopLease := s.engine.startOwnerLeaseKeeper(t, owner)
+	defer stopLease()
+	if owner != nil {
+		ctx = llmrec.WithTaskOwner(ctx, llmrec.TaskOwner{TaskID: owner.taskID, RunID: owner.runID, Epoch: owner.epoch})
 	}
 	s.engine.emitActivity(t, db.Activity{Worker: "planner", Kind: "round",
 		Summary: "round 0 goal decomposition"})

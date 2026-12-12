@@ -121,6 +121,51 @@ func (e *Engine) acquireTaskOwner(t *Task) (*durableTaskOwner, error) {
 	}, nil
 }
 
+// ensureTaskOwner returns the process's existing durable owner for the task or
+// acquires and registers one. Goal decomposition runs before Engine.Run, so it
+// must already own the task when its journaled LLM call starts.
+func (e *Engine) ensureTaskOwner(t *Task) (*durableTaskOwner, error) {
+	if v, ok := e.taskOwners.Load(t.ID); ok {
+		if owner, ok := v.(*durableTaskOwner); ok && owner != nil {
+			return owner, nil
+		}
+	}
+	owner, err := e.acquireTaskOwner(t)
+	if err != nil {
+		return nil, err
+	}
+	if owner != nil {
+		e.taskOwners.Store(t.ID, owner)
+	}
+	return owner, nil
+}
+
+// startOwnerLeaseKeeper renews the lease until the returned stop function runs.
+// It covers the gap between goal decomposition and Engine.Run's own renewer.
+func (e *Engine) startOwnerLeaseKeeper(t *Task, owner *durableTaskOwner) func() {
+	if owner == nil {
+		return func() {}
+	}
+	done := make(chan struct{})
+	var once sync.Once
+	go func() {
+		ticker := time.NewTicker(taskOwnerRenewEvery)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-ticker.C:
+				if err := owner.renew(); err != nil {
+					log.Printf("[engine] task %s lost durable execution lease during goal decomposition: %v", t.ID, err)
+					return
+				}
+			}
+		}
+	}()
+	return func() { once.Do(func() { close(done) }) }
+}
+
 func (o *durableTaskOwner) renew() error {
 	if o == nil {
 		return nil

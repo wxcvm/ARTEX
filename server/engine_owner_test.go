@@ -140,3 +140,39 @@ func TestEngineRuntimeReleasesDurableOwnerAfterDrain(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+func TestEnsureTaskOwnerReusesRegisteredOwner(t *testing.T) {
+	dsn, _, err := db.DSN()
+	if err != nil {
+		t.Skipf("PostgreSQL is not configured: %v", err)
+	}
+	pg, err := db.Open(dsn)
+	if err != nil {
+		t.Skipf("PostgreSQL is unavailable: %v", err)
+	}
+	task, err := pg.CreateTask("ensure-owner fixture", "reuse owner", nil, 0, 0)
+	if err != nil {
+		pg.Close()
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pg.DeleteTask(task.ID); _ = pg.Close() })
+
+	e := NewEngine(&Manager{pg: pg})
+	handle := &Task{ID: strconv.FormatInt(task.ID, 10), Store: pg.Exploration(task.ExplorationID)}
+	first, err := e.ensureTaskOwner(handle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := e.ensureTaskOwner(handle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first != second {
+		t.Fatal("ensureTaskOwner acquired a second owner")
+	}
+	if _, ok := e.taskOwners.Load(handle.ID); !ok {
+		t.Fatal("owner was not registered")
+	}
+	if err := first.release(); err != nil {
+		t.Fatal(err)
+	}
+}

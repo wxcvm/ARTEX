@@ -1029,7 +1029,7 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 		t.Notify() // already running — just nudge a planning round
 		return
 	}
-	owner, err := e.acquireTaskOwner(t)
+	owner, err := e.ensureTaskOwner(t)
 	if err != nil {
 		e.started.Delete(t.ID)
 		e.deleteMu.RUnlock()
