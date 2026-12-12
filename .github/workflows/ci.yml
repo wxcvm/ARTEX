@@ -345,13 +345,21 @@ jobs:
 
   windows:
     # One Windows runner for the native tests and desktop artifacts.
-    needs: web
+    # A Go-only change skips the web job, so this job builds the frontend
+    # itself in that case instead of being skipped with its dependency.
+    needs: [changes, web]
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.changes.result != 'success' || needs.changes.outputs.go == 'true' || needs.changes.outputs.web == 'true') }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
       - run: go build ./...
       - name: Knowledge paths and literal search on Windows
         run: go test ./kb -count=20
@@ -364,9 +372,17 @@ jobs:
         with:
           dotnet-version: "10.0.x"
       - uses: actions/download-artifact@v4
+        if: needs.web.result == 'success'
         with:
           name: ci-web-dist
           path: server/webui/dist
+      - name: Build frontend for Windows when the web job was skipped
+        if: needs.web.result != 'success'
+        shell: pwsh
+        working-directory: web
+        run: |
+          npm ci
+          npm run build:static
       - name: Check incremental desktop frontend cache invalidation
         shell: pwsh
         run: ./desktop/windows/test-frontend-cache.ps1
@@ -461,4 +477,8 @@ jobs:
       - name: Require Windows desktop validation
         env:
           WINDOWS_RESULT: ${{ needs.windows.result }}
-        run: test "$WINDOWS_RESULT" = success
+        run: |
+          case "$WINDOWS_RESULT" in
+            success|skipped) exit 0 ;;
+            *) echo "windows job result: $WINDOWS_RESULT" >&2; exit 1 ;;
+          esac

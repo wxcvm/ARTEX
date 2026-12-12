@@ -7,7 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
-## [未发布]
+## [0.9.0] - 2026-12-12
 
 ### 新增：军火库（arsenal）能力资源目录
 
@@ -42,6 +42,14 @@ Fork version numbers are independent of upstream's; the matching upstream entrie
 ### 校验
 
 - `go test ./arsenal/`（结构校验、过滤与排序、能力链编译、runbook 渲染/确定性/缺值、清单/技能集成校验、JSON 回环）；`go test ./agent/ -run TestArsenal`（搜索、能力链展开、runbook 渲染与角色绑定）。
+
+### 修复与工程质量
+
+- **报告导出**：恢复 findings DOCX 的中文标题与字段本地化；任务报告补充关联流量证据段，并按最终保留的 findings 过滤；`/api/report?format=docx` 重新输出可打开的 Word 文档。
+- **任务执行**：目标分解前复用 durable task owner，避免分解与 Engine.Run 重复获取租约；失败路径正确释放并标记任务。
+- **证据存储**：Windows 下目录 fsync 的 access denied 降级为忽略；其他平台继续返回同步错误。
+- **finding 引导**：自动流量绑定关闭时仍保留复现步骤引导，但不再注入 `traffic_refs`。
+- **CI/发布**：升级 `golang.org/x/net` 到 v0.64.0 修复 GO-2026-7051；Windows/desktop 作业按路径过滤正确执行；release workflow_dispatch 支持 dry-run。
 
 ## [0.8.0] - 2026-12-09
 

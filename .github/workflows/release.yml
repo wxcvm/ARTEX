@@ -210,6 +210,7 @@ jobs:
             dist/SHA256SUMS
             ${{ env.SBOM_PATH }}
       - name: Release body from CHANGELOG.md
+        if: github.event_name == 'push'
         env:
           RELEASE_TAG: ${{ needs.frontend.outputs.tag }}
         run: |
