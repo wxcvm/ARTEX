@@ -16,18 +16,23 @@ const findingIDGuidance = "\n\n**Finding ID conventions**: finding_id is the sta
 // declared but never referenced, so the model had to guess the semantics.
 const findingTrafficGuidance = "\n\n**漏洞流量证据（可选）**：调用 report_finding 上报漏洞时，如有已查看并确认支持漏洞结论的 HTTP 请求/响应，可用 traffic_refs 按复现顺序绑定真实 ID；域名和时间只作候选筛选，不推定关联。TCP 等非 HTTP 漏洞、未采集或无确切匹配时省略或传 []，在 evidence 保留命令输出、日志等其他可验证证据，建议说明未绑定原因。不要猜测 ID，也不要仅为补包重复探测。"
 
-// findingReproductionGuidance pushes the model to write HOW to reproduce into
-// the structured reproduction field instead of only into evidence: that field
-// is optional in the schema and was never mentioned in the prompt, so it stayed
-// empty on live findings.
-const findingReproductionGuidance = "\n\n**漏洞复现步骤（能复现就填）**：上报漏洞时不要只把过程写进 evidence —— " +
+// findingReproductionGuidanceCore pushes the model to write HOW to reproduce
+// into the structured reproduction field instead of only into evidence: that
+// field is optional in the schema and was never mentioned in the prompt, so it
+// stayed empty on live findings. The traffic sentence is split out because the
+// reproduction field exists even when automatic traffic binding is disabled.
+const findingReproductionGuidanceCore = "\n\n**漏洞复现步骤（能复现就填）**：上报漏洞时不要只把过程写进 evidence —— " +
 	"用 reproduction 字段把「照着做就能重现」的步骤结构化出来，详情页和报告都读它：" +
 	"entry_point（入口 URL/接口）、prerequisites（前置条件数组，如需要的账号或配置）、" +
 	"steps（按执行顺序的数组，每步 request 必填：方法+路径+关键请求头+请求体；" +
 	"response 填该步返回的关键状态/响应片段；proves 一句话说明这一步证明了什么）、" +
 	"provenance（证据来源：哪台机器、什么时间、什么工具）。" +
-	"HTTP 类漏洞几乎都应该填；纯理论推断、或目标已不可达确实无法重现时才省略，并在 evidence 说明原因。" +
-	"若某步有对应的已采集流量，在 traffic_refs 里把那条的 step_index 指向它是第几步（0-based），这样详情页该步能直接点开原始报文。"
+	"HTTP 类漏洞几乎都应该填；纯理论推断、或目标已不可达确实无法重现时才省略，并在 evidence 说明原因。"
+
+const findingReproductionGuidanceTraffic = "若某步有对应的已采集流量，在 traffic_refs 里把那条的 step_index 指向它是第几步（0-based），这样详情页该步能直接点开原始报文。"
+
+const findingReproductionGuidance = findingReproductionGuidanceCore + findingReproductionGuidanceTraffic
+const findingReproductionGuidanceNoTraffic = findingReproductionGuidanceCore
 
 // The server supplies the persisted setting. A missing setting/host is off.
 // Consulted at assembly and again on writes so an already-running session
@@ -173,9 +178,20 @@ func findingWorkflowTools(agentKey string, tools []actool.CoreTool) ([]actool.Co
 			}
 			out = append(out, tool)
 		}
-		// The standing guidance stays empty: the binding-off notes ride on the
-		// tool descriptions, so a disabled deployment keeps the same contract the
-		// PG test asserts (def.FindingGuidance == "").
+		// The binding-off notes ride on the tool descriptions, so the standing
+		// guidance stays empty — except the reproduction block: a reporter must
+		// still know the structured reproduction field exists even when automatic
+		// traffic binding is disabled.
+		hasReport := false
+		for _, tool := range out {
+			if tool.Name() == "report_finding" {
+				hasReport = true
+				break
+			}
+		}
+		if hasReport {
+			return out, findingReproductionGuidanceNoTraffic
+		}
 		return out, ""
 	}
 	out := append([]actool.CoreTool(nil), tools...)

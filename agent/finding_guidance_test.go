@@ -38,3 +38,20 @@ func TestFindingGuidanceSkippedWithoutReportTool(t *testing.T) {
 		t.Error("没有 report_finding 却注入了复现引导")
 	}
 }
+
+// report_finding 存在时，即使自动流量绑定关闭，也要保留结构化复现字段的引导；
+// 该引导不能夹带 traffic_refs，因为对应的工具和 schema 参数都已被摘掉。
+func TestFindingGuidanceWithoutBindingKeepsReproductionOnly(t *testing.T) {
+	oldPolicy := FindingTrafficBindingEnabled()
+	t.Cleanup(func() { SetFindingTrafficBindingEnabled(oldPolicy) })
+	SetFindingTrafficBindingEnabled(func() bool { return false })
+
+	ts := NewToolSet(nil, "fixture")
+	_, guidance := findingWorkflowTools("worker", []actool.CoreTool{ts.addFinding()})
+	if !strings.Contains(guidance, "漏洞复现步骤") {
+		t.Fatal("reproduction guidance missing when report_finding exists")
+	}
+	if strings.Contains(guidance, "traffic_refs") {
+		t.Fatal("traffic_refs leaked into reproduction guidance while binding is off")
+	}
+}

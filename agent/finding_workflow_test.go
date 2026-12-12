@@ -43,8 +43,11 @@ func TestFindingWorkflowSharedAssemblyAndSwitch(t *testing.T) {
 				// The switch strips the tool and the schema, so the tool descriptions
 				// must say so: otherwise the agent chases bind_finding_traffic, which
 				// is not in its toolset, and burns turns on it.
-				if def.FindingGuidance != "" {
-					t.Fatalf("%s: disabled deployment must keep the standing guidance empty, got %q", role, def.FindingGuidance)
+				if strings.Contains(def.FindingGuidance, "traffic_refs") {
+					t.Fatalf("%s: disabled deployment leaked traffic_refs into guidance: %q", role, def.FindingGuidance)
+				}
+				if !strings.Contains(def.FindingGuidance, "漏洞复现步骤") {
+					t.Fatalf("%s: disabled deployment dropped reproduction guidance", role)
 				}
 				noted := false
 				for _, tool := range out {
