@@ -380,9 +380,11 @@ jobs:
         if: needs.web.result != 'success'
         shell: pwsh
         working-directory: web
+        env:
+          NEXT_EXPORT: "1"
         run: |
           npm ci
-          npm run build:static
+          npx next build
       - name: Check incremental desktop frontend cache invalidation
         shell: pwsh
         run: ./desktop/windows/test-frontend-cache.ps1
