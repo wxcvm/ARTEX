@@ -45,7 +45,7 @@ Fork version numbers are independent of upstream's; the matching upstream entrie
 
 ### 修复与工程质量
 
-- **报告导出**：恢复 findings DOCX 的中文标题与字段本地化；任务报告补充关联流量证据段，并按最终保留的 findings 过滤；`/api/report?format=docx` 重新输出可打开的 Word 文档。
+- **报告导出**：恢复 findings DOCX 的中文标题与字段本地化；任务报告补充关联流量证据、工具使用记录、截图与人工复现步骤，并按最终保留的 findings 过滤；`/api/report?format=docx` 重新输出可打开的 Word 文档。
 - **任务执行**：目标分解前复用 durable task owner，避免分解与 Engine.Run 重复获取租约；失败路径正确释放并标记任务。
 - **证据存储**：Windows 下目录 fsync 的 access denied 降级为忽略；其他平台继续返回同步错误。
 - **finding 引导**：自动流量绑定关闭时仍保留复现步骤引导，但不再注入 `traffic_refs`。
