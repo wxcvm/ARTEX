@@ -17,6 +17,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 )
@@ -358,8 +359,10 @@ func loadSecretKey(ctx context.Context, conn *sql.Conn, keyDir string) ([]byte, 
 	if err := os.MkdirAll(keyDir, 0o700); err != nil {
 		return nil, fmt.Errorf("create secret key dir: %w", err)
 	}
-	if err := os.Chmod(keyDir, 0o700); err != nil {
-		return nil, fmt.Errorf("chmod secret key dir: %w", err)
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(keyDir, 0o700); err != nil {
+			return nil, fmt.Errorf("chmod secret key dir: %w", err)
+		}
 	}
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) // never overwrite a key
 	if err != nil {

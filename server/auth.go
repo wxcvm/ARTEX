@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -90,8 +91,10 @@ func loadOrCreateJWTKey(keyDir, dataDir string) ([]byte, error) {
 	if err := os.MkdirAll(keyDir, 0o700); err != nil {
 		return nil, fmt.Errorf("create jwt key dir: %w", err)
 	}
-	if err := os.Chmod(keyDir, 0o700); err != nil {
-		return nil, fmt.Errorf("chmod jwt key dir: %w", err)
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(keyDir, 0o700); err != nil {
+			return nil, fmt.Errorf("chmod jwt key dir: %w", err)
+		}
 	}
 	path := filepath.Join(keyDir, jwtKeyFilename)
 	if _, err := os.Stat(path); os.IsNotExist(err) {

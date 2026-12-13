@@ -7,6 +7,14 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.9.4] - 2026-12-13
+
+### 修复：Windows 持久密钥目录 chmod 导致启动失败
+
+- **JWT 密钥目录**：`server.loadOrCreateJWTKey` 在 Windows 跳过目录 `os.Chmod(0700)`；Windows 目录权限由 ACL 管理，`chmod` 会返回 `Access denied`。Linux/macOS 仍保持原有 0700 收紧。
+- **secret 密钥目录**：`db.loadSecretKey` 在 Windows 跳过同样的目录 chmod，避免生成 `%LOCALAPPDATA%\ARTEX\secret.key` 时退出。
+- **验证**：设置 `ARTEX_JWT_KEY_DIR=C:\Users\Kerna\AppData\Local\ARTEX` 并以本机 PostgreSQL 启动修复版二进制，`/api/health` 返回 200，LLM 配置和已轮换的 5 条密钥正常加载。
+
 ## [0.9.3] - 2026-12-13
 
 ### 修复：桌面密钥持久化与多实例启动冲突
