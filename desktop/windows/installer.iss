@@ -51,3 +51,24 @@ Name: "{autodesktop}\ARTEX"; Filename: "{app}\ARTEX.Desktop.exe"; WorkingDir: "{
 
 [Run]
 Filename: "{app}\ARTEX.Desktop.exe"; Description: "启动 ARTEX"; Flags: nowait postinstall skipifsilent unchecked
+
+[Code]
+// Older builds kept the JWT/at-rest keys inside {app}; copy them to the
+// per-user data directory before an upgrade can replace or remove that tree.
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Src, Dst: string;
+begin
+  if CurStep = ssInstall then
+  begin
+    ForceDirectories(ExpandConstant('{localappdata}\ARTEX'));
+    Src := ExpandConstant('{app}\secret.key');
+    Dst := ExpandConstant('{localappdata}\ARTEX\secret.key');
+    if FileExists(Src) and not FileExists(Dst) then
+      FileCopy(Src, Dst, False);
+    Src := ExpandConstant('{app}\jwt.key');
+    Dst := ExpandConstant('{localappdata}\ARTEX\jwt.key');
+    if FileExists(Src) and not FileExists(Dst) then
+      FileCopy(Src, Dst, False);
+  end;
+end;

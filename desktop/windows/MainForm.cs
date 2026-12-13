@@ -550,11 +550,23 @@ public sealed class MainForm : Form
                 "桌面版缺少 artex.exe。请解压完整的 ARTEX Desktop 压缩包，不要只复制桌面程序。", executable);
 
         Directory.CreateDirectory(LocalData);
+        // Keep the JWT and at-rest secret keys outside the installation directory so
+        // an upgrade or uninstall cannot delete them. Migrate keys written by older
+        // builds that used AppContext.BaseDirectory.
+        foreach (var keyName in new[] { "jwt.key", "secret.key" })
+        {
+            var destination = Path.Combine(LocalData, keyName);
+            var source = Path.Combine(AppContext.BaseDirectory, keyName);
+            if (!File.Exists(destination) && File.Exists(source))
+                File.Copy(source, destination);
+        }
         lock (logLock)
         {
             backendLog?.Dispose();
             backendLogStartOffset = File.Exists(LogPath) ? new FileInfo(LogPath).Length : 0;
-            backendLog = new StreamWriter(LogPath, append: true) { AutoFlush = true };
+            var logStream = new FileStream(LogPath, FileMode.Append, FileAccess.Write,
+                FileShare.ReadWrite | FileShare.Delete);
+            backendLog = new StreamWriter(logStream) { AutoFlush = true };
         }
 
         var startInfo = new ProcessStartInfo(executable)
@@ -569,6 +581,7 @@ public sealed class MainForm : Form
         startInfo.ArgumentList.Add("127.0.0.1:8787");
         var configPath = DatabaseSetupForm.ConfigPath;
         startInfo.Environment["ARTEX_CONFIG"] = configPath;
+        startInfo.Environment["ARTEX_JWT_KEY_DIR"] = LocalData;
         ownedSetupToken = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
         startInfo.Environment["ARTEX_SETUP_TOKEN"] = ownedSetupToken;
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ARTEX_KB_DIR")) &&

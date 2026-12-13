@@ -7,6 +7,15 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.9.3] - 2026-12-13
+
+### 修复：桌面密钥持久化与多实例启动冲突
+
+- **密钥目录**：桌面端把 `jwt.key` / `secret.key` 保存到 `%LOCALAPPDATA%\ARTEX`，并在启动时从旧安装目录自动迁移；升级或卸载不会删除密钥。
+- **安装器**：升级安装前把旧 `{app}\secret.key` / `jwt.key` 复制到 `%LOCALAPPDATA%\ARTEX`，再执行文件替换。
+- **单实例**：`Program.cs` 使用 `Local\ARTEX.Desktop.SingleInstance` 互斥量阻止重复启动；后台日志改为 `FileShare.ReadWrite | FileShare.Delete`，重复打开不会再因日志锁失败。
+- **验证**：`dotnet build desktop/windows/ARTEX.Desktop.csproj -c Release` 0 错误；本机 v0.9.2 安装目录完成密钥迁移后，桌面进程启动、`/api/health` 返回 200。
+
 ## [0.9.2] - 2026-12-13
 
 ### 修复：Windows 已迁移数据库的 checksum 跨平台不一致
