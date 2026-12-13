@@ -7,6 +7,15 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.9.6] - 2026-12-13
+
+### 修复：主 Agent / Planner 持久化工具执行被拒绝
+
+- **owner 上下文**：`startTaskChat` 在运行主 Agent 前调用 `ensureTaskOwner`，把 `llmrec.TaskOwner` 注入聊天上下文；`execContextFor` 对复用的执行上下文重新附加当前 durable owner，避免缓存上下文丢失任务 owner。
+- **会话键**：`journaledTool` 对没有 transcript session id 的 planner/main-agent lane 使用稳定的 `task-<id>-<agentKey>` 键，不再报 `durable tool execution requires a task session id`。
+- **导航合并**：移除重复的“使用指南”侧栏项，将“开始使用 / 配置引导”重命名为“使用指南与配置引导”；`/welcome/` 保留完整指南入口。
+- **验证**：真实任务 `majumakmurjaya.com 实战验收-Seed` 已创建并启动，Worker 执行 httpx/子域探测，识别到站点标题“亚洲盘体育博彩”及 GeeTest/ASP.NET/jQuery 指纹；`/api/health` 返回 200；`go build ./...` 和 `go test ./server -run 'TestEnsureTaskOwner|TestAcquireTaskOwner|TestTaskChat'` 通过。
+
 ## [0.9.5] - 2026-12-13
 
 ### 修复：桌面端连接健康检查与初始路由

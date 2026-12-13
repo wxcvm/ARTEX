@@ -4917,6 +4917,22 @@ func (s *Server) startTaskChat(t *Task, turn taskChatTurn) (mode, reply string, 
 			})
 			gctx = intercept.WithTargetScope(gctx, t.targetScope(intercept.DefaultTargetWaitBound))
 			gctx = s.engine.withTaskSandbox(gctx, t.ID)
+			// The main agent is a task member too: its mutating tools (add_intent,
+			// add_hint, network_access, ...) are journaled under the durable task
+			// owner. Without this context those tools fail with
+			// "durable tool execution owner is unavailable".
+			owner, ownerErr := s.engine.ensureTaskOwner(t)
+			if ownerErr != nil {
+				turnErr = fmt.Errorf("main agent durable task owner: %w", ownerErr)
+				return
+			}
+			if owner != nil {
+				stopLease := s.engine.startOwnerLeaseKeeper(t, owner)
+				defer stopLease()
+				gctx = llmrec.WithTaskOwner(gctx, llmrec.TaskOwner{
+					TaskID: owner.taskID, RunID: owner.runID, Epoch: owner.epoch,
+				})
+			}
 			s.engine.BeginLLMCall(t.ID)
 			out, err := ma.Chat(gctx, maTaskID, mainSeg, s.m.Assets(), t.Store, t.Goal, agentMsg, t.TargetGuard.Hooks(), emit, t.Notify, resume, t.NotifyGoal, t.NotifyHint)
 			s.engine.EndLLMCall(t.ID)

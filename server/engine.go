@@ -525,12 +525,30 @@ func (e *Engine) execContextFor(parent context.Context, taskID string) context.C
 		return c
 	}
 	if c := e.execCtx[taskID]; c != nil && c.Err() == nil {
-		return c
+		return e.withTaskOwner(c, taskID)
 	}
 	c, cancel := context.WithCancelCause(parent)
 	e.execCtx[taskID] = c
 	e.execCancel[taskID] = cancel
-	return c
+	return e.withTaskOwner(c, taskID)
+}
+
+// withTaskOwner re-attaches the task's durable owner to an execution context.
+// execContextFor may hand out a context cached before the owner lease was
+// acquired (for example by a chat turn); without this, journaled mutation tools
+// in the planner and worker see no owner and fail after the model has planned.
+func (e *Engine) withTaskOwner(ctx context.Context, taskID string) context.Context {
+	v, ok := e.taskOwners.Load(taskID)
+	if !ok {
+		return ctx
+	}
+	owner, ok := v.(*durableTaskOwner)
+	if !ok || owner == nil {
+		return ctx
+	}
+	return llmrec.WithTaskOwner(ctx, llmrec.TaskOwner{
+		TaskID: owner.taskID, RunID: owner.runID, Epoch: owner.epoch,
+	})
 }
 
 // IsPaused reports whether a task is user-paused.

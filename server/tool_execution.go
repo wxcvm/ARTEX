@@ -55,7 +55,10 @@ func (t *journaledTool) Call(ctx context.Context, input json.RawMessage, tc *act
 		return actool.Result{}, fmt.Errorf("durable tool execution requires the provider tool_use_id")
 	}
 	if ri.SessionID == "" {
-		return actool.Result{}, fmt.Errorf("durable tool execution requires a task session id")
+		// The planner and main-agent lanes do not carry a transcript session id,
+		// but their mutating tools are journaled under the same task owner. Use a
+		// stable lane key so retries of one tool_use_id remain idempotent.
+		ri.SessionID = fmt.Sprintf("task-%d-%s", ri.TaskID, t.agentKey)
 	}
 	sum := sha256.Sum256(append(append([]byte(t.Name()), 0), input...))
 	req := db.ToolExecutionRequest{
