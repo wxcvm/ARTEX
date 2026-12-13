@@ -13,6 +13,23 @@ import (
 	"time"
 )
 
+func TestLoadMigrationsNormalizesCRLF(t *testing.T) {
+	ms, err := loadMigrations(fstest.MapFS{
+		"0001_crlf.sql": {Data: []byte("SELECT 1;\r\n")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lf := sha256.Sum256([]byte("SELECT 1;\n"))
+	crlf := sha256.Sum256([]byte("SELECT 1;\r\n"))
+	if ms[0].checksum != hex.EncodeToString(lf[:]) {
+		t.Fatalf("canonical checksum = %s, want %s", ms[0].checksum, hex.EncodeToString(lf[:]))
+	}
+	if ms[0].legacyChecksum != hex.EncodeToString(crlf[:]) {
+		t.Fatalf("legacy checksum = %s, want %s", ms[0].legacyChecksum, hex.EncodeToString(crlf[:]))
+	}
+}
+
 func TestLoadMigrationsValidation(t *testing.T) {
 	ms, err := loadMigrations(fstest.MapFS{
 		"0010_b.sql": {Data: []byte("SELECT 10;")},

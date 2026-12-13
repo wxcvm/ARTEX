@@ -1,6 +1,7 @@
 package db
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -52,7 +53,11 @@ type migration struct {
 	version  int
 	name     string // file name, e.g. 0001_llm_records.sql
 	sql      string
-	checksum string // hex SHA-256 of the file content
+	checksum string // hex SHA-256 of the line-ending-normalized file content
+	// legacyChecksum is the SHA-256 of the same text with CRLF line endings.
+	// Windows checkouts and the Linux release runner must agree on one migration
+	// identity; installed Windows databases recorded the CRLF value.
+	legacyChecksum string
 }
 
 // loadMigrations reads every *.sql file at the root of fsys, sorted by version.
@@ -85,8 +90,15 @@ func loadMigrations(fsys fs.FS) ([]migration, error) {
 		if err != nil {
 			return nil, fmt.Errorf("read migration %s: %w", e.Name(), err)
 		}
-		sum := sha256.Sum256(content)
-		out = append(out, migration{version: version, name: e.Name(), sql: string(content), checksum: hex.EncodeToString(sum[:])})
+		// Git checks out SQL with CRLF on Windows and LF on the release runner.
+		// Hash one canonical form so the same migration has one identity across
+		// platforms; keep the CRLF hash as the legacy value already recorded by
+		// Windows-installed databases.
+		normalized := bytes.ReplaceAll(content, []byte("\r\n"), []byte("\n"))
+		sum := sha256.Sum256(normalized)
+		legacyText := bytes.ReplaceAll(normalized, []byte("\n"), []byte("\r\n"))
+		legacy := sha256.Sum256(legacyText)
+		out = append(out, migration{version: version, name: e.Name(), sql: string(normalized), checksum: hex.EncodeToString(sum[:]), legacyChecksum: hex.EncodeToString(legacy[:])})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].version < out[j].version })
 	return out, nil
@@ -149,7 +161,14 @@ func applyMigrations(ctx context.Context, conn *sql.Conn, fsys fs.FS) error {
 			return fmt.Errorf("migration %04d: database records file %s but this binary has %s", v, r.name, m.name)
 		}
 		if r.checksum != m.checksum {
-			return fmt.Errorf("migration %04d (%s): checksum changed since it was applied (database %s, file %s); published migrations must not be edited", v, m.name, r.checksum, m.checksum)
+			if r.checksum != m.legacyChecksum {
+				return fmt.Errorf("migration %04d (%s): checksum changed since it was applied (database %s, file %s); published migrations must not be edited", v, m.name, r.checksum, m.checksum)
+			}
+			// A database migrated by a Windows build recorded the CRLF form.
+			// Rewrite that row to the canonical checksum so later starts agree.
+			if _, err := conn.ExecContext(ctx, `UPDATE schema_migrations SET checksum=$1 WHERE version=$2`, m.checksum, v); err != nil {
+				return fmt.Errorf("migration %04d (%s): normalize legacy checksum: %w", v, m.name, err)
+			}
 		}
 	}
 

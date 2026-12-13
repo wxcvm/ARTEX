@@ -7,6 +7,14 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.9.2] - 2026-12-13
+
+### 修复：Windows 已迁移数据库的 checksum 跨平台不一致
+
+- **迁移校验**：`db.loadMigrations` 先统一把 CRLF 归一化为 LF，再计算 SHA-256；同一 SQL 在 Windows 工作区和 Linux 发布 runner 上得到同一个 checksum。
+- **旧库兼容**：已由 Windows 构建写入的 CRLF checksum 作为 legacy 值接受，并在启动时原地改写为归一化 checksum；不会重复执行迁移，也不会丢失数据。
+- **验证**：使用本机 `config.json` + PostgreSQL 15432 的既有 `artex` 数据库启动修复版二进制，`/api/health` 返回 200；`go test ./db -run TestLoadMigrations` 通过。
+
 ## [0.9.1] - 2026-12-13
 
 ### 修复：Windows 后端隔离自检与桌面错误诊断
