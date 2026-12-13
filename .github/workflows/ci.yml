@@ -385,6 +385,8 @@ jobs:
         run: |
           npm ci
           npx next build
+          if (Test-Path '..\server\webui\dist') { Remove-Item '..\server\webui\dist' -Recurse -Force }
+          Copy-Item -Path 'out' -Destination '..\server\webui\dist' -Recurse -Force
       - name: Check incremental desktop frontend cache invalidation
         shell: pwsh
         run: ./desktop/windows/test-frontend-cache.ps1
