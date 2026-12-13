@@ -7,6 +7,14 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.9.1] - 2026-12-13
+
+### 修复：Windows 后端隔离自检与桌面错误诊断
+
+- **Windows 启动**：`server.EnforceIsolation` 仅在当前主机确实能构建执行器降权（Linux 且 `-exec-uid` 开启）时 fail-closed；Windows、macOS、非 root Linux 与 `-exec-uid=-1` 在自检不可用时直接以降级隔离模式启动，并打印完整风险横幅，不再要求 `ARTEX_ALLOW_UNISOLATED=1`。
+- **诊断**：桌面端将 `agent isolation self-test failed` / `same-uid isolation unavailable` / `privilege drop is not supported` 单独识别为平台隔离问题，不再提示“检查 PostgreSQL”；数据库错误仍按原规则识别。
+- **验证**：`go test ./server -run 'TestEnforceIsolation|TestIsolationSelfTestUnavailableWithoutDrop'` 通过；Windows 后端以本机安装的 `config.json` + PostgreSQL 15432 启动，`/api/health` 返回 200；`dotnet build desktop/windows/ARTEX.Desktop.csproj` 0 错误。
+
 ## [0.9.0] - 2026-12-12
 
 ### 新增：军火库（arsenal）能力资源目录

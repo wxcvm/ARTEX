@@ -189,9 +189,9 @@ public sealed class MainForm : Form
                 {
                     if (ownedBackend?.HasExited == true)
                         throw new InvalidOperationException(
-                            $"ARTEX 后端已退出（代码 {ownedBackend.ExitCode}）。请检查 PostgreSQL 配置和 {LogPath}");
+                            $"ARTEX 后端已退出（代码 {ownedBackend.ExitCode}）。{ExplainBackendFailure()} 日志：{LogPath}");
                     if (DateTime.UtcNow >= deadline)
-                        throw new TimeoutException($"后端启动超过 60 秒，请检查 PostgreSQL 和日志：{LogPath}");
+                        throw new TimeoutException($"后端启动超过 60 秒，请查看本机日志定位原因：{LogPath}");
                     await Task.Delay(500, cancel);
                 }
             }
@@ -331,9 +331,12 @@ public sealed class MainForm : Form
             ready = false;
             status.Text = "连接失败 · 可点击“数据库配置”修正连接或“重新连接”重试";
             LogDesktopFailure("连接失败：" + ex);
+            var backendLog = ReadBackendLogTail();
+            var isolationFailure = BackendLogShowsIsolationFailure(backendLog);
             var backendFailure = ex.Message.Contains("后端", StringComparison.OrdinalIgnoreCase);
-            var databaseFailure = backendFailure || ex.Message.Contains("PostgreSQL", StringComparison.OrdinalIgnoreCase);
-            var message = backendFailure ? ExplainBackendFailure() :
+            var databaseFailure = !isolationFailure &&
+                (ex.Message.Contains("PostgreSQL", StringComparison.OrdinalIgnoreCase) || BackendLogShowsDatabaseFailure(backendLog));
+            var message = isolationFailure || backendFailure ? ExplainBackendFailure() :
                 ex.Message.Contains("8787", StringComparison.OrdinalIgnoreCase)
                     ? "本机服务端口被占用，ARTEX 无法连接到正确的服务。"
                     : "ARTEX 未能完成启动或页面加载，请检查下面的建议。";
@@ -341,11 +344,13 @@ public sealed class MainForm : Form
             ShowPageMessage("ARTEX 暂时无法启动", message, true,
                 databaseProblem: databaseFailure,
                 technical: ex.Message + "\n后端日志：" + LogPath,
-                nextStep: databaseFailure && overridden
-                    ? "已检测到 ARTEX_PG_DSN 环境变量，它会覆盖界面保存的配置。请先修改或移除该变量、重新启动 ARTEX，再检查数据库连接。"
-                    : databaseFailure
-                        ? "建议先点击“修复数据库连接”，检查 PostgreSQL 服务、账号及数据库。"
-                        : "建议先点击“重新连接”；如仍失败，查看本机日志定位原因。");
+                nextStep: isolationFailure
+                    ? "请安装包含 Windows 隔离降级启动修复的 ARTEX 版本；开发构建也可设置 ARTEX_ALLOW_UNISOLATED=1 后重启。"
+                    : databaseFailure && overridden
+                        ? "已检测到 ARTEX_PG_DSN 环境变量，它会覆盖界面保存的配置。请先修改或移除该变量、重新启动 ARTEX，再检查数据库连接。"
+                        : databaseFailure
+                            ? "建议先点击“修复数据库连接”，检查 PostgreSQL 服务、账号及数据库。"
+                            : "建议先点击“重新连接”；如仍失败，查看本机日志定位原因。");
         }
         finally
         {
@@ -359,35 +364,60 @@ public sealed class MainForm : Form
         pageState.Display(title, details, canRetry, databaseProblem, technical, nextStep);
     }
 
-    private string ExplainBackendFailure()
+    private string ReadBackendLogTail()
     {
         try
         {
-            if (File.Exists(LogPath))
-            {
-                // Old failures stay in the append-only log, so only inspect this
-                // startup's output rather than misdiagnosing from a previous run.
-                using var stream = new FileStream(LogPath, FileMode.Open, FileAccess.Read,
-                    FileShare.ReadWrite | FileShare.Delete);
-                stream.Seek(Math.Max(backendLogStartOffset, stream.Length - 131072), SeekOrigin.Begin);
-                using var reader = new StreamReader(stream);
-                var recent = reader.ReadToEnd();
-                if (recent.Contains("password authentication failed", StringComparison.OrdinalIgnoreCase))
-                    return "PostgreSQL 拒绝了当前账号密码，请在数据库设置中更正后重试。";
-                if (recent.Contains("role", StringComparison.OrdinalIgnoreCase) &&
-                    recent.Contains("does not exist", StringComparison.OrdinalIgnoreCase))
-                    return "配置的 PostgreSQL 用户不存在，可以通过引导初始化专用账户。";
-                if (recent.Contains("database", StringComparison.OrdinalIgnoreCase) &&
-                    recent.Contains("does not exist", StringComparison.OrdinalIgnoreCase))
-                    return "目标数据库尚未建立，请在数据库向导中完成初始化。";
-                if (recent.Contains("connection refused", StringComparison.OrdinalIgnoreCase) ||
-                    recent.Contains("connectex", StringComparison.OrdinalIgnoreCase))
-                    return "PostgreSQL 连接被拒绝。请确认本机数据库服务已启动且端口正确。";
-            }
+            if (!File.Exists(LogPath)) return "";
+            // Old failures stay in the append-only log, so only inspect this
+            // startup output rather than misdiagnosing from a previous run.
+            using var stream = new FileStream(LogPath, FileMode.Open, FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete);
+            stream.Seek(Math.Max(backendLogStartOffset, stream.Length - 131072), SeekOrigin.Begin);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
         }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        return "ARTEX 后端未能启动。数据库连接或启动依赖可能存在问题。";
+        catch (IOException) { return ""; }
+        catch (UnauthorizedAccessException) { return ""; }
+    }
+
+    private static bool BackendLogShowsIsolationFailure(string recent)
+    {
+        return recent.Contains("agent isolation self-test failed", StringComparison.OrdinalIgnoreCase) ||
+               recent.Contains("same-uid isolation unavailable", StringComparison.OrdinalIgnoreCase) ||
+               recent.Contains("privilege drop is not supported", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool BackendLogShowsDatabaseFailure(string recent)
+    {
+        return recent.Contains("password authentication failed", StringComparison.OrdinalIgnoreCase) ||
+               (recent.Contains("role", StringComparison.OrdinalIgnoreCase) &&
+                recent.Contains("does not exist", StringComparison.OrdinalIgnoreCase)) ||
+               (recent.Contains("database", StringComparison.OrdinalIgnoreCase) &&
+                recent.Contains("does not exist", StringComparison.OrdinalIgnoreCase)) ||
+               recent.Contains("connection refused", StringComparison.OrdinalIgnoreCase) ||
+               recent.Contains("connectex", StringComparison.OrdinalIgnoreCase) ||
+               recent.Contains("failed to connect", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private string ExplainBackendFailure()
+    {
+        var recent = ReadBackendLogTail();
+        if (BackendLogShowsIsolationFailure(recent))
+            return "ARTEX 后端因进程隔离自检未通过而主动退出。这不是 PostgreSQL 或数据损坏问题；Windows 应使用隔离降级模式启动。";
+        if (recent.Contains("password authentication failed", StringComparison.OrdinalIgnoreCase))
+            return "PostgreSQL 拒绝了当前账号密码，请在数据库设置中更正后重试。";
+        if (recent.Contains("role", StringComparison.OrdinalIgnoreCase) &&
+            recent.Contains("does not exist", StringComparison.OrdinalIgnoreCase))
+            return "配置的 PostgreSQL 用户不存在，可以通过引导初始化专用账户。";
+        if (recent.Contains("database", StringComparison.OrdinalIgnoreCase) &&
+            recent.Contains("does not exist", StringComparison.OrdinalIgnoreCase))
+            return "目标数据库尚未建立，请在数据库向导中完成初始化。";
+        if (recent.Contains("connection refused", StringComparison.OrdinalIgnoreCase) ||
+            recent.Contains("connectex", StringComparison.OrdinalIgnoreCase) ||
+            recent.Contains("failed to connect", StringComparison.OrdinalIgnoreCase))
+            return "PostgreSQL 连接被拒绝。请确认本机数据库服务已启动且端口正确。";
+        return "ARTEX 后端未能启动。请查看下方日志定位原因。";
     }
 
     private static void OpenBackendLog()
