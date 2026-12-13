@@ -4,7 +4,9 @@ internal static class SetupTokenBridge
 {
     // A valid browser token may remain after switching to a new database.
     // The database's initialization state, not that cached token, owns this step.
-    internal static string InitialRoute(bool initialized) => initialized ? "/" : "/setup/";
+    // The static export has no app route at "/"; the authenticated landing
+    // page is /welcome/. A bare "/" serves Next.js's error document.
+    internal static string InitialRoute(bool initialized) => initialized ? "/welcome/" : "/setup/";
 
     internal static bool IsSetupDocument(string source) =>
         Uri.TryCreate(source, UriKind.Absolute, out var uri) &&

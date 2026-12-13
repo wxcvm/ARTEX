@@ -7,6 +7,15 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.9.5] - 2026-12-13
+
+### 修复：桌面端连接健康检查与初始路由
+
+- **健康检查**：未认证的 `GET /api/health` 现在始终返回 `{"ok":true,"service":"artex"}`，桌面端据此确认 8787 上运行的是 ARTEX 而不是其他服务；版本和构建信息仍只对已认证请求返回。
+- **兼容旧版**：`MainForm.IsHealthDocument` 同时接受旧版未认证响应 `{"ok":true}`，避免桌面与后端分开升级时再次卡在“等待后端就绪”。
+- **初始路由**：`SetupTokenBridge.InitialRoute` 从 `/` 改为 `/welcome/`。静态导出没有根页面，`/` 返回 Next.js 错误文档，桌面端因此显示空白加载页。
+- **验证**：桌面窗口成功渲染 `/welcome/` 登录页，底部状态为“已连接 · 本机 ARTEX 后端由桌面客户端管理 · 127.0.0.1:8787”；`/api/health` 返回 200；`go test ./server -run 'Health|Ready|LoginLimit'` 通过。
+
 ## [0.9.4] - 2026-12-13
 
 ### 修复：Windows 持久密钥目录 chmod 导致启动失败

@@ -634,13 +634,18 @@ public sealed class MainForm : Form
 
     // A different service may return valid JSON with an unrelated schema.
     // Treat it as unhealthy so the caller can diagnose an occupied local port.
-    private static bool IsHealthDocument(JsonElement root) =>
-        root.ValueKind == JsonValueKind.Object &&
-        root.TryGetProperty("service", out var service) &&
-        service.ValueKind == JsonValueKind.String &&
-        service.GetString() == "artex" &&
-        root.TryGetProperty("ok", out var ok) &&
-        ok.ValueKind == JsonValueKind.True;
+    // Releases before 0.9.5 answered an unauthenticated health probe with only
+    // {"ok":true}; accept that legacy shape so an older installed backend can
+    // still be reached while the desktop is upgraded independently.
+    private static bool IsHealthDocument(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object ||
+            !root.TryGetProperty("ok", out var ok) || ok.ValueKind != JsonValueKind.True)
+            return false;
+        if (!root.TryGetProperty("service", out var service))
+            return true;
+        return service.ValueKind == JsonValueKind.String && service.GetString() == "artex";
+    }
 
     private static void OpenInBrowser() =>
         Process.Start(new ProcessStartInfo(Service.AbsoluteUri) { UseShellExecute = true });

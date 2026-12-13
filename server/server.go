@@ -1304,12 +1304,12 @@ func (s *Server) handlerFor(mux *apiMux) http.Handler {
 
 // --- handlers ---
 
-// health answers without a token (requireAuth exempts it), but only a caller
-// with a valid token gets the service name and version; the web UI's
-// preferences panel reads the version, and sends its token.
+// health answers without a token (requireAuth exempts it). The service marker
+// is public so the desktop can distinguish our loopback backend from another
+// process on port 8787; the version and build identity still require a token.
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	if !s.sessionOK(extractToken(r)) {
-		writeJSON(w, 200, map[string]any{"ok": true})
+		writeJSON(w, 200, map[string]any{"ok": true, "service": "artex"})
 		return
 	}
 	out := map[string]any{"ok": true, "service": "artex", "version": BuildVersion, "build": currentBuildInfo(BuildVersion, BuildCommit)}
