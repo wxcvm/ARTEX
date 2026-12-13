@@ -1,5 +1,8 @@
 //go:build !unix
 
+// Windows and the other non-Unix hosts have no POSIX privilege drop: the
+// self-test reports that capability as unavailable and EnforceIsolation starts
+// the server in the explicit degraded mode instead of failing closed.
 package server
 
 import "os"
