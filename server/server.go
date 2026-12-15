@@ -265,7 +265,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 			fmt.Fprintf(os.Stderr, "[auth] first-time setup token (enter on /setup): %s\n", setupToken)
 		}
 	}
-	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir, jwtKey: key, setupToken: setupToken, privacyJWTPath: filepath.Join(keyDir, jwtKeyFilename), privacyDataRoot: dataDir, chatBusy: map[string]bool{},
+	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir, dataDir: dataDir, jwtKey: key, setupToken: setupToken, privacyJWTPath: filepath.Join(keyDir, jwtKeyFilename), privacyDataRoot: dataDir, chatBusy: map[string]bool{},
 		chatCancel: map[string]context.CancelCauseFunc{}, triggerQ: map[string][]triggeredRun{},
 		triggerActive: map[string]int{}, triggerCfg: map[string]triggerBehavior{},
 		profChatAgents: map[int64]*agent.ChatAgent{},
@@ -288,6 +288,12 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	s.initSetupToken()
 	s.loadPasswordVersion()
 	s.initSideQuestions()
+	// Private-fork runtime setup. These pieces were lost when the upstream
+	// server.New rewrite was merged; without them the staged file-delivery
+	// manager, system sampler and tool manifest checks stay inactive.
+	s.initStage(dataDir)
+	startSystemSampler(dataDir)
+	checkToolsManifest(dataDir)
 	// Circuit-breaker thresholds/cooldowns are hot parameters on the failure path; push the global retry policy to the Registry once at startup,
 	// and again on every policy save (saveLLMRetryPolicy).
 	s.applyRetryPolicy()
@@ -311,6 +317,13 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	// Wire DB-stored prompt templates into the agents (new design plan §3.3 / §5a). With no
 	// override row, agents keep their built-in defaults — behavior is unchanged.
 	if m.pg != nil {
+		// Proxy-pool restore/watch, built-in MCP registration, CVE auto-sync and
+		// the fork's skill/tool seeding all need PostgreSQL and start in the
+		// background only after the stores are open.
+		s.startCVEAutoSync(ctx)
+		go s.restoreProxyPool()
+		go s.watchProxyPool()
+		go s.ensureBuiltinMCP()
 		agent.SetPromptOverride(func(key string) (string, bool) {
 			a, err := m.pg.GetAgentByKey(key)
 			if err != nil || a == nil {
@@ -401,6 +414,17 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		if m.interceptor != nil {
 			go s.runChatBridgeApprovals(s.ctx) // approval requests pushed with Allow/Block buttons
 		}
+		// Fork capability bootstrap: shipped tools and deploy defaults must be
+		// seeded after schema/migrations and the tool tables exist; skill
+		// categories/docs and surface classification refresh asynchronously.
+		s.autoBindLocalTools()
+		s.cleanDanglingAgentBindings()
+		s.cleanDeadIntranetBindings()
+		s.seedDeployDefaults()
+		go s.backfillSkillCategories()
+		go s.refreshAllSkillDocs()
+		s.startSurfaceClassifier(ctx)
+		vpsPreferredCallbackHost = func() (string, bool) { return preferredVPSHost(s.m.pg) }
 		logSink.SetDB(ctx, m.pg) // restore last 100 log rows and enable async persistence
 	}
 	// precedence: persisted DB config > env.
@@ -1267,6 +1291,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/traffic/har/import", perm.Authenticated, s.importTrafficHAR)
 	s.handle(mux, "POST /api/update/apply", perm.Authenticated, s.updateApply)
 	s.handle(mux, "POST /api/update/rollback", perm.Authenticated, s.updateRollback)
+	s.registerForkRoutes(mux)
 	return mux
 }
 
@@ -1293,6 +1318,9 @@ func (s *Server) handlerFor(mux *apiMux) http.Handler {
 	})
 	root := http.NewServeMux()
 	root.Handle("/api/", api)
+	// Managed file staging downloads are fetched by target machines without a
+	// console session; the 24-byte random token in the path is the capability.
+	root.HandleFunc("GET /s/{token}/{name}", s.stageDownload)
 	webui := s.webuiHandler()
 	root.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		// Document-only headers; the shared ones come from securityHeaders.

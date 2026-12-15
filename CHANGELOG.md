@@ -7,6 +7,14 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.9.8] - 2026-12-15
+
+### 修复：恢复私有路由与自主渗透运行时装配
+
+- **API 路由恢复**：新增 `server/fork_routes.go`，统一按权限表注册内网作战/WebShell/C2/破甲/出口代理/IP 代理池/VPS/知识库/CVE/清理/专家/会话回退等接口；修复 WebShell 管理与同类内网页面的 `404`（如 `GET /api/webshell`）；恢复受管文件投递下载 `GET /s/{token}/{name}`；将 fork 的 IP 代理池状态接口独立到 `GET /api/proxy-pool/state`，避免与上游候选代理 CRUD 同路径冲突，前端调用同步更新。
+- **运行时启动接线**：恢复 `Server.dataDir` 赋值，重新挂接受管文件投递初始化、系统资源采样、工具清单自检、CVE 自动同步、代理池恢复与守护、内置 MCP 登记、随包工具自动登记、部署默认配置导入、技能分类/全文索引/攻击面归类后台任务以及 VPS 回连宿主优先选择；Manager 重新初始化破甲拒答样本落库 sink、goaltext 扩展规则加载、流量保留清理与监听端口审计。
+- **回归覆盖**：新增 `TestForkRoutesRegistered` 校验恢复路由的注册与登录鉴权；`go build ./...`、`go vet ./...`、server 相关测试与前端 `tsc --noEmit` 通过。
+
 ## [0.9.7] - 2026-12-15
 
 ### 修复：桌面端启动诊断与健康探测补齐（#243 后续）

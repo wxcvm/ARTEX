@@ -23,6 +23,7 @@ import (
 	pgdb "github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/egress"
 	"github.com/Autumn-27/artex/enrich"
+	"github.com/Autumn-27/artex/goaltext"
 	"github.com/Autumn-27/artex/guard"
 	"github.com/Autumn-27/artex/intercept"
 	"github.com/Autumn-27/artex/sandbox"
@@ -498,6 +499,28 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	if err := pg.EnsureLLMUsageTable(); err != nil {
 		log.Printf("[llmusage] create table: %v", err)
 	}
+	// Armor layer 3: refusal samples + operator-extended goaltext rules. A
+	// failure to create either table only degrades that layer; the earlier
+	// normalization layers keep working. Restored here after the upstream
+	// manager rewrite dropped the fork's startup block.
+	if err := pg.EnsureRefusalSamplesTable(); err != nil {
+		log.Printf("[armor] create refusal_samples: %v", err)
+	} else {
+		agent.InstallRefusalSink(&pgRefusalSink{pg: pg})
+		log.Printf("[armor] 拒答样本落库已启用")
+	}
+	if err := pg.EnsureGoaltextRulesTable(); err != nil {
+		log.Printf("[armor] create goaltext_rules: %v", err)
+	} else if pairs, err := pg.EnabledGoaltextRules(); err != nil {
+		log.Printf("[armor] load goaltext_rules: %v", err)
+	} else {
+		rs := make([]goaltext.Rule, 0, len(pairs))
+		for _, pair := range pairs {
+			rs = append(rs, goaltext.Rule{From: pair[0], To: pair[1]})
+		}
+		goaltext.SetExtraRules(rs)
+		log.Printf("[armor] 扩展规则已加载: %d 条（词表总计 %d）", len(rs), goaltext.BuiltinRuleCount()+len(rs))
+	}
 	// Before any task runs: settle the file staging of a deletion that did not
 	// finish. What cannot be settled stays staged and is reported.
 	if err := recoverTaskFileStages(dir, func(id int64) (bool, error) {
@@ -510,6 +533,8 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 		dir: dir, pg: pg, assets: pg.Assets(), tasks: map[string]*Task{}, interceptor: intercept.New(pg),
 		taskUserAgents: cfg.TaskUserAgents,
 	}
+	m.startTrafficRetention()
+	m.startPortAudit()
 	// Load the global egress proxy before starting listeners so a read error
 	// fails closed instead of silently serving direct egress.
 	if err := m.loadGlobalProxy(pg); err != nil {

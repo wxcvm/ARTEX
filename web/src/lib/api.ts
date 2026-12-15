@@ -1963,7 +1963,7 @@ export const api = {
   // 贴机场订阅（Shadowrocket/Clash base64）→ 解析节点 → 内置 mihomo 转本地
   // SOCKS5 → 写 global_proxy 生效。agent 遇到封禁可自动切下一个节点。
   // probe=true 强制重新探测出口 IP（默认走 30 秒缓存）
-  proxyPoolState: (probe = false) => get<ProxyPoolState>(`/proxy-pool${probe ? "?probe=1" : ""}`),
+  proxyPoolState: (probe = false) => get<ProxyPoolState>(`/proxy-pool/state${probe ? "?probe=1" : ""}`),
   proxyPoolFetch: (url: string) =>
     post<{ ok: boolean; count: number; nodes: ProxyPoolNode[] }>("/proxy-pool/fetch", { url }),
   proxyPoolEnable: () => post<{ ok: boolean; global_proxy: string; current_node: string }>("/proxy-pool/enable", {}),
