@@ -29,64 +29,102 @@ func TestEnforceIsolation(t *testing.T) {
 	off := ExecPrivilege{}                                       // not root, or -exec-uid=-1
 	const banner = "AGENT ISOLATION IS DEGRADED"
 
-	var (
-		st  IsolationStatus
-		err error
-	)
+	t.Run("fail closed only on Linux with the privilege drop on", func(t *testing.T) {
+		var st IsolationStatus
+		var err error
+		out := captureLog(t, func() { st, err = EnforceIsolation("linux", root, cause, false) })
+		if err == nil || !strings.Contains(err.Error(), cause.Error()) || !strings.Contains(err.Error(), AllowUnisolatedEnv+"=1") {
+			t.Fatalf("linux root: err = %v, want fatal error naming cause and %s=1", err, AllowUnisolatedEnv)
+		}
+		if st.Mode != "" || strings.Contains(out, banner) {
+			t.Fatalf("linux root: status %+v, unexpected banner in\n%s", st, out)
+		}
+	})
 
-	// Fail-closed only where the host can build the isolation: Linux with the drop on.
-	var out string
-	out = captureLog(t, func() { st, err = EnforceIsolation("linux", root, cause, false) })
-	if err == nil || !strings.Contains(err.Error(), cause.Error()) || !strings.Contains(err.Error(), AllowUnisolatedEnv+"=1") {
-		t.Fatalf("linux root: err = %v, want fatal error naming cause and %s=1", err, AllowUnisolatedEnv)
-	}
-	if st.Mode != "" || strings.Contains(out, banner) {
-		t.Fatalf("linux root: status %+v, unexpected banner in\n%s", st, out)
-	}
+	t.Run("hosts that cannot apply the drop start degraded without opt-out", func(t *testing.T) {
+		// Windows is the case from issue #243: it has no privilege drop, so the
+		// missing isolation is a platform limit and must not stop the server.
+		for _, c := range []struct {
+			goos string
+			p    ExecPrivilege
+		}{
+			{"linux", off}, {"windows", off}, {"windows", root},
+			{"darwin", off}, {"darwin", root}, {"freebsd", off},
+		} {
+			var st IsolationStatus
+			var err error
+			out := captureLog(t, func() { st, err = EnforceIsolation(c.goos, c.p, cause, false) })
+			if err != nil || st.Mode != IsolationDegraded || st.Reason != cause.Error() {
+				t.Fatalf("%s drop=%v: status %+v err %v, want degraded without opt-out", c.goos, c.p.Enabled, st, err)
+			}
+			for _, want := range []string{banner, cause.Error(), "No opt-out is required", "keys", "database"} {
+				if !strings.Contains(out, want) {
+					t.Errorf("%s drop=%v auto-degraded banner lacks %q:\n%s", c.goos, c.p.Enabled, want, out)
+				}
+			}
+			if strings.Contains(out, "DEVELOPMENT ONLY") {
+				t.Errorf("%s drop=%v auto-degraded banner must not claim an opt-out was set:\n%s", c.goos, c.p.Enabled, out)
+			}
+		}
+	})
 
-	// Hosts that cannot build the privilege drop start degraded without a flag:
-	// Windows and macOS in particular must not fail closed.
+	t.Run("explicit opt-out is loud and names the flag", func(t *testing.T) {
+		for _, c := range []struct {
+			goos string
+			p    ExecPrivilege
+		}{
+			{"linux", root}, {"linux", off}, {"windows", off}, {"windows", root}, {"darwin", off},
+		} {
+			var st IsolationStatus
+			var err error
+			out := captureLog(t, func() { st, err = EnforceIsolation(c.goos, c.p, cause, true) })
+			if err != nil || st.Mode != IsolationDegraded || st.Reason != cause.Error() {
+				t.Fatalf("%s drop=%v with opt-out: status %+v err %v, want degraded", c.goos, c.p.Enabled, st, err)
+			}
+			for _, want := range []string{banner, AllowUnisolatedEnv + "=1", DevNoIsolationFlag, "DEVELOPMENT ONLY", cause.Error(), "keys", "database"} {
+				if !strings.Contains(out, want) {
+					t.Errorf("%s drop=%v opt-out banner lacks %q:\n%s", c.goos, c.p.Enabled, want, out)
+				}
+			}
+		}
+	})
+
+	t.Run("passing self-test starts isolated", func(t *testing.T) {
+		for _, c := range []struct {
+			goos string
+			p    ExecPrivilege
+		}{{"linux", root}, {"windows", off}, {"darwin", off}} {
+			for _, escape := range []bool{false, true} {
+				var st IsolationStatus
+				var err error
+				out := captureLog(t, func() { st, err = EnforceIsolation(c.goos, c.p, nil, escape) })
+				if err != nil || st.Mode != IsolationIsolated || !strings.Contains(out, "self-test passed") || strings.Contains(out, banner) {
+					t.Fatalf("%s passing self-test (escape %v): status %+v err=%v\n%s", c.goos, escape, st, err, out)
+				}
+				if escape != strings.Contains(out, "is set and not needed") {
+					t.Errorf("%s passing self-test (escape %v): unexpected opt-out notice:\n%s", c.goos, escape, out)
+				}
+			}
+		}
+	})
+}
+
+func TestIsolationRequired(t *testing.T) {
+	root := ExecPrivilege{Enabled: true, UID: 10001, GID: 10001}
 	for _, c := range []struct {
 		goos string
 		p    ExecPrivilege
-	}{{"linux", off}, {"windows", off}, {"darwin", off}, {"darwin", root}} {
-		out = captureLog(t, func() { st, err = EnforceIsolation(c.goos, c.p, cause, false) })
-		if err != nil || st.Mode != IsolationDegraded || st.Reason != cause.Error() {
-			t.Fatalf("%s drop=%v: status %+v err %v, want degraded without opt-out", c.goos, c.p.Enabled, st, err)
-		}
-		for _, want := range []string{banner, cause.Error(), "No opt-out is required", "keys", "database"} {
-			if !strings.Contains(out, want) {
-				t.Errorf("%s drop=%v auto-degraded banner lacks %q:\n%s", c.goos, c.p.Enabled, want, out)
-			}
-		}
-	}
-
-	// Explicit opt-out (ARTEX_ALLOW_UNISOLATED=1): starts degraded with a loud warning banner.
-	for _, c := range []struct {
-		goos string
-		p    ExecPrivilege
-	}{{"linux", root}, {"linux", off}, {"windows", off}, {"darwin", off}} {
-		out := captureLog(t, func() { st, err = EnforceIsolation(c.goos, c.p, cause, true) })
-		if err != nil || st.Mode != IsolationDegraded || st.Reason != cause.Error() {
-			t.Fatalf("%s drop=%v with opt-out: status %+v err %v, want degraded", c.goos, c.p.Enabled, st, err)
-		}
-		for _, want := range []string{banner, AllowUnisolatedEnv + "=1", "DEVELOPMENT ONLY", cause.Error(), "keys", "database"} {
-			if !strings.Contains(out, want) {
-				t.Errorf("%s drop=%v opt-out banner lacks %q:\n%s", c.goos, c.p.Enabled, want, out)
-			}
-		}
-	}
-
-	// A passing self-test starts isolated, escape or not, without a banner.
-	for _, c := range []struct {
-		goos string
-		p    ExecPrivilege
-	}{{"linux", root}, {"windows", off}, {"darwin", off}} {
-		for _, escape := range []bool{false, true} {
-			out = captureLog(t, func() { st, err = EnforceIsolation(c.goos, c.p, nil, escape) })
-			if err != nil || st.Mode != IsolationIsolated || !strings.Contains(out, "self-test passed") || strings.Contains(out, banner) {
-				t.Fatalf("%s passing self-test (escape %v): status %+v err=%v\n%s", c.goos, escape, st, err, out)
-			}
+		want bool
+	}{
+		{"linux", root, true},
+		{"linux", ExecPrivilege{}, false},
+		{"windows", root, false},
+		{"windows", ExecPrivilege{}, false},
+		{"darwin", root, false},
+		{"", root, false},
+	} {
+		if got := isolationRequired(c.goos, c.p); got != c.want {
+			t.Errorf("isolationRequired(%q, enabled=%v) = %v, want %v", c.goos, c.p.Enabled, got, c.want)
 		}
 	}
 }

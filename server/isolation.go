@@ -32,7 +32,9 @@ import (
 const DevNoIsolationFlag = "dev-insecure-no-isolation"
 
 // AllowUnisolatedEnv is the explicit environment opt-out that lets ARTEX start
-// when IsolationSelfTest fails. Must be set to "1" to bypass fail-closed startup.
+// when IsolationSelfTest fails on a host where startup is fail-closed (Linux with
+// the privilege drop enabled). Must be set to "1". Hosts that cannot apply the
+// privilege drop start degraded without it.
 const AllowUnisolatedEnv = "ARTEX_ALLOW_UNISOLATED"
 
 // AllowUnisolatedFromEnv reports whether ARTEX_ALLOW_UNISOLATED=1 is set.
@@ -74,7 +76,8 @@ type IsolationTargets struct {
 // fail-closed where this host can build the isolation: Linux with the privilege
 // drop on. On hosts that cannot build it (Windows, macOS, a non-root Linux
 // server, -exec-uid=-1) a failed self-test starts degraded without an opt-out;
-// ARTEX_ALLOW_UNISOLATED=1 remains the explicit development opt-out.
+// ARTEX_ALLOW_UNISOLATED=1 remains the explicit development opt-out and is only
+// needed where startup would otherwise fail closed.
 func EnforceIsolation(goos string, p ExecPrivilege, selfTest error, allowUnisolated bool) (IsolationStatus, error) {
 	if selfTest == nil {
 		log.Printf("[isolation] self-test passed: agent processes and file tools run as the executor and cannot reach the server's secrets")
@@ -85,7 +88,7 @@ func EnforceIsolation(goos string, p ExecPrivilege, selfTest error, allowUnisola
 	}
 	required := isolationRequired(goos, p)
 	if required && !allowUnisolated {
-		return IsolationStatus{}, fmt.Errorf("agent isolation self-test failed: %v. Startup is fail-closed on a host that supports the privilege drop: fix the isolation error above, or set %s=1 (or pass -%s) for explicit development-only opt-out", selfTest, AllowUnisolatedEnv, DevNoIsolationFlag)
+		return IsolationStatus{}, fmt.Errorf("agent isolation self-test failed: %v. Startup is fail-closed on Linux when the privilege drop is enabled: fix the isolation error above, or set %s=1 (or pass -%s) for explicit development-only opt-out", selfTest, AllowUnisolatedEnv, DevNoIsolationFlag)
 	}
 	logDegradedBanner(selfTest, required, allowUnisolated)
 	return IsolationStatus{Mode: IsolationDegraded, Reason: selfTest.Error()}, nil
@@ -97,15 +100,16 @@ func isolationRequired(goos string, p ExecPrivilege) bool {
 	return goos == "linux" && p.Enabled
 }
 
-// degradedBanner is the warning a degraded start logs when ARTEX_ALLOW_UNISOLATED=1
-// (or -dev-insecure-no-isolation) explicitly overrides fail-closed startup.
+// degradedBanner is the warning a degraded start logs. On a host that cannot
+// apply the privilege drop it explains that no opt-out is required; on a
+// fail-closed host it names the explicit development escape that was set.
 func degradedBanner(cause error, canIsolate bool, explicit bool) []string {
 	bar := strings.Repeat("!", 78)
 	why := "!! This host cannot apply the Linux root + -exec-uid privilege drop; agent processes run with the server's identity. No opt-out is required on this platform."
 	if canIsolate {
 		why = "!! " + AllowUnisolatedEnv + "=1 / -" + DevNoIsolationFlag + " is set. DEVELOPMENT ONLY."
 	} else if explicit {
-		why = "!! " + AllowUnisolatedEnv + "=1 is set, but this host cannot apply the Linux root + -exec-uid privilege drop. DEVELOPMENT ONLY."
+		why = "!! " + AllowUnisolatedEnv + "=1 / -" + DevNoIsolationFlag + " is set, but this host cannot apply the Linux root + -exec-uid privilege drop. DEVELOPMENT ONLY."
 	}
 	lines := []string{bar, "!! AGENT ISOLATION IS DEGRADED."}
 	lines = append(lines, strings.Split(why, "\n")...)

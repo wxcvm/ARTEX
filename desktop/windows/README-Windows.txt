@@ -49,6 +49,12 @@ ARTEX_PG_DSN 环境变量优先，存在时验证该连接，不保存不会生�
   或将环境变量 ARTEX_KB_DIR 设置为该目录的绝对路径。
 - 不要只复制 ARTEX.Desktop.exe，桌面包中的 artex.exe、skills、knowledge 及配置
   模板应一并保留。
+- 原生 Windows 没有 Linux root + -exec-uid 的进程降级隔离能力：新版后端会以
+  “隔离降级模式”正常启动，并在页面顶部持续显示隔离降级提示，无需设置
+  ARTEX_ALLOW_UNISOLATED=1。若仍看到“后端已退出 / agent isolation self-test failed”，
+  说明包内的 artex.exe 仍是旧版本，请用新版完整压缩包或安装器覆盖升级。
+  隔离降级时 Agent 的 shell 与文件工具以当前 Windows 用户身份运行，不要用它处理
+  真实敏感目标或凭据。后端日志位于 %LOCALAPPDATA%\ARTEX\desktop-backend.log。
 
 完整中文操作指南：docs\USER_GUIDE_ZH.md
 仓库：https://github.com/wxcvm/ARTEX

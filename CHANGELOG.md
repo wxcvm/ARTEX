@@ -7,6 +7,16 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.9.7] - 2026-12-15
+
+### 修复：桌面端启动诊断与健康探测补齐（#243 后续）
+
+- **桌面端日志诊断**：只检查本次桌面客户端启动的后端日志（记录启动偏移，日志截断时安全回退）；后端退出时先等待异步 stdout/stderr 回调排空再分类。`same-uid isolation unavailable` / `privilege drop is not supported` 等每次 Windows 降级启动都会出现的提示行不再被误判为致命隔离失败，只匹配 `agent isolation self-test failed` / `enforce isolation failed`。旧版后端因隔离强退时提示升级完整包，端口 bind 失败也单独给出占用提示。
+- **端口占用探测**：桌面端不再仅凭 TCP connect 成功就判定 8787 被其他服务占用；连接与 HTTP 探测各限时 750ms，只有实际收到 HTTP 字节才报告端口冲突。本机代理/TUN 过滤器接受连接却不回包时，后端可正常启动。
+- **健康探测兼容**：当前后端的 `{"ok":true,"service":"artex"}` 直接确认；旧版只返回 `{"ok":true}` 时再由公开的 `GET /api/auth/status` 的 `initialized` 布尔结构确认，既支持桌面与后端独立升级，也保持 #210 对无关 JSON 服务的端口占用防护。
+- **隔离提示文案**：Linux fail-closed 错误说明与显式逃生横幅补齐 `-dev-insecure-no-isolation` / `ARTEX_ALLOW_UNISOLATED=1` 的适用条件；文档同步说明 Windows/macOS/非 root Linux 自动降级与显式逃生的区别。
+- **回归覆盖**：server 隔离决策矩阵覆盖 Windows/macOS/非 root/显式开关/自检通过全部路径；Windows CI 增加隔离回归步骤；WinForms 测试覆盖健康结构、认证状态结构、端口与日志诊断；桌面冒烟 fixture 改为旧版匿名健康结构，验证独立升级路径。
+
 ## [0.9.6] - 2026-12-13
 
 ### 修复：主 Agent / Planner 持久化工具执行被拒绝

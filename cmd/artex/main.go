@@ -159,8 +159,9 @@ func run() int {
 		// Disabled by default so each agent run keeps its own private headless browser.
 		sharedBrowser            = flag.Bool("shared-browser", envBool("ARTEX_SHARED_BROWSER", false), "opt-in: run a shared browser with live view and operator take-over in the web UI; default false gives each agent run a private headless browser (env ARTEX_SHARED_BROWSER)")
 		sharedBrowserLockTimeout = flag.Duration("shared-browser-lock-timeout", envDuration("ARTEX_SHARED_BROWSER_LOCK_TIMEOUT", server.DefaultSharedBrowserLockTimeout), "how long an idle operator take-over or ask_operator hold keeps the shared browser before automatically expiring (env ARTEX_SHARED_BROWSER_LOCK_TIMEOUT)")
-		// Development escape of the isolation self-test, off by default (prefer ARTEX_ALLOW_UNISOLATED=1).
-		devNoIsolation = flag.Bool(server.DevNoIsolationFlag, false, "DEVELOPMENT ONLY: start even when the agent isolation self-test fails (legacy alias for ARTEX_ALLOW_UNISOLATED=1); agent processes and file tools may then read the server's keys, config and database credentials")
+		// Development escape for fail-closed isolation hosts (Linux with the privilege drop on).
+		// Windows, macOS and non-root Linux start degraded without it.
+		devNoIsolation = flag.Bool(server.DevNoIsolationFlag, false, "DEVELOPMENT ONLY: start degraded when the agent isolation self-test fails on a fail-closed host (Linux with the privilege drop on; legacy alias for ARTEX_ALLOW_UNISOLATED=1); agent processes and file tools may then read the server's keys, config and database credentials")
 		// Offline/atomic secret rotation helper invoked by scripts/rotate-secrets.sh.
 		rotateSecrets       = flag.Bool("rotate-secrets", false, "re-encrypt database secrets from -rotate-old-secret-file to -rotate-new-secret-file, invalidate active JWT sessions, and exit")
 		rotateOldSecretFile = flag.String("rotate-old-secret-file", "", "path to current secret.key (used with -rotate-secrets)")
@@ -346,8 +347,9 @@ func run() int {
 	// them 0755/0644, readable by the executor.
 	keyLockErr := errors.Join(server.LockDownKeyDir(keyDir), server.LockDownCAKey(*dataDir), server.LockDownPrivateDataDirs(*dataDir))
 	// Before the stores open and any agent runs: check that the isolation above holds
-	// (server/isolation.go). Startup is fail-closed unless ARTEX_ALLOW_UNISOLATED=1
-	// (or -dev-insecure-no-isolation) is explicitly set.
+	// (server/isolation.go). Startup is fail-closed on Linux with the privilege drop
+	// enabled unless ARTEX_ALLOW_UNISOLATED=1 (or -dev-insecure-no-isolation) is set;
+	// hosts that cannot apply the drop start degraded and report that in /api/health.
 	selfTest := server.IsolationSelfTest(priv, server.IsolationTargets{
 		DataDir: *dataDir, KeyDir: keyDir, ConfigPath: cfgPath, SkillDir: skillDir, DSN: dsn,
 	})

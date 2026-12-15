@@ -100,11 +100,17 @@ Thank you for helping make ARTEX safer.
 
 ## Key rotation & fail-closed startup
 
-- **Fail-closed startup**: ARTEX tightens the key directory to `0700` on startup
-  (counteracting host bind mounts that mask the image's `0700`), verifies in
-  `IsolationSelfTest` that `keys/`, `jwt.key`, `secret.key`, and `config.json`
-  are unreadable by the executor UID, and refuses to start if isolation checks
-  fail unless `ARTEX_ALLOW_UNISOLATED=1` is explicitly set.
+- **Fail-closed startup where isolation can be built**: ARTEX tightens the key
+  directory to `0700` on startup (counteracting host bind mounts that mask the
+  image's `0700`) and verifies in `IsolationSelfTest` that `keys/`,
+  `jwt.key`, `secret.key`, and `config.json` are unreadable by the executor
+  UID. On Linux with the privilege drop enabled (the root/Docker deployment), a
+  failed self-test refuses to start unless `ARTEX_ALLOW_UNISOLATED=1` is
+  explicitly set. Hosts that cannot apply the drop (Windows, macOS, non-root
+  Linux, `-exec-uid=-1`) start in **degraded** mode without an opt-out; the
+  startup banner and the signed-in `GET /api/health` response report that
+  state. A degraded host runs agent shells and file tools with the server's
+  identity, so do not expose it to real targets or credentials.
 - **Secret rotation**: Use `scripts/rotate-secrets.sh` (see `docs/OPS.md`) to
   atomically rotate `jwt.key` and `secret.key`, re-encrypt all database secrets
   at rest in one transaction, and invalidate all active JWT sessions.

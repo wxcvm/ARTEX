@@ -27,6 +27,7 @@ public sealed class MainForm : Form
     private string? ownedSetupToken;
     private StreamWriter? backendLog;
     private long backendLogStartOffset;
+    private bool backendLaunchAttempted;
     private bool exiting;
     private bool ready;
     private bool pageResourceFailed;
@@ -149,6 +150,7 @@ public sealed class MainForm : Form
     private async Task ConnectAsync(CancellationToken cancel)
     {
         if (cancel.IsCancellationRequested || Interlocked.Exchange(ref connecting, 1) != 0) return;
+        backendLaunchAttempted = false;
 
         try
         {
@@ -158,6 +160,9 @@ public sealed class MainForm : Form
             {
                 if (ownedBackend is { HasExited: true })
                 {
+                    // Let the redirected stdout/stderr handlers drain before the
+                    // log offset is captured for the next launch.
+                    ownedBackend.WaitForExit();
                     ownedBackend.Dispose();
                     ownedBackend = null;
                 }
@@ -188,8 +193,14 @@ public sealed class MainForm : Form
                 while (!await IsHealthyAsync(cancel))
                 {
                     if (ownedBackend?.HasExited == true)
+                    {
+                        var exitCode = ownedBackend.ExitCode;
+                        // Parameterless WaitForExit also waits for the async
+                        // OutputDataReceived/ErrorDataReceived handlers.
+                        ownedBackend.WaitForExit();
                         throw new InvalidOperationException(
-                            $"ARTEX 后端已退出（代码 {ownedBackend.ExitCode}）。{ExplainBackendFailure()} 日志：{LogPath}");
+                            $"ARTEX 后端已退出（代码 {exitCode}）。{ExplainBackendFailure(ReadBackendLogTail())} 日志：{LogPath}");
+                    }
                     if (DateTime.UtcNow >= deadline)
                         throw new TimeoutException($"后端启动超过 60 秒，请查看本机日志定位原因：{LogPath}");
                     await Task.Delay(500, cancel);
@@ -332,20 +343,26 @@ public sealed class MainForm : Form
             status.Text = "连接失败 · 可点击“数据库配置”修正连接或“重新连接”重试";
             LogDesktopFailure("连接失败：" + ex);
             var backendLog = ReadBackendLogTail();
-            var isolationFailure = BackendLogShowsIsolationFailure(backendLog);
             var backendFailure = ex.Message.Contains("后端", StringComparison.OrdinalIgnoreCase);
-            var databaseFailure = !isolationFailure &&
-                (ex.Message.Contains("PostgreSQL", StringComparison.OrdinalIgnoreCase) || BackendLogShowsDatabaseFailure(backendLog));
-            var message = isolationFailure || backendFailure ? ExplainBackendFailure() :
+            var isolationFailure = backendFailure && BackendLogShowsIsolationFailure(backendLog);
+            var portFailure = backendFailure && BackendLogShowsPortFailure(backendLog);
+            var databaseFailure = !isolationFailure && !portFailure &&
+                (ex.Message.Contains("PostgreSQL", StringComparison.OrdinalIgnoreCase) ||
+                 (backendFailure && BackendLogShowsDatabaseFailure(backendLog)));
+            var message = portFailure
+                ? "本机 8787 端口已被其他程序占用，ARTEX 后端无法启动。请关闭占用端口的程序后重试。"
+                : isolationFailure || backendFailure ? ExplainBackendFailure(backendLog) :
                 ex.Message.Contains("8787", StringComparison.OrdinalIgnoreCase)
                     ? "本机服务端口被占用，ARTEX 无法连接到正确的服务。"
-                    : "ARTEX 未能完成启动或页面加载，请检查下面的建议。";
+                    : ex is FileNotFoundException
+                        ? ex.Message
+                        : "ARTEX 未能完成启动或页面加载，请检查下面的建议。";
             var overridden = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ARTEX_PG_DSN"));
             ShowPageMessage("ARTEX 暂时无法启动", message, true,
                 databaseProblem: databaseFailure,
                 technical: ex.Message + "\n后端日志：" + LogPath,
                 nextStep: isolationFailure
-                    ? "请安装包含 Windows 隔离降级启动修复的 ARTEX 版本；开发构建也可设置 ARTEX_ALLOW_UNISOLATED=1 后重启。"
+                    ? "当前后端仍在隔离自检失败后强制退出。请升级到包含 Windows 隔离降级启动修复的 ARTEX 版本（替换完整包中的 artex.exe）；开发调试可临时设置 ARTEX_ALLOW_UNISOLATED=1 后重启。"
                     : databaseFailure && overridden
                         ? "已检测到 ARTEX_PG_DSN 环境变量，它会覆盖界面保存的配置。请先修改或移除该变量、重新启动 ARTEX，再检查数据库连接。"
                         : databaseFailure
@@ -366,14 +383,21 @@ public sealed class MainForm : Form
 
     private string ReadBackendLogTail()
     {
+        long start;
+        lock (logLock)
+        {
+            // Only inspect output of a backend launched by this attempt; an old
+            // failure in the append-only log must not misdiagnose it.
+            if (!backendLaunchAttempted) return "";
+            start = backendLogStartOffset;
+        }
         try
         {
             if (!File.Exists(LogPath)) return "";
-            // Old failures stay in the append-only log, so only inspect this
-            // startup output rather than misdiagnosing from a previous run.
             using var stream = new FileStream(LogPath, FileMode.Open, FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete);
-            stream.Seek(Math.Max(backendLogStartOffset, stream.Length - 131072), SeekOrigin.Begin);
+            if (stream.Length < start) start = 0;
+            stream.Seek(Math.Max(start, stream.Length - 131072), SeekOrigin.Begin);
             using var reader = new StreamReader(stream);
             return reader.ReadToEnd();
         }
@@ -383,9 +407,19 @@ public sealed class MainForm : Form
 
     private static bool BackendLogShowsIsolationFailure(string recent)
     {
+        // "same-uid isolation unavailable" is an informational line on every
+        // Windows start, not a failure. Only a fatal startup decision counts.
         return recent.Contains("agent isolation self-test failed", StringComparison.OrdinalIgnoreCase) ||
-               recent.Contains("same-uid isolation unavailable", StringComparison.OrdinalIgnoreCase) ||
-               recent.Contains("privilege drop is not supported", StringComparison.OrdinalIgnoreCase);
+               recent.Contains("enforce isolation failed", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool BackendLogShowsPortFailure(string recent)
+    {
+        return recent.Contains("address already in use", StringComparison.OrdinalIgnoreCase) ||
+               recent.Contains("only one usage of each socket address", StringComparison.OrdinalIgnoreCase) ||
+               (recent.Contains("listen tcp", StringComparison.OrdinalIgnoreCase) &&
+                recent.Contains(":8787", StringComparison.OrdinalIgnoreCase) &&
+                recent.Contains("bind:", StringComparison.OrdinalIgnoreCase));
     }
 
     private static bool BackendLogShowsDatabaseFailure(string recent)
@@ -400,11 +434,14 @@ public sealed class MainForm : Form
                recent.Contains("failed to connect", StringComparison.OrdinalIgnoreCase);
     }
 
-    private string ExplainBackendFailure()
+    private static string ExplainBackendFailure(string recent)
     {
-        var recent = ReadBackendLogTail();
         if (BackendLogShowsIsolationFailure(recent))
-            return "ARTEX 后端因进程隔离自检未通过而主动退出。这不是 PostgreSQL 或数据损坏问题；Windows 应使用隔离降级模式启动。";
+            return "ARTEX 后端在进程隔离自检阶段退出，尚未连接数据库。这不是 PostgreSQL 或数据损坏问题。";
+        if (string.IsNullOrEmpty(recent))
+            return "ARTEX 后端未能启动。请展开技术详情或查看日志定位原因。";
+        if (BackendLogShowsPortFailure(recent))
+            return "本机 8787 端口已被其他程序占用，ARTEX 后端无法启动。";
         if (recent.Contains("password authentication failed", StringComparison.OrdinalIgnoreCase))
             return "PostgreSQL 拒绝了当前账号密码，请在数据库设置中更正后重试。";
         if (recent.Contains("role", StringComparison.OrdinalIgnoreCase) &&
@@ -414,10 +451,11 @@ public sealed class MainForm : Form
             recent.Contains("does not exist", StringComparison.OrdinalIgnoreCase))
             return "目标数据库尚未建立，请在数据库向导中完成初始化。";
         if (recent.Contains("connection refused", StringComparison.OrdinalIgnoreCase) ||
-            recent.Contains("connectex", StringComparison.OrdinalIgnoreCase) ||
-            recent.Contains("failed to connect", StringComparison.OrdinalIgnoreCase))
+            recent.Contains("connectex", StringComparison.OrdinalIgnoreCase))
             return "PostgreSQL 连接被拒绝。请确认本机数据库服务已启动且端口正确。";
-        return "ARTEX 后端未能启动。请查看下方日志定位原因。";
+        if (recent.Contains("failed to connect", StringComparison.OrdinalIgnoreCase))
+            return "PostgreSQL 连接失败。请确认本机数据库服务已启动且账号配置正确。";
+        return "ARTEX 后端未能启动。请展开技术详情或查看日志定位原因。";
     }
 
     private static void OpenBackendLog()
@@ -531,15 +569,40 @@ public sealed class MainForm : Form
         }
     }
 
+    // A connect alone is not proof that another service owns the port: local
+    // proxy/TUN filters can accept a loopback connection and never answer.
+    // Require the accepted peer to actually return bytes for an HTTP probe
+    // before blocking startup with a port-conflict error. If a real listener
+    // still wins the race, the backend's bind error is classified instead.
     private static async Task<bool> IsPortOccupiedAsync(CancellationToken cancel)
     {
         using var client = new TcpClient();
         try
         {
-            await client.ConnectAsync(System.Net.IPAddress.Loopback, 8787, cancel);
-            return true;
+            using var connectTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            connectTimeout.CancelAfter(TimeSpan.FromMilliseconds(750));
+            await client.ConnectAsync(System.Net.IPAddress.Loopback, 8787, connectTimeout.Token);
         }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { throw; }
         catch (SocketException) { return false; }
+        catch (OperationCanceledException) { return false; }
+        try
+        {
+            using var probeTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            probeTimeout.CancelAfter(TimeSpan.FromMilliseconds(750));
+            await using var stream = client.GetStream();
+            var request = System.Text.Encoding.ASCII.GetBytes(
+                "GET /api/health HTTP/1.1\r\nHost: 127.0.0.1:8787\r\nConnection: close\r\n\r\n");
+            await stream.WriteAsync(request, probeTimeout.Token);
+            var buffer = new byte[1];
+            var read = await stream.ReadAsync(buffer, probeTimeout.Token);
+            return read > 0;
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) { return false; }
+        catch (IOException) { return false; }
+        catch (SocketException) { return false; }
+        catch (ObjectDisposedException) { return false; }
     }
 
     private void StartBackend()
@@ -567,6 +630,7 @@ public sealed class MainForm : Form
             var logStream = new FileStream(LogPath, FileMode.Append, FileAccess.Write,
                 FileShare.ReadWrite | FileShare.Delete);
             backendLog = new StreamWriter(logStream) { AutoFlush = true };
+            backendLaunchAttempted = true;
         }
 
         var startInfo = new ProcessStartInfo(executable)
@@ -621,7 +685,18 @@ public sealed class MainForm : Form
             if (!response.IsSuccessStatusCode) return false;
             using var document = await JsonDocument.ParseAsync(
                 await response.Content.ReadAsStreamAsync(cancel), cancellationToken: cancel);
-            return IsHealthDocument(document.RootElement);
+            var root = document.RootElement;
+            if (IsHealthDocument(root)) return true;
+            if (!IsMinimalHealthDocument(root)) return false;
+            // Current servers return {"ok":true,"service":"artex"} anonymously.
+            // Releases before 0.9.5 answered only {"ok":true}; confirm the public
+            // auth-status schema before accepting that legacy shape so an unrelated
+            // service that happens to return {"ok":true} stays a port conflict.
+            using var statusResponse = await http.GetAsync(new Uri(Service, "api/auth/status"), cancel);
+            if (!statusResponse.IsSuccessStatusCode) return false;
+            using var statusDocument = await JsonDocument.ParseAsync(
+                await statusResponse.Content.ReadAsStreamAsync(cancel), cancellationToken: cancel);
+            return IsAuthStatusDocument(statusDocument.RootElement);
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
@@ -632,20 +707,36 @@ public sealed class MainForm : Form
         catch (JsonException) { return false; }
     }
 
-    // A different service may return valid JSON with an unrelated schema.
-    // Treat it as unhealthy so the caller can diagnose an occupied local port.
-    // Releases before 0.9.5 answered an unauthenticated health probe with only
-    // {"ok":true}; accept that legacy shape so an older installed backend can
-    // still be reached while the desktop is upgraded independently.
-    private static bool IsHealthDocument(JsonElement root)
+    // Current servers identify themselves with service:"artex". A different
+    // service may return valid JSON with an unrelated schema; keep it unhealthy
+    // so the caller reports an occupied port. Legacy bare {"ok":true} is handled
+    // in IsHealthyAsync only after /api/auth/status confirms the ARTEX schema.
+    private static bool IsHealthDocument(JsonElement root) =>
+        root.ValueKind == JsonValueKind.Object &&
+        root.TryGetProperty("service", out var service) &&
+        service.ValueKind == JsonValueKind.String &&
+        service.GetString() == "artex" &&
+        root.TryGetProperty("ok", out var ok) &&
+        ok.ValueKind == JsonValueKind.True;
+
+    // Exact anonymous health shape of the current server: {"ok":true} and
+    // nothing else. Additional fields without a service marker are not trusted.
+    private static bool IsMinimalHealthDocument(JsonElement root)
     {
-        if (root.ValueKind != JsonValueKind.Object ||
-            !root.TryGetProperty("ok", out var ok) || ok.ValueKind != JsonValueKind.True)
-            return false;
-        if (!root.TryGetProperty("service", out var service))
-            return true;
-        return service.ValueKind == JsonValueKind.String && service.GetString() == "artex";
+        if (root.ValueKind != JsonValueKind.Object) return false;
+        var count = 0;
+        foreach (var property in root.EnumerateObject())
+        {
+            count++;
+            if (property.Name != "ok" || property.Value.ValueKind != JsonValueKind.True) return false;
+        }
+        return count == 1;
     }
+
+    private static bool IsAuthStatusDocument(JsonElement root) =>
+        root.ValueKind == JsonValueKind.Object &&
+        root.TryGetProperty("initialized", out var initialized) &&
+        initialized.ValueKind is JsonValueKind.True or JsonValueKind.False;
 
     private static void OpenInBrowser() =>
         Process.Start(new ProcessStartInfo(Service.AbsoluteUri) { UseShellExecute = true });

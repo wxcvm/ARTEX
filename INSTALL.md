@@ -142,6 +142,22 @@ WSL2 on `/mnt/c`, use the [Desktop overlay](#docker-desktop-on-windows-and-macos
 check that `./data`, `./keys` and `./skills` are on a filesystem that enforces POSIX ownership, not a
 Windows or 9p mount.
 
+### Native Windows fails with `agent isolation self-test failed`
+
+Older Windows builds (including the 0.8.0 build in issue #243) applied the Linux root fail-closed
+policy on every platform. Native Windows has no `-exec-uid` privilege drop, so the isolation
+self-test always failed and the backend exited before opening PostgreSQL. Update the complete
+Windows bundle or installer to a build containing the degraded-start fix; copying only the desktop
+`ARTEX.Desktop.exe` leaves the old `artex.exe` in place. As a temporary development workaround,
+set `ARTEX_ALLOW_UNISOLATED=1` for the process.
+
+A fixed Windows build starts in **degraded** isolation mode without any flag and logs the
+`AGENT ISOLATION IS DEGRADED` warning. That warning is expected on native Windows; agent shells and
+file tools run with the server's identity, so use Docker with Linux isolation for real targets.
+This exception is only for hosts that cannot apply the privilege drop. A root Linux or Docker
+startup that reports the same error is a real isolation failure: fix the paths shown in the log,
+or layer [`docker-compose.desktop.yml`](#docker-desktop-on-windows-and-macos) on Docker Desktop.
+
 ### SELinux denies access to `./data`, `./keys` or `./skills`
 
 On Fedora, RHEL, Rocky or Alma with SELinux enforcing, a bind mount needs a label. Layer the opt-in

@@ -43,7 +43,12 @@ try {
                     Add-Content -LiteralPath $file -Value $route
                     if ($route -eq "/__shutdown") { $running = $false }
                     if ($route -eq "/api/health") {
-                        $body = '{"ok":true,"service":"artex","version":"smoke"}'
+                        # Current server contract: anonymous health is {"ok":true}
+                        # only; the desktop confirms the public auth-status shape.
+                        $body = '{"ok":true}'
+                        $type = "application/json"
+                    } elseif ($route -eq "/api/auth/status") {
+                        $body = '{"initialized":false}'
                         $type = "application/json"
                     } else {
                         $body = '<!doctype html><html><head><title>ARTEX desktop smoke</title></head><body>ARTEX</body></html>'
@@ -81,7 +86,7 @@ try {
         }
         try {
             $health = Invoke-RestMethod "http://127.0.0.1:8787/api/health" -TimeoutSec 1
-            if ($health.service -eq "artex") { $serverReady = $true; break }
+            if ($health.ok -eq $true) { $serverReady = $true; break }
         } catch {}
         Start-Sleep -Milliseconds 200
     }
@@ -96,7 +101,7 @@ try {
     } finally { $idleClient.Dispose() }
     if ($server.State -ne "Running") { throw "Local HTTP fixture died on an idle connection: $($server.JobStateInfo.Reason)" }
     $health = Invoke-RestMethod "http://127.0.0.1:8787/api/health" -TimeoutSec 5
-    if ($health.service -ne "artex") { throw "Local HTTP fixture health failed after idle connection" }
+    if ($health.ok -ne $true) { throw "Local HTTP fixture health failed after idle connection" }
     Write-Host "[ARTEX] HTTP fixture survives idle browser connections."
 
     $desktop = Start-Process -FilePath $program -WorkingDirectory (Split-Path $program) -PassThru

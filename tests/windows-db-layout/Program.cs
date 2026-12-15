@@ -16,6 +16,7 @@ internal static class Program
         {
             ApplicationConfiguration.Initialize();
             CheckHealthResponseShape();
+            CheckBackendFailureDiagnostics();
             Run();
             Console.WriteLine("[ARTEX] Large-font/narrow-window database layout and password key repeat passed.");
             return 0;
@@ -51,7 +52,94 @@ internal static class Program
             if (!Equals(check.Invoke(null, new object[] { document.RootElement }), expected))
                 throw new Exception("Incorrect desktop health result for: " + json);
         }
+
+        // The current server answers {"ok":true} anonymously; only the exact
+        // minimal shape may then be confirmed with /api/auth/status.
+        var minimal = typeof(MainForm).GetMethod("IsMinimalHealthDocument", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var authStatus = typeof(MainForm).GetMethod("IsAuthStatusDocument", BindingFlags.Static | BindingFlags.NonPublic)!;
+        foreach (var (json, expected) in new (string, bool)[]
+        {
+            ("""{"ok":true}""", true),
+            ("""{"ok":true,"service":"artex"}""", false),
+            ("""{"ok":true,"version":"dev"}""", false),
+            ("""{"ok":false}""", false),
+            ("""{"ok":"true"}""", false),
+            ("""{"ok":true,"ok":true}""", false),
+            ("""{"ok":true,"extra":null}""", false),
+            ("[]", false),
+            ("null", false),
+        })
+        {
+            using var document = JsonDocument.Parse(json);
+            if (!Equals(minimal.Invoke(null, new object[] { document.RootElement }), expected))
+                throw new Exception("Incorrect minimal desktop health result for: " + json);
+        }
+        foreach (var (json, expected) in new (string, bool)[]
+        {
+            ("""{"initialized":true}""", true),
+            ("""{"initialized":false}""", true),
+            ("""{"initialized":"true"}""", false),
+            ("""{"initialized":null}""", false),
+            ("""{"ok":true}""", false),
+            ("[]", false),
+        })
+        {
+            using var document = JsonDocument.Parse(json);
+            if (!Equals(authStatus.Invoke(null, new object[] { document.RootElement }), expected))
+                throw new Exception("Incorrect desktop auth-status result for: " + json);
+        }
         Console.WriteLine("[ARTEX] Desktop health response shape regression passed.");
+    }
+
+    private static void CheckBackendFailureDiagnostics()
+    {
+        var showsIsolation = typeof(MainForm).GetMethod("BackendLogShowsIsolationFailure", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var showsDatabase = typeof(MainForm).GetMethod("BackendLogShowsDatabaseFailure", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var showsPort = typeof(MainForm).GetMethod("BackendLogShowsPortFailure", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var explain = typeof(MainForm).GetMethod("ExplainBackendFailure", BindingFlags.Static | BindingFlags.NonPublic)!;
+        bool Isolate(string log) => (bool)showsIsolation.Invoke(null, new object[] { log })!;
+        bool Database(string log) => (bool)showsDatabase.Invoke(null, new object[] { log })!;
+        bool Port(string log) => (bool)showsPort.Invoke(null, new object[] { log })!;
+        string Explain(string log) => (string)explain.Invoke(null, new object[] { log })!;
+
+        // Fixed Windows backend: the informational same-uid line and degraded
+        // self-test banner are normal. A later database failure is the real cause.
+        var degradedThenDatabase = """
+            2026/12/11 18:38:30 [exec] same-uid isolation unavailable: the privilege drop is not supported on this platform; agent processes run with the server's identity
+            2026/12/11 18:38:30 [isolation] !! Self-test failure: agent process isolation is not supported on this platform
+            2026/12/11 18:38:30 [pg] database config source: environment variable ARTEX_PG_DSN
+            2026/12/11 18:38:31 open stores: ping postgres (postgres://artex:xxxxx@127.0.0.1:15432/artex?sslmode=disable): failed to connect to user=artex database=artex: 127.0.0.1:15432: dial error: dial tcp 127.0.0.1:15432: connectex: No connection could be made
+            """;
+        if (Isolate(degradedThenDatabase))
+            throw new Exception("Informational Windows degraded-isolation lines must not be read as a fatal isolation failure.");
+        if (!Database(degradedThenDatabase))
+            throw new Exception("A real PostgreSQL connection failure after degraded startup was not recognized.");
+        var dbMessage = Explain(degradedThenDatabase);
+        if (!dbMessage.Contains("PostgreSQL") || dbMessage.Contains("隔离"))
+            throw new Exception("Database failure was misdiagnosed: " + dbMessage);
+
+        // Older backend: the fatal start decision is what the isolation diagnosis matches.
+        var fatalIsolation = """
+            2026/12/11 18:38:30 [exec] same-uid isolation unavailable: the privilege drop is not supported on this platform; agent processes run with the server's identity
+            2026/12/11 18:38:30 ERROR [config] enforce isolation failed err="agent isolation self-test failed: agent process isolation is not supported on this platform. Startup is fail-closed: fix the isolation error above, or set ARTEX_ALLOW_UNISOLATED=1"
+            """;
+        if (!Isolate(fatalIsolation))
+            throw new Exception("A fatal enforce-isolation failure was not recognized.");
+        if (Database(fatalIsolation))
+            throw new Exception("An isolation failure must not be reported as a database failure.");
+        var isolationMessage = Explain(fatalIsolation);
+        if (!isolationMessage.Contains("隔离") || !isolationMessage.Contains("不是 PostgreSQL"))
+            throw new Exception("Isolation failure was misdiagnosed: " + isolationMessage);
+
+        if (Isolate("") || Database("") || Explain("").Contains("PostgreSQL") || Explain("").Contains("隔离"))
+            throw new Exception("Empty backend output must stay an unknown startup failure.");
+
+        var bindFailure = "listen tcp 127.0.0.1:8787: bind: Only one usage of each socket address (protocol/network address/port) is normally permitted.";
+        if (!Port(bindFailure) || !Explain(bindFailure).Contains("8787"))
+            throw new Exception("A backend port-bind failure was not classified.");
+        if (Isolate(bindFailure) || Database(bindFailure))
+            throw new Exception("A port-bind failure must not be reported as isolation or database failure.");
+        Console.WriteLine("[ARTEX] Desktop backend failure diagnostics regression passed.");
     }
 
     private static void Run()

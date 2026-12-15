@@ -18,7 +18,7 @@ export const THEME_PRESET_OPTIONS = [
     value: "default",
     primary: {
       light: "oklch(0.205 0 0)",
-      dark: "oklch(0.922 0 0)",
+      dark: "oklch(0.73 0.145 252)",
     },
   },
   {
@@ -30,11 +30,27 @@ export const THEME_PRESET_OPTIONS = [
     },
   },
   {
+    label: "Claude Warm",
+    value: "claude",
+    primary: {
+      light: "#e16d47",
+      dark: "#e16d47",
+    },
+  },
+  {
     label: "Neon",
     value: "neon",
     primary: {
       light: "#00685f",
       dark: "#54eccd",
+    },
+  },
+  {
+    label: "Terminal Ops",
+    value: "ops",
+    primary: {
+      light: "oklch(0.55 0.13 195)",
+      dark: "oklch(0.72 0.15 195)",
     },
   },
   {
