@@ -12,7 +12,7 @@ Fork version numbers are independent of upstream's; the matching upstream entrie
 ### 修复：桌面端启动诊断与健康探测补齐（#243 后续）
 
 - **桌面端日志诊断**：只检查本次桌面客户端启动的后端日志（记录启动偏移，日志截断时安全回退）；后端退出时先等待异步 stdout/stderr 回调排空再分类。`same-uid isolation unavailable` / `privilege drop is not supported` 等每次 Windows 降级启动都会出现的提示行不再被误判为致命隔离失败，只匹配 `agent isolation self-test failed` / `enforce isolation failed`。旧版后端因隔离强退时提示升级完整包，端口 bind 失败也单独给出占用提示。
-- **端口占用探测**：桌面端不再仅凭 TCP connect 成功就判定 8787 被其他服务占用；连接与 HTTP 探测各限时 750ms，只有实际收到 HTTP 字节才报告端口冲突。本机代理/TUN 过滤器接受连接却不回包时，后端可正常启动。
+- **启动探测顺序与直连回环**：桌面端改用绑定 127.0.0.1:8787 判断端口是否已有服务监听；端口空闲时直接启动后端，等其监听后才发出首个 HTTP 请求，避免代理/TUN 过滤器在启动前接受或重置探测、进而让本进程到 8787 的后续连接持续被重置。健康与认证状态请求改为带 2 秒超时的直连回环 TCP HTTP，不经过系统代理与 HttpClient 连接池；若其他服务抢先占用端口，后端 bind 失败仍会被识别并给出明确提示。
 - **健康探测兼容**：当前后端的 `{"ok":true,"service":"artex"}` 直接确认；旧版只返回 `{"ok":true}` 时再由公开的 `GET /api/auth/status` 的 `initialized` 布尔结构确认，既支持桌面与后端独立升级，也保持 #210 对无关 JSON 服务的端口占用防护。
 - **隔离提示文案**：Linux fail-closed 错误说明与显式逃生横幅补齐 `-dev-insecure-no-isolation` / `ARTEX_ALLOW_UNISOLATED=1` 的适用条件；文档同步说明 Windows/macOS/非 root Linux 自动降级与显式逃生的区别。
 - **回归覆盖**：server 隔离决策矩阵覆盖 Windows/macOS/非 root/显式开关/自检通过全部路径；Windows CI 增加隔离回归步骤；WinForms 测试覆盖健康结构、认证状态结构、端口与日志诊断；桌面冒烟 fixture 改为旧版匿名健康结构，验证独立升级路径。

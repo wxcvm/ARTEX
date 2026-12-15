@@ -19,7 +19,6 @@ public sealed class MainForm : Form
     private readonly StatusStrip statusBar = new() { Dock = DockStyle.Bottom };
     private readonly ToolStripButton fullScreenButton = new("全屏 (F11)");
     private readonly ToolStripStatusLabel status = new("正在启动 ARTEX…");
-    private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(2) };
     private readonly CancellationTokenSource lifetime = new();
     private readonly NotifyIcon tray;
     private readonly object logLock = new();
@@ -156,7 +155,14 @@ public sealed class MainForm : Form
         {
             ShowPageMessage("正在连接 ARTEX…", "正在检查本机服务", false);
             status.Text = "正在连接本机 ARTEX 服务…";
-            if (!await IsHealthyAsync(cancel))
+            // Test the loopback port by binding it, not by connecting to it.
+            // Local TUN/proxy filters can accept or reject a pre-start probe in
+            // a way that leaves this process unable to reach the port after the
+            // backend binds it. Binding decides only whether a server already
+            // owns 8787; when it is free, start the backend and issue the first
+            // HTTP request once it is listening.
+            var portFree = IsLoopbackPortFree();
+            if (portFree || !await IsHealthyAsync(cancel))
             {
                 if (ownedBackend is { HasExited: true })
                 {
@@ -169,7 +175,7 @@ public sealed class MainForm : Form
 
                 if (ownedBackend is null)
                 {
-                    if (await IsPortOccupiedAsync(cancel))
+                    if (!portFree)
                         throw new InvalidOperationException(
                             "本机 8787 端口已被其他服务占用，但它不是 ARTEX。请检查占用端口的程序后重试。");
 
@@ -232,9 +238,9 @@ public sealed class MainForm : Form
                     try
                     {
                         if (args.TryGetWebMessageAsString() != "artex:request-setup-token") return;
-                        using var response = await http.GetAsync(new Uri(Service, "api/auth/status"), lifetime.Token);
-                        response.EnsureSuccessStatusCode();
-                        using var state = JsonDocument.Parse(await response.Content.ReadAsStringAsync(lifetime.Token));
+                        var (statusCode, statusBody) = await LoopbackGetAsync("api/auth/status", lifetime.Token);
+                        if (statusCode is < 200 or >= 300) return;
+                        using var state = JsonDocument.Parse(statusBody);
                         if (!state.RootElement.TryGetProperty("initialized", out var initialized) ||
                             initialized.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return;
                         if (initialized.GetBoolean()) { ownedSetupToken = null; return; }
@@ -243,7 +249,7 @@ public sealed class MainForm : Form
                         var payload = JsonSerializer.Serialize(ownedSetupToken);
                         await core.ExecuteScriptAsync("if(location.origin==='http://127.0.0.1:8787' && /^\\/setup\\/?$/.test(location.pathname) && !location.search && !location.hash) window.dispatchEvent(new CustomEvent('artex:setup-token',{detail:" + payload + "}));");
                     }
-                    catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException or ArgumentException or OperationCanceledException or System.Runtime.InteropServices.COMException) { }
+                    catch (Exception ex) when (ex is IOException or SocketException or JsonException or InvalidOperationException or ArgumentException or OperationCanceledException or System.Runtime.InteropServices.COMException) { }
                 };
                 core.NavigationStarting += (_, args) =>
                 {
@@ -322,9 +328,10 @@ public sealed class MainForm : Form
             var destination = Service;
             if (ownedBackend is { HasExited: false })
             {
-                using var response = await http.GetAsync(new Uri(Service, "api/auth/status"), cancel);
-                response.EnsureSuccessStatusCode();
-                using var initialization = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancel));
+                var (statusCode, statusBody) = await LoopbackGetAsync("api/auth/status", cancel);
+                if (statusCode is < 200 or >= 300)
+                    throw new InvalidDataException("无法确认登录账号初始化状态，请重新连接。");
+                using var initialization = JsonDocument.Parse(statusBody);
                 if (!initialization.RootElement.TryGetProperty("initialized", out var initialized) ||
                     initialized.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                     throw new InvalidDataException("无法确认登录账号初始化状态，请重新连接。");
@@ -569,40 +576,16 @@ public sealed class MainForm : Form
         }
     }
 
-    // A connect alone is not proof that another service owns the port: local
-    // proxy/TUN filters can accept a loopback connection and never answer.
-    // Require the accepted peer to actually return bytes for an HTTP probe
-    // before blocking startup with a port-conflict error. If a real listener
-    // still wins the race, the backend's bind error is classified instead.
-    private static async Task<bool> IsPortOccupiedAsync(CancellationToken cancel)
+    // Binding 127.0.0.1:8787 is the only reliable local check: a failed connect
+    // can be intercepted by a proxy/TUN filter and poison later probes from this
+    // process. If a real listener wins the race after this check, the backend's
+    // bind error is classified from its log instead.
+    private static bool IsLoopbackPortFree()
     {
-        using var client = new TcpClient();
-        try
-        {
-            using var connectTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-            connectTimeout.CancelAfter(TimeSpan.FromMilliseconds(750));
-            await client.ConnectAsync(System.Net.IPAddress.Loopback, 8787, connectTimeout.Token);
-        }
-        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { throw; }
+        var listener = new TcpListener(System.Net.IPAddress.Loopback, 8787);
+        try { listener.Start(); return true; }
         catch (SocketException) { return false; }
-        catch (OperationCanceledException) { return false; }
-        try
-        {
-            using var probeTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-            probeTimeout.CancelAfter(TimeSpan.FromMilliseconds(750));
-            await using var stream = client.GetStream();
-            var request = System.Text.Encoding.ASCII.GetBytes(
-                "GET /api/health HTTP/1.1\r\nHost: 127.0.0.1:8787\r\nConnection: close\r\n\r\n");
-            await stream.WriteAsync(request, probeTimeout.Token);
-            var buffer = new byte[1];
-            var read = await stream.ReadAsync(buffer, probeTimeout.Token);
-            return read > 0;
-        }
-        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { throw; }
-        catch (OperationCanceledException) { return false; }
-        catch (IOException) { return false; }
-        catch (SocketException) { return false; }
-        catch (ObjectDisposedException) { return false; }
+        finally { listener.Stop(); }
     }
 
     private void StartBackend()
@@ -681,10 +664,9 @@ public sealed class MainForm : Form
     {
         try
         {
-            using var response = await http.GetAsync(new Uri(Service, "api/health"), cancel);
-            if (!response.IsSuccessStatusCode) return false;
-            using var document = await JsonDocument.ParseAsync(
-                await response.Content.ReadAsStreamAsync(cancel), cancellationToken: cancel);
+            var (statusCode, body) = await LoopbackGetAsync("api/health", cancel);
+            if (statusCode is < 200 or >= 300) return false;
+            using var document = JsonDocument.Parse(body);
             var root = document.RootElement;
             if (IsHealthDocument(root)) return true;
             if (!IsMinimalHealthDocument(root)) return false;
@@ -692,19 +674,74 @@ public sealed class MainForm : Form
             // Releases before 0.9.5 answered only {"ok":true}; confirm the public
             // auth-status schema before accepting that legacy shape so an unrelated
             // service that happens to return {"ok":true} stays a port conflict.
-            using var statusResponse = await http.GetAsync(new Uri(Service, "api/auth/status"), cancel);
-            if (!statusResponse.IsSuccessStatusCode) return false;
-            using var statusDocument = await JsonDocument.ParseAsync(
-                await statusResponse.Content.ReadAsStreamAsync(cancel), cancellationToken: cancel);
+            var (statusCode2, statusBody) = await LoopbackGetAsync("api/auth/status", cancel);
+            if (statusCode2 is < 200 or >= 300) return false;
+            using var statusDocument = JsonDocument.Parse(statusBody);
             return IsAuthStatusDocument(statusDocument.RootElement);
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
             throw;
         }
-        catch (HttpRequestException) { return false; }
-        catch (TaskCanceledException) { return false; }
+        catch (IOException) { return false; }
+        catch (SocketException) { return false; }
+        catch (OperationCanceledException) { return false; }
         catch (JsonException) { return false; }
+    }
+
+    // Desktop-owned backend is plain HTTP on 127.0.0.1:8787. Use a direct TCP
+    // request instead of HttpClient: local proxy/TUN filters can accept a
+    // pre-start probe and then reset every pooled connection from this process.
+    private static async Task<(int Status, string Body)> LoopbackGetAsync(string path, CancellationToken cancel)
+    {
+        using var client = new TcpClient();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        timeout.CancelAfter(TimeSpan.FromSeconds(2));
+        await client.ConnectAsync(System.Net.IPAddress.Loopback, 8787, timeout.Token);
+        await using var stream = client.GetStream();
+        var request = System.Text.Encoding.ASCII.GetBytes(
+            "GET /" + path + " HTTP/1.1\r\nHost: 127.0.0.1:8787\r\nConnection: close\r\n\r\n");
+        await stream.WriteAsync(request, timeout.Token);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[4096];
+        while (true)
+        {
+            var read = await stream.ReadAsync(chunk.AsMemory(0, chunk.Length), timeout.Token);
+            if (read == 0) break;
+            buffer.Write(chunk, 0, read);
+        }
+        var text = System.Text.Encoding.UTF8.GetString(buffer.ToArray());
+        var split = text.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+        if (split < 0) throw new IOException("loopback response has no HTTP headers");
+        var head = text[..split];
+        var lines = head.Split("\r\n");
+        var statusParts = lines[0].Split(' ');
+        if (statusParts.Length < 2 || !int.TryParse(statusParts[1], out var statusCode))
+            throw new IOException("loopback response has no HTTP status");
+        var body = text[(split + 4)..];
+        var chunked = lines.Any(line =>
+            line.StartsWith("Transfer-Encoding:", StringComparison.OrdinalIgnoreCase) &&
+            line.Contains("chunked", StringComparison.OrdinalIgnoreCase));
+        if (chunked)
+        {
+            var decoded = new System.Text.StringBuilder();
+            var pos = 0;
+            while (pos < body.Length)
+            {
+                var lineEnd = body.IndexOf("\r\n", pos, StringComparison.Ordinal);
+                if (lineEnd < 0) break;
+                var sizeText = body[pos..lineEnd].Split(';')[0].Trim();
+                if (!int.TryParse(sizeText, System.Globalization.NumberStyles.HexNumber,
+                        System.Globalization.CultureInfo.InvariantCulture, out var size) || size == 0)
+                    break;
+                pos = lineEnd + 2;
+                if (pos + size > body.Length) break;
+                decoded.Append(body, pos, size);
+                pos += size + 2;
+            }
+            body = decoded.ToString();
+        }
+        return (statusCode, body);
     }
 
     // Current servers identify themselves with service:"artex". A different
@@ -853,7 +890,6 @@ public sealed class MainForm : Form
             backendLog?.Dispose();
             backendLog = null;
         }
-        http.Dispose();
         lifetime.Dispose();
         browser.Dispose();
         base.OnFormClosed(e);
