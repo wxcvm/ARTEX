@@ -49,12 +49,13 @@ func kbTools() []actool.CoreTool {
 }
 
 // withKB appends the knowledge tools to a role's base list, together with the
-// cross-target write/lookup tools. kb_add and cve_search are registered
-// unconditionally so they always appear in the tools table and can be bound per
-// agent; each degrades with an explanatory error when its store is off.
+// cross-target write/lookup tools. kb_add, cve_search and cve_match are
+// registered unconditionally so they always appear in the tools table and can
+// be bound per agent; each degrades with an explanatory error when its store
+// is off.
 func (t *ToolSet) withKB(tools []actool.CoreTool) []actool.CoreTool {
 	out := append(tools, kbTools()...)
-	return append(out, t.kbAdd(), t.cveSearch())
+	return append(out, t.kbAdd(), t.cveSearch(), t.cveMatch())
 }
 
 // kbSearchTool searches both stores and returns one merged, tiered list.

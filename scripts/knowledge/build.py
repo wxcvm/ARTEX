@@ -31,10 +31,13 @@ WSTG_URL = "https://raw.githubusercontent.com/OWASP/wstg/master/checklists/check
 WSTG_LICENSE_URL = "https://raw.githubusercontent.com/OWASP/wstg/master/LICENSE"
 CWE_URL = "https://cwe.mitre.org/data/csv/1000.csv"
 CWE_TERMS_URL = "https://cwe.mitre.org/about/termsofuse.html"
+CAPEC_URL = "https://raw.githubusercontent.com/mitre/cti/master/capec/2.1/stix-capec.json"
+CAPEC_TERMS_URL = "https://capec.mitre.org/about/termsofuse.html"
 
 MAX_ATTACK_DESCRIPTION = 400
 MAX_WSTG_DESCRIPTION = 400
 MAX_CWE_DESCRIPTION = 300
+MAX_CAPEC_DESCRIPTION = 400
 
 CWE_TERMS_TEXT = """CWE™ is free to use by any organization or individual for any research,
 development, and/or commercial purposes, per these CWE Terms of Use.
@@ -147,6 +150,43 @@ def cwe_entries(raw_zip: bytes) -> list[dict]:
     return sorted(out, key=lambda e: int(e["id"].split("-", 1)[1]))
 
 
+def capec_entries(raw: bytes) -> list[dict]:
+    bundle = json.loads(raw)
+    out: list[dict] = []
+    for obj in bundle.get("objects", []):
+        if obj.get("type") != "attack-pattern":
+            continue
+        if obj.get("revoked") or obj.get("x_mitre_deprecated"):
+            continue
+        status = (obj.get("x_capec_status") or "").strip()
+        if status.lower() in {"deprecated", "obsolete"}:
+            continue
+        ref = next(
+            (r for r in obj.get("external_references", []) if r.get("source_name") == "capec"),
+            None,
+        )
+        if not ref or not str(ref.get("external_id", "")).startswith("CAPEC-"):
+            continue
+        description, truncated = clip(obj.get("description", ""), MAX_CAPEC_DESCRIPTION)
+        domains = [
+            str(d) for d in (obj.get("x_capec_domains") or []) if isinstance(d, (str, int))
+        ]
+        out.append(
+            {
+                "id": ref["external_id"],
+                "name": obj.get("name", ""),
+                "category": domains,
+                "status": status,
+                "description": description,
+                "truncated": truncated,
+                "url": ref.get("url") or "https://capec.mitre.org/data/definitions/"
+                + ref["external_id"].split("-", 1)[1]
+                + ".html",
+            }
+        )
+    return sorted(out, key=lambda e: int(e["id"].split("-", 1)[1]))
+
+
 def write_json(path: Path, value: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
@@ -158,11 +198,13 @@ def main() -> int:
     attack_raw = fetch(ATTACK_URL)
     wstg_raw = fetch(WSTG_URL)
     cwe_raw = fetch(CWE_URL)
+    capec_raw = fetch(CAPEC_URL)
 
     attack = attack_entries(attack_raw)
     wstg = wstg_entries(wstg_raw)
     cwe = cwe_entries(cwe_raw)
-    if not attack or not wstg or not cwe:
+    capec = capec_entries(capec_raw)
+    if not attack or not wstg or not cwe or not capec:
         raise SystemExit("one of the sources produced no entries")
 
     packs = [
@@ -192,6 +234,15 @@ def main() -> int:
             CWE_TERMS_URL,
             digest(cwe_raw),
             cwe,
+        ),
+        (
+            "capec",
+            "MITRE Common Attack Pattern Enumeration and Classification",
+            "MITRE CAPEC Terms of Use",
+            CAPEC_URL,
+            CAPEC_TERMS_URL,
+            digest(capec_raw),
+            capec,
         ),
     ]
 
@@ -232,10 +283,12 @@ def main() -> int:
     (LICENSES / "CWE-TERMS.html").write_bytes(fetch(CWE_TERMS_URL).replace(b"\r\n", b"\n"))
     (LICENSES / "CWE-TERMS.txt").write_text(CWE_TERMS_TEXT, encoding="utf-8", newline="\n")
     (LICENSES / "CWE-TERMS.url").write_text(CWE_TERMS_URL + "\n", encoding="utf-8", newline="\n")
+    (LICENSES / "CAPEC-TERMS.html").write_bytes(fetch(CAPEC_TERMS_URL).replace(b"\r\n", b"\n"))
 
     print(f"attack: {len(attack)} entries")
     print(f"wstg:   {len(wstg)} entries")
     print(f"cwe:    {len(cwe)} entries")
+    print(f"capec:  {len(capec)} entries")
     print(f"wrote {DATA} and {LICENSES}")
     return 0
 

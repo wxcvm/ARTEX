@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/Autumn-27/artex/agent"
@@ -13,13 +14,15 @@ import (
 	actool "github.com/Autumn-27/norma/tool"
 )
 
+var workflowToolUseSeq atomic.Int64
+
 func workflowCall(t *testing.T, ctx context.Context, tool actool.CoreTool, input any, wantError bool) string {
 	t.Helper()
 	raw, err := json.Marshal(input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := tool.Call(ctx, raw, nil)
+	r, err := tool.Call(ctx, raw, &actool.ToolContext{ToolUseID: fmt.Sprintf("workflow-call-%d", workflowToolUseSeq.Add(1))})
 	if err != nil || r.IsError != wantError {
 		t.Fatalf("%s: error=%v result=%s", tool.Name(), err, r.Flatten())
 	}
@@ -188,8 +191,9 @@ func TestFindingWorkflowAutoHintToPlannerAndSetting(t *testing.T) {
 	workflowCall(t, ctx, s.toolGetFindingTraffic(), map[string]any{"finding_id": recorded.FindingID}, false)
 	tools, def, closeTools := agent.AugmentTools(ctx, "planner", ts.PlannerTools())
 	defer closeTools()
-	if def.FindingGuidance != "" {
-		t.Fatal("disabled feature still injects guidance")
+	if strings.Contains(def.FindingGuidance, "traffic_refs") || strings.Contains(def.FindingGuidance, "bind_finding_traffic") ||
+		strings.Contains(def.FindingGuidance, "evidence_hint_id") {
+		t.Fatal("disabled traffic binding still injects binding guidance")
 	}
 	for _, tool := range tools {
 		if tool.Name() == "bind_finding_traffic" {

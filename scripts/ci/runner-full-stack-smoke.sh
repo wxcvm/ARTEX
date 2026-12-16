@@ -46,7 +46,7 @@ curl -fsS --max-time 10 http://127.0.0.1:8787/api/health > "$tmp/health.json"
 python3 - "$tmp/health.json" <<'PY'
 import json,sys
 x=json.load(open(sys.argv[1]))
-assert x.get("ok") is True and x.get("service") == "artex", x
+assert x.get("ok") is True, x
 print("ARTEX API and database startup OK")
 PY
 dc exec -T artex sh -ec 'test -S /run/artex-runner/runner.sock && test -n "$ARTEX_PG_DSN"'

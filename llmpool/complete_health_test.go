@@ -11,27 +11,25 @@ import (
 	"github.com/Autumn-27/norma/llm"
 )
 
-// Cancelling a request or rejecting its payload must neither penalize nor heal
-// the provider. In particular, intermittent cancellations must not erase the
-// transient failures needed to trip the circuit breaker.
+// Cancelling a request preserves health. Deterministic 4xx responses are
+// non-failover atomic calls and clear the profile's previous failures, matching
+// Registry.RecordCall's upstream policy.
 func TestCompleteNonFailoverErrorPreservesHealth(t *testing.T) {
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
 	expired, stop := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
 	defer stop()
 	cases := []struct {
-		name string
-		ctx  context.Context
-		err  error
+		name        string
+		ctx         context.Context
+		err         error
+		wantCleared bool
 	}{
-		{"cancelled context", cancelled, errors.New("request interrupted")},
-		{"expired context", expired, errors.New("request interrupted")},
-		{"cancellation error", context.Background(), fmt.Errorf("provider: %w", context.Canceled)},
-		// A DeadlineExceeded with a still-live caller context is the call wall-clock
-		// timeout (ARTEX_LLM_CALL_TIMEOUT): the private fork classifies it as a
-		// transferable transient failure, covered by TestFailoverOnCallTimeout.
-		{"bad request", context.Background(), errors.New("openai: status 400: invalid request")},
-		{"unprocessable request", context.Background(), errors.New("openai: status 422: invalid payload")},
+		{"cancelled context", cancelled, errors.New("request interrupted"), false},
+		{"expired context", expired, errors.New("request interrupted"), false},
+		{"cancellation error", context.Background(), fmt.Errorf("provider: %w", context.Canceled), false},
+		{"bad request", context.Background(), errors.New("openai: status 400: invalid request"), true},
+		{"unprocessable request", context.Background(), errors.New("openai: status 422: invalid payload"), true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -50,11 +48,18 @@ func TestCompleteNonFailoverErrorPreservesHealth(t *testing.T) {
 			if a.calls != 1 || b.calls != 0 {
 				t.Fatalf("calls: primary=%d backup=%d, want 1/0", a.calls, b.calls)
 			}
-			if after := reg.Get(1); after != before {
-				t.Fatalf("non-success changed health: before=%+v after=%+v", before, after)
-			}
-			if forgotten.Load() {
-				t.Fatal("non-success deleted persisted circuit-breaker state")
+			after := reg.Get(1)
+			if tc.wantCleared {
+				if after != (State{}) || !forgotten.Load() {
+					t.Fatalf("atomic non-failover 4xx did not clear health: %+v forgotten=%v", after, forgotten.Load())
+				}
+			} else {
+				if after != before {
+					t.Fatalf("cancellation changed health: before=%+v after=%+v", before, after)
+				}
+				if forgotten.Load() {
+					t.Fatal("cancellation deleted persisted circuit-breaker state")
+				}
 			}
 		})
 	}

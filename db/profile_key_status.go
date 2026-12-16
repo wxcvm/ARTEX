@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"errors"
 	"strconv"
 )
 
@@ -67,14 +68,23 @@ func (s *ModelKeyStatus) observe(id int64, hasPlaintext bool, encrypted string) 
 			// Decrypted bytes are discarded. Neither the original key nor its
 			// ciphertext or decoder errors are included in the result.
 			var err error
+			unchecked := false
 			if isEncrypted(encrypted) {
 				// Current storage seals the value into api_key itself.
 				_, err = openSecret(colLLMKey, encrypted)
+				unchecked = errors.Is(err, errNoSecretKey)
 			} else {
 				// Legacy fork format kept ciphertext in api_key_ciphertext.
 				_, err = decodeProfileSecret("", encrypted)
+				if err != nil {
+					aead, keyErr := profileSecretCipher()
+					unchecked = keyErr == nil && aead == nil
+				}
 			}
-			if err != nil {
+			if unchecked {
+				p.Integrity = "unchecked"
+				s.Unchecked++
+			} else if err != nil {
 				p.Integrity = "failed"
 				s.Failed++
 			} else {

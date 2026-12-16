@@ -3,8 +3,10 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -45,8 +47,14 @@ func TestRunIntentSweepLoopEmitsGateConstantFactAndOperatorHandoff(t *testing.T)
 			return
 		}
 		tcID := "s" + string(rune('a'+cur))
+		curl := "curl"
+		if runtime.GOOS == "windows" {
+			// PowerShell aliases curl to Invoke-WebRequest; use the real binary.
+			curl = "curl.exe"
+		}
+		command := fmt.Sprintf(`%s -s -i -H "X-Estate-Peer: peer-%s" %s/api/v1/deploy`, curl, tcID, target.URL)
 		cmdArgs, _ := json.Marshal(map[string]string{
-			"command": "curl -s -i -H 'X-Estate-Peer: peer-" + tcID + "' " + target.URL + "/api/v1/deploy",
+			"command": command,
 		})
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"id": "c_" + tcID, "object": "chat.completion", "model": "mock-worker",

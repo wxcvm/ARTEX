@@ -58,6 +58,10 @@ func TestTaskLessonsPreferMatchingScopes(t *testing.T) {
 		categoryID, companyID, taskID); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := m.pg.Exec(`INSERT INTO task_scope(task_id,kind,company_id,source,approved_by_operator)
+VALUES($1,'company',$2,'manual',true)`, taskID, companyID); err != nil {
+		t.Fatal(err)
+	}
 
 	add := func(name, kind string, category, company int64) int64 {
 		t.Helper()
@@ -89,13 +93,21 @@ VALUES ($1,'fixture',$2)`, id, id); err != nil {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(scoped) != 3 {
-		t.Fatalf("scope ranking returned %d lessons, want 3", len(scoped))
+	// Company scope is exclusive: once the task is linked to an approved
+	// company, generic (NULL company) and other-company lessons are hidden,
+	// even if their category matches.
+	if len(scoped) != 2 {
+		t.Fatalf("scope ranking returned %d lessons, want 2: %+v", len(scoped), scoped)
 	}
-	for i, want := range []int64{both, company, category} {
+	for i, want := range []int64{both, company} {
 		if scoped[i].ID != want {
 			t.Fatalf("rank %d: lesson %d (%s), want %d; got %+v",
 				i, scoped[i].ID, scoped[i].Cue, want, scoped)
+		}
+	}
+	for _, lesson := range scoped {
+		if lesson.ID == category {
+			t.Fatalf("generic category-only lesson leaked into a company-scoped task: %+v", lesson)
 		}
 	}
 	topTwo, err := m.pg.TaskLessons(context.Background(), taskID, 2)

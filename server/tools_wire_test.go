@@ -72,8 +72,15 @@ func TestWireTools(t *testing.T) {
 		t.Error("probe agent lost Bash (should pass through)")
 	} else if bash.Description() != actool.NewBash().Description() {
 		t.Error("Bash description changed unexpectedly")
-	} else if _, ok := bash.(*diagnosedShellTool); !ok {
-		t.Error("Bash is missing the runtime missing-executable diagnostic wrapper")
+	} else {
+		// ToolResolve now wraps every resolved tool in journalTaskTools; the
+		// diagnostic decorator remains directly beneath that outer layer.
+		if jt, ok := bash.(*journaledTool); ok {
+			bash = jt.CoreTool
+		}
+		if _, ok := bash.(*diagnosedShellTool); !ok {
+			t.Errorf("Bash is missing the runtime missing-executable diagnostic wrapper: %T", bash)
+		}
 	}
 	// planner is not bound to record_fact → resolving a base that contains it drops it.
 	planner := names(agent.ToolResolve()(ctx, "planner", base))

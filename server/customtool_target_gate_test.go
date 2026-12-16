@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -203,6 +204,9 @@ func TestCustomHTTPRenderedTargetGated(t *testing.T) {
 // written in the template or formed by a parameter inside a host name. The
 // command does not run before an approval.
 func TestCustomCommandRenderedTargetGated(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fixture uses POSIX shell syntax; covered on Linux")
+	}
 	g := newGateServer(t)
 	on := true
 	task := g.newTask(t, db.TaskCreateOptions{TargetGate: &on})
@@ -506,6 +510,9 @@ func TestTargetGateEndToEnd(t *testing.T) {
 // read, resolved or requested. The next call, which no rule refuses, is gated
 // inside the tool on the URL it renders.
 func TestDenyRuleWinsBeforeRenderedTarget(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fixture uses POSIX shell syntax; covered on Linux")
+	}
 	g := newGateServer(t)
 	on := true
 	task := g.newTask(t, db.TaskCreateOptions{TargetGate: &on})
@@ -578,6 +585,9 @@ func TestDenyRuleWinsBeforeRenderedTarget(t *testing.T) {
 // rendered command: an unapproved target refuses the call before the script
 // runs. With the gate off the same script runs as before (GHSA-8g8c part 3).
 func TestCustomScriptRenderedTargetGated(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fixture uses a POSIX Python interpreter and shell; covered on Linux")
+	}
 	if detectPython() == "" {
 		t.Skip("python3 unavailable")
 	}
@@ -619,6 +629,9 @@ func TestCustomScriptRenderedTargetGated(t *testing.T) {
 // and the custom tools reach their targets, and the gate writes no row and
 // resolves no name.
 func TestGateOffTaskIsUnchanged(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fixture uses POSIX shell syntax; covered on Linux")
+	}
 	g := newGateServer(t)
 	task := g.newTask(t, db.TaskCreateOptions{})
 	res := &countingResolver{answers: map[string][]string{"localhost": {"127.0.0.1"}}}

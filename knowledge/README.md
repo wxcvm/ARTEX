@@ -29,7 +29,7 @@ are unchanged.
 
 ## Files
 
-- `data/attack.json`, `data/wstg.json`, `data/cwe.json`: the embedded entries.
+- `data/attack.json`, `data/wstg.json`, `data/cwe.json`, `data/capec.json`: the embedded entries.
 - `data/sources.json`: source URL, license, retrieval date, source SHA-256 and
   entry count for each file.
 - `licenses/`: the license texts.
@@ -95,7 +95,7 @@ network.
 | `ops/` | 运维手册（加固 / 部署 / 故障 / 升级 / Linux 选型 / 更新日志） |
 | `absorb/` | 吸收过程记录与方法论（含跨产品经验、脱敏规则） |
 | `tools/` | 武器库清单（二进制不入库）+ `kb_check.py` |
-| `data/` | 上游内嵌分类表（attack / wstg / cwe + sources.json） |
+| `data/` | 上游内嵌分类表（attack / wstg / cwe / capec + sources.json） |
 | `INDEX.md` | 台账扁平索引 |
 | `MAP.md` | 台账 ↔ 目录 一对一映射，含双侧未配对清单 |
 | `QA.md` | 语料体检报告（`kb_check.py --write` 生成） |

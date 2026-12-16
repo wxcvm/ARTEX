@@ -230,20 +230,6 @@ func (s *Server) proxyPoolEnable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 记住启用前的 global_proxy —— 停用时恢复它。
-	// 用户本来可能配着自建 SS / 机场客户端（127.0.0.1:7892 之类），
-	// 被代理池覆盖后停用不该退化成直连。
-	if cur := s.m.GlobalProxy(); cur != db.ProxyPoolURL() {
-		p.PrevProxy = cur
-	}
-
-	// 写 global_proxy：所有既有流量路径（agent bash env / WebFetch / MITM 上游）自动跟着变
-	if err := s.m.SetGlobalProxy(db.ProxyPoolURL()); err != nil {
-		s.stopMihomo()
-		writeErr(w, 500, "设置全局代理失败: "+err.Error())
-		return
-	}
-
 	p.Enabled = true
 	resetBanRotate() // 局面变了，旧的耗尽判定作废
 	// 启用代理池的目的就是"被封了换 IP"，所以默认把自动切换打开。
@@ -252,8 +238,18 @@ func (s *Server) proxyPoolEnable(w http.ResponseWriter, r *http.Request) {
 	p.AutoSwitch = true
 	p.LastError = "" // 清错误；Skipped 保留（剔除坏节点是正常降级，要展示给用户）
 	p.FailCount = 0
-	if err := pg.SaveProxyPool(p); err != nil {
+	// Snapshot the previous owner (manual value or upstream candidate), persist
+	// the pool state and switch global_proxy in one transaction under the same
+	// manager lock used by upstream candidate activation.
+	apply, err := s.m.EnableForkProxyPool(p)
+	if err != nil {
+		s.stopMihomo()
 		writeErr(w, 500, err.Error())
+		return
+	}
+	if apply.Recorder == applyFailed {
+		s.stopMihomo()
+		writeErr(w, 500, "全局代理已保存但录制代理未应用新上游")
 		return
 	}
 
@@ -276,27 +272,16 @@ func (s *Server) proxyPoolDisable(w http.ResponseWriter, r *http.Request) {
 
 	// 恢复启用前的代理。若当前 global_proxy 已不是代理池地址（用户手动改过），
 	// 尊重用户的改动，不覆盖。
-	restored := ""
-	if cur := s.m.GlobalProxy(); cur == db.ProxyPoolURL() {
-		p0, _ := pg.GetProxyPool()
-		restored = ""
-		if p0 != nil {
-			restored = p0.PrevProxy
-		}
-		if err := s.m.SetGlobalProxy(restored); err != nil {
-			writeErr(w, 500, err.Error())
-			return
-		}
+	restored, applied, err := s.m.DisableForkProxyPool()
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
 	}
-
-	p, _ := pg.GetProxyPool()
-	if p != nil {
-		p.Enabled = false
-		p.FailCount = 0
-		resetBanRotate()
-		p.PrevProxy = "" // 已恢复，清掉备忘
-		_ = pg.SaveProxyPool(p)
+	if applied != nil && applied.Recorder == applyFailed {
+		writeErr(w, 500, "全局代理已恢复但录制代理未应用新上游")
+		return
 	}
+	resetBanRotate()
 	invalidatePoolExit()
 	s.refreshBanHandler()
 	writeJSON(w, 200, map[string]any{"ok": true, "restored_proxy": restored})

@@ -138,7 +138,7 @@ func TestTrafficRetentionDaysParse(t *testing.T) {
 	}
 
 	// 非法值 → 回落默认
-	_ = d.SetSetting(settingTrafficRetentionDays, "abc")
+	_ = d.SetSetting(settingTaskTrafficRetentionDays, "abc")
 	if got := m.trafficRetentionDays(); got != defaultTrafficRetentionDays {
 		t.Errorf("非法值应回落 %d，得到 %d", defaultTrafficRetentionDays, got)
 	}
@@ -149,7 +149,7 @@ func TestTrafficRetentionDaysParse(t *testing.T) {
 		t.Errorf("负数应夹到 0，得到 %d", got)
 	}
 
-	_, _ = d.Exec(`DELETE FROM settings WHERE key=$1`, settingTrafficRetentionDays)
+	_, _ = d.Exec(`DELETE FROM settings WHERE key=$1`, settingTaskTrafficRetentionDays)
 }
 
 var _ = time.Now // 保留 time 引用，避免将来删改时编译失败

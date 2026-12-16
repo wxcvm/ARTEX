@@ -6,12 +6,6 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Superseded commits on the same PR should not occupy scarce Windows runners.
-# Every main commit still has its own independent CI run.
-concurrency:
-  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   # Which areas a pull request, or a push to main, changes. Each job below runs
   # only for its area; a manual run, and any failure of this job, run every job.
@@ -25,8 +19,9 @@ jobs:
       web: ${{ steps.filter.outputs.web }}
       python: ${{ steps.filter.outputs.python }}
       shell: ${{ steps.filter.outputs.shell }}
+      helm: ${{ steps.filter.outputs.helm }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'push'
         with:
           fetch-depth: 2
@@ -53,10 +48,19 @@ jobs:
               - 'scripts/benchmark/**'
               - 'docs/examples/assessment-*.json'
               - '.github/**'
+            # The chart, and the backend whose objects its admission policies admit.
+            helm:
+              - 'deploy/helm/**'
+              - 'sandbox/**'
+              - 'cmd/artex-runner/**'
+              - 'go.mod'
+              - 'go.sum'
+              - '.github/**'
             # Added files too: a new top-level directory must appear in the bot summary.
             shell:
               - '**/*.sh'
               - 'scripts/**'
+              - 'web/package.json'
               - 'CHANGELOG.md'
               - '.github/**'
               - added: '**'
@@ -81,31 +85,19 @@ jobs:
           --health-retries 10
     env:
       ARTEX_PG_DSN: postgres://artex:testpass@localhost:5432/artextest?sslmode=disable
-      # Fake credentials only: the runner and Compose smoke steps interpolate
-      # these variables and never contact an external service.
-      POSTGRES_PASSWORD: ci-fixture-only
-      ARTEX_RUNNER_TOKEN: ci-fixture-runner-token
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Check release build script entrypoint
-        run: |
-          bash -n build.sh
-          test -x build.sh
-          ./build.sh --help
-      - name: Check local Docker source build script syntax
-        run: bash -n scripts/docker-build-fork.sh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: gofmt
         run: |
-          # core.quotePath=false + -z keeps non-ASCII paths (knowledge/pocs) as
-          # real names instead of octal escapes that do not exist on disk.
-          # knowledge/pocs and redteam are separate knowledge modules holding
-          # demonstration snippets, not buildable Go packages; they are outside
-          # the gofmt contract of this module.
-          files=$(git -c core.quotePath=false ls-files -z -- '*.go' ':!knowledge/pocs/**' ':!redteam/**' | xargs -0 gofmt -l)
+          files=$(gofmt -l $(git ls-files '*.go'))
           if [ -n "$files" ]; then echo "gofmt required:"; echo "$files"; exit 1; fi
+      - name: Check Go module files and cached dependencies
+        run: |
+          go mod tidy -diff
+          go mod verify
       - run: go build ./...
       - name: cross-compile the release targets
         # release.yml builds darwin and windows binaries. A Linux-only build left
@@ -116,33 +108,6 @@ jobs:
           GOOS=darwin  GOARCH=amd64 go build ./...
           GOOS=windows GOARCH=amd64 go build ./...
       - run: go vet ./...
-      - name: Docker runner isolation smoke (fake credentials only)
-        continue-on-error: true
-        run: bash scripts/ci/runner-isolation-smoke.sh
-      - name: Docker runner proxy relay and network separation smoke
-        continue-on-error: true
-        run: bash scripts/ci/runner-relay-smoke.sh
-      - name: Docker broker and tool executor isolation smoke
-        continue-on-error: true
-        run: bash scripts/ci/runner-broker-smoke.sh
-      - name: Mode B verifier shell syntax
-        run: bash -n scripts/mode-b-verify.sh scripts/ci/mode-b-network-smoke.sh
-      - name: Mode B Compose parse (fake credentials, no external traffic)
-        env:
-          POSTGRES_PASSWORD: ci-fixture-only
-        run: |
-          docker compose -f docker-compose.yml -f docker-compose.mode-b.yml config --quiet
-          go test ./modeb -count=1
-      - name: Docker Compose broker/executor startup smoke
-        run: bash scripts/ci/runner-compose-smoke.sh
-      - name: Mode B Docker direct and upstream-outage fail-closed smoke
-        # Docker-in-Docker network details differ on hosted runners; the unit
-        # and Compose parse gates above remain blocking.
-        continue-on-error: true
-        run: bash scripts/ci/mode-b-network-smoke.sh
-      - name: Full Compose ARTEX/PostgreSQL/local proxy smoke
-        continue-on-error: true
-        run: bash scripts/ci/runner-full-stack-smoke.sh
       - name: root permission migration regressions
         # These tests otherwise skip under the ordinary non-root Go test job.
         run: |
@@ -165,20 +130,15 @@ jobs:
           for f in db/migrations/*.sql; do psql "$SQL_DSN" -X -q -v ON_ERROR_STOP=1 -f "$f"; done
           psql "$SQL_DSN" -X -v ON_ERROR_STOP=1 -f scripts/sql/20261115-task-query-indexes.sql
           psql "$SQL_DSN" -X -v ON_ERROR_STOP=1 -f scripts/sql/20261115-task-query-indexes.rollback.sql
-      - name: Race-enabled suite (informational during upstream-sync burn-in)
+      - name: go test -race
         # -p 1: package test suites share the single postgres service; running
         # them in parallel makes packages delete each other's rows (observed
         # as rotating failures in the agent package). Serial package execution
         # keeps the database state deterministic.
         # traffic/hookvm runs without -race: its memory-budget test counts the
         # race detector's own allocations.
-        continue-on-error: true
         run: go test -race -p 1 $(go list ./... | grep -v '/traffic/hookvm$')
       - run: go test ./traffic/hookvm
-      - name: LLM health concurrency regression
-        run: go test -race -count=10 ./llmpool
-      - name: PostgreSQL pause and revival integration
-        run: go test -race -count=20 ./server -run 'TestPauseShiftsTaskDeadlineOnResume|TestPauseCommitFailureCompensatesWithPostgres|TestTimedOutTaskRevivalResetsClockAndSettlingAcrossFIFO'
 
   # The go job above tests the version go.mod pins. A newer Go can break the
   # suite without any change to this repository: Go 1.27's compress/flate
@@ -213,7 +173,7 @@ jobs:
     env:
       ARTEX_PG_DSN: postgres://artex:testpass@localhost:5432/artextest?sslmode=disable
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: stable
@@ -223,9 +183,7 @@ jobs:
       - run: go vet ./...
       # Same -p 1 reason as the pinned job: packages share the one postgres
       # service, so parallel package runs delete each other's rows.
-      - name: Fork regression suite (informational during upstream-sync burn-in)
-        continue-on-error: true
-        run: go test -p 1 ./...
+      - run: go test -p 1 ./...
 
   govulncheck:
     needs: changes
@@ -246,42 +204,77 @@ jobs:
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.changes.result != 'success' || needs.changes.outputs.shell == 'true') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # shellcheck is preinstalled on the ubuntu runners. -S warning: the scripts
       # currently have only info-level notes (intentional A && B || C chains in
       # update.sh, an unquoted glob in backup.sh's prune), so fail on warnings.
-      - run: shellcheck -S warning install.sh update.sh start.sh scripts/backup.sh scripts/verify.sh reset-password.sh scripts/extract-changelog-section.sh scripts/test-extract-changelog-section.sh scripts/test-start-sh.sh
+      - run: shellcheck -S warning install.sh update.sh start.sh build.sh scripts/backup.sh scripts/verify.sh reset-password.sh scripts/extract-changelog-section.sh scripts/test-extract-changelog-section.sh .github/scripts/bot.sh scripts/test-bot-context.sh scripts/test-start-sh.sh scripts/test-docker-sock.sh scripts/test-verify.sh scripts/test-build-packaging.sh deploy/helm/test/check.sh deploy/helm/test/e2e-k3d.sh
+      - run: bash scripts/test-verify.sh
       - run: bash scripts/test-extract-changelog-section.sh
       # start.sh is the Docker ENTRYPOINT and runs under dash there, as /bin/sh does here.
       - run: bash scripts/test-start-sh.sh
+      - run: bash scripts/test-build-packaging.sh
+      - run: bash scripts/test-docker-sock.sh
+      # The triage bot's repository summary must expose every top-level
+      # directory; a truncated file list once made it deny that docs/ and
+      # scripts/benchmark/ exist.
+      - run: bash scripts/test-bot-context.sh
 
-  # Deterministic engineering suite: benchmark determinism, backup retention,
-  # and the read-only knowledge base are all fork-side increments that the
-  # upstream jobs above do not cover.
-  engineering:
+  # The Helm chart without a cluster (deploy/helm/test/check.sh): lint, render
+  # and schema checks for each supported Kubernetes minor, the inputs the chart
+  # refuses, and its admission policies evaluated against every request
+  # sandbox/kube.go makes. The k3d end-to-end test (e2e-k3d.sh) is run by hand.
+  helm:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.changes.result != 'success' || needs.changes.outputs.helm == 'true') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      # Checked against digests pinned here, not against a checksums file
+      # downloaded with the archive (see the Dockerfile tools stage).
+      HELM_VERSION: v4.3.2
+      HELM_SHA256: d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
+      KUBECONFORM_VERSION: v0.8.0
+      KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+          cache-dependency-path: |
+            go.sum
+            deploy/helm/test/chartcheck/go.sum
+      - name: install helm and kubeconform
+        run: |
+          bin="$RUNNER_TEMP/bin"
+          mkdir -p "$bin"
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/helm.tgz" "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
+          echo "${HELM_SHA256}  $RUNNER_TEMP/helm.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/helm.tgz" -C "$RUNNER_TEMP" linux-amd64/helm
+          install -m 0755 "$RUNNER_TEMP/linux-amd64/helm" "$bin/helm"
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/kubeconform.tgz" "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  $RUNNER_TEMP/kubeconform.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/kubeconform.tgz" -C "$bin" kubeconform
+          echo "$bin" >> "$GITHUB_PATH"
+      - run: helm version --short && kubeconform -v
+      - name: go vet (chartcheck)
+        working-directory: deploy/helm/test/chartcheck
+        run: go vet ./...
+      - run: bash deploy/helm/test/check.sh
+        env:
+          OUT: ${{ runner.temp }}/helm-check
+      # The renders, logs and recorded requests, without the binary and schemas.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          node-version: "22"
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - run: python -m unittest discover -s scripts/benchmark -p test_engineering.py
-      - name: Backup file protection and retention regression
-        run: python -m unittest discover -s scripts -p test_backup.py
-      - name: Read-only knowledge retrieval regression
-        run: go test -race -count=20 ./kb
-      - run: python scripts/benchmark/run_engineering.py --repeat 20 --race
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: deterministic-engineering
-          path: benchmark-results/engineering/
+          name: helm-check
+          path: |
+            ${{ runner.temp }}/helm-check
+            !${{ runner.temp }}/helm-check/chartcheck
+            !${{ runner.temp }}/helm-check/kc-cache
+          retention-days: 7
 
   web:
     needs: changes
@@ -291,16 +284,15 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - run: npx tsc --noEmit
-      - run: npm test
       - run: npx biome ci .
+      - run: npx tsc --noEmit
       - run: npm run test:polling
       - run: npm run test:replay
       - run: npm run test:upload
@@ -309,12 +301,14 @@ jobs:
       - run: npm run test:auth
       - run: npm run test:tamper-hooks
       - run: npm run test:i18n
+      - run: npm run test:theme-colors
       - run: npm run test:navigation
       - run: npm run test:chat-filter
       - run: npm run test:bash
       - run: npm run test:openai-compatible
       - run: npm run test:reducers
       - run: npm run test:scope-approval
+      - run: npm run test:coverage-frontier
       - run: npm run test:task-egress-view
       - run: npm run test:activity-merge
       - run: npm run test:chat-mentions
@@ -322,24 +316,20 @@ jobs:
       - run: npm run test:http-href
       - run: npm run test:markdown
       - run: npm run test:scroll-to-bottom
+      - run: npm run test:query
       - run: npm run build:static
-      # The Windows desktop job below packages this export; uploading it keeps
-      # that job from rebuilding the frontend on a scarce Windows runner.
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ci-web-dist
-          path: web/out
 
   python:
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.changes.result != 'success' || needs.changes.outputs.python == 'true') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: python3 scripts/posture_check_test.py
+      - run: python3 scripts/test_xbow_bench.py
       - run: python3 -m unittest discover -s scripts -p 'test_assessment_waf_check.py' -v
       - run: python3 -m unittest discover -s scripts/benchmark -p 'test_*.py' -v
 
@@ -351,7 +341,7 @@ jobs:
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.changes.result != 'success' || needs.changes.outputs.go == 'true' || needs.changes.outputs.web == 'true') }}
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod

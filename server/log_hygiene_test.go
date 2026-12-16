@@ -69,7 +69,8 @@ func TestSetupTokenStaysOutOfLogSink(t *testing.T) {
 	if err != nil {
 		db.SkipPGUnavailable(t, err)
 	}
-	defer m.Close()
+	t.Cleanup(func() { _ = m.Close() })
+	t.Cleanup(clearArtexPassword(t, m))
 	sink, passthrough := captureLogSink(t)
 	console := &lockedBuffer{}
 	prevConsole := setupTokenOut

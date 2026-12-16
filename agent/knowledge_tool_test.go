@@ -35,6 +35,18 @@ func TestKnowledgeLookupRunKeyword(t *testing.T) {
 	}
 }
 
+func TestKnowledgeLookupCAPEC(t *testing.T) {
+	res, err := knowledgeLookupRun(t.Context(), json.RawMessage(`{"source":"capec","query":"CAPEC-1"}`))
+	if err != nil || res.IsError {
+		t.Fatalf("CAPEC lookup: err=%v result=%s", err, res.Flatten())
+	}
+	for _, want := range []string{"CAPEC-1", "Accessing Functionality Not Properly Constrained", "capec.mitre.org"} {
+		if !strings.Contains(res.Flatten(), want) {
+			t.Errorf("CAPEC output missing %q: %s", want, res.Flatten())
+		}
+	}
+}
+
 func TestKnowledgeLookupRunLimitIsClamped(t *testing.T) {
 	res, err := knowledgeLookupRun(t.Context(), json.RawMessage(`{"source":"cwe","query":"data","limit":100}`))
 	if err != nil {

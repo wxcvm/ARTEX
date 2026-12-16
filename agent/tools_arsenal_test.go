@@ -40,6 +40,71 @@ func TestArsenalSearchFilters(t *testing.T) {
 	}
 }
 
+func decodeArsenalRows(t *testing.T, out string) (int, []arsenalRow) {
+	t.Helper()
+	var got struct {
+		Count     int          `json:"count"`
+		Resources []arsenalRow `json:"resources"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("decode arsenal_search output: %v\n%s", err, truncateForLog(out))
+	}
+	return got.Count, got.Resources
+}
+
+func TestArsenalSearchExposesCapabilityMetadata(t *testing.T) {
+	out := callArsenal(t, `{"query":"mimikatz"}`)
+	count, rows := decodeArsenalRows(t, out)
+	if count != 1 || len(rows) != 1 || rows[0].ID != "mimikatz" {
+		t.Fatalf("expected mimikatz only, got count=%d rows=%+v", count, rows)
+	}
+	r := rows[0]
+	if len(r.Covers) == 0 || r.Covers[0] != "LSASS credential dumping" {
+		t.Fatalf("covers missing from search row: %+v", r)
+	}
+	if len(r.Requires) == 0 || len(r.Observables) == 0 || len(r.Falsifiers) == 0 {
+		t.Fatalf("coverage metadata incomplete in search row: %+v", r)
+	}
+	for _, key := range []string{`"covers":[`, `"requires":[`, `"observables":[`, `"falsifiers":[`} {
+		if !strings.Contains(out, key) {
+			t.Fatalf("arsenal_search output must expose %s: %s", key, truncateForLog(out))
+		}
+	}
+}
+
+func TestArsenalSearchCapabilityFiltersAndText(t *testing.T) {
+	cases := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{"capability", `{"capability":" KERBEROS ticket "}`, "mimikatz"},
+		{"requires", `{"requires":"hash mode matching"}`, "hashcat"},
+		{"observable", `{"observable":"LSASS process handle"}`, "mimikatz"},
+		{"falsifier", `{"falsifier":"egress filtering blocks"}`, "chisel"},
+		{"text over observables", `{"query":"potfile updates"}`, "hashcat"},
+		{"text over falsifiers", `{"query":"wordlist and mask budget exhausted"}`, "hashcat"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			count, rows := decodeArsenalRows(t, callArsenal(t, tc.input))
+			if count != 1 || len(rows) != 1 || rows[0].ID != tc.want {
+				t.Fatalf("input %s: want %s only, got count=%d rows=%+v", tc.input, tc.want, count, rows)
+			}
+		})
+	}
+
+	out := callArsenal(t, `{"query":"LSASS","capability":"credential dumping","requires":"elevated","observable":"handle access","falsifier":"access is denied","category":"credential","max_noise":4,"limit":5}`)
+	count, rows := decodeArsenalRows(t, out)
+	if count != 1 || len(rows) != 1 || rows[0].ID != "mimikatz" {
+		t.Fatalf("combined capability filters with legacy args failed: count=%d rows=%+v", count, rows)
+	}
+	count, _ = decodeArsenalRows(t, callArsenal(t, `{"capability":"kerberos ticket extraction","falsifier":"not a falsifier"}`))
+	if count != 0 {
+		t.Fatalf("contradictory filters should return no rows, got %d", count)
+	}
+}
+
 func TestArsenalPlanExpands(t *testing.T) {
 	out := callArsenal(t, `{"plan":"web-to-rce"}`)
 	if !strings.Contains(out, "\"web-to-rce\"") || !strings.Contains(out, "\"gate\":\"approval\"") {
@@ -106,6 +171,21 @@ func TestArsenalRunbookRendersCommands(t *testing.T) {
 	}
 	if !strings.Contains(out, "\"missing\"") {
 		t.Fatalf("应给出缺值清单：%s", truncateForLog(out))
+	}
+}
+
+func TestArsenalRunbookPreservesCapabilityMetadata(t *testing.T) {
+	out := callRunbook(t, "{\"plan\":\"web-to-rce\",\"target\":\"10.0.0.5\",\"vars\":{\"url\":\"https://t.example\"}}")
+	for _, want := range []string{
+		`"covers":["HTTP service liveness probing"`,
+		`"requires":["candidate hosts or URLs"`,
+		`"observables":["HTTP requests to probed paths"`,
+		`"falsifiers":["connections time out across all candidates"`,
+		`"covers":["TCP tunneling over HTTP or WebSocket"`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("arsenal_runbook output lost %s: %s", want, truncateForLog(out))
+		}
 	}
 }
 

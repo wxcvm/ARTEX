@@ -217,6 +217,23 @@ VALUES($1,$2,0,'quota_exhausted','balance exhausted',$3,$4,$3)`, task.ID, llmPro
 	if findingID, err = d.AddFinding(task.ID, nodeID, vulnclass, "archive finding", SeverityCritical, "summary", "evidence", "worker", []int64{assetID}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := d.Exec(`INSERT INTO task_dreamer_state(task_id,enabled,passes_today,input_tokens,output_tokens,cursor_id,lease_token,lease_until)
+VALUES ($1,true,3,17,23,9007199254740993,'expired-fixture',now()-interval '1 hour')`, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`INSERT INTO task_dreamer_activity(task_id,activity_id) VALUES ($1,9007199254740993)`, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`INSERT INTO task_dreamer_batches(task_id,input_hash,payload,record_ids)
+VALUES ($1,repeat('a',64),'{"proposals":[{"text":"preserved note"}]}',ARRAY[9007199254740995])`, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	findingKey := fmt.Sprint(findingID)
+	fixtureReview := RemediationTransition{Action: "review", Actor: "archive-test", Note: "archive fixture review"}
+	fixtureReview.ExpectedVersion = remediationVersion(0)
+	if _, err := d.TransitionFindingRemediation(t.Context(), findingKey, fixtureReview); err != nil {
+		t.Fatalf("create remediation fixture: %v", err)
+	}
 	archive, err := d.QueueTaskArchive(task.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -232,8 +249,7 @@ VALUES($1,$2,0,'quota_exhausted','balance exhausted',$3,$4,$3)`, task.ID, llmPro
 	if err != nil || claimed == nil || claimed.ID != archive.ID || claimed.State != Archiving {
 		t.Fatalf("claim = %+v, %v", claimed, err)
 	}
-	change := RemediationTransition{Action: "note", Note: "archive read-only probe"}
-	findingKey := fmt.Sprint(findingID)
+	change := RemediationTransition{Action: "update_plan", Actor: "archive-test", Note: "archive read-only probe", Plan: "probe read-only archive guard"}
 	change.ExpectedVersion = remediationVersion(1)
 	if _, err := d.TransitionFindingRemediation(t.Context(), findingKey, change); !errors.Is(err, ErrRemediationReadOnly) {
 		t.Fatalf("queued archive allowed remediation writes: %v", err)
@@ -255,11 +271,44 @@ VALUES($1,$2,0,'quota_exhausted','balance exhausted',$3,$4,$3)`, task.ID, llmPro
 	if snapshot.DataCounts["assets"] != 1 || snapshot.DataCounts["exploration_nodes"] < 2 {
 		t.Fatalf("unexpected snapshot counts: %#v", snapshot.DataCounts)
 	}
+	dreamerTables := []string{"task_dreamer_state", "task_dreamer_activity", "task_dreamer_batches"}
+	for _, table := range dreamerTables {
+		if snapshot.DataCounts[table] != 1 || rawRowCount(snapshot.Tables[table]) != 1 {
+			t.Errorf("missing archive data for %s", table)
+		}
+	}
+	if bytes.Contains(snapshot.Tables["task_dreamer_state"], []byte("expired-fixture")) {
+		t.Fatal("archive retained a lease")
+	}
+	if _, err := d.Exec(`UPDATE task_dreamer_state SET input_tokens=18 WHERE task_id=$1`, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.CompleteTaskArchive(archive.ID, snapshot, "/tmp/test-task.tar.zst", "abc", 100, 50); !errors.Is(err, ErrTaskArchiveState) {
+		t.Fatal("compacted a stale archive", err)
+	}
+	llmRecords.Reset()
+	snapshot, err = d.SnapshotTaskArchiveWithLLMRecords(task.ID, &llmRecords)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := d.CompleteTaskArchive(archive.ID, snapshot, "/tmp/test-task.tar.zst", "abc", 100, 50); err != nil {
 		t.Fatal(err)
 	}
 	if live, err := d.GetTask(task.ID); err != nil || live != nil {
 		t.Fatalf("archived task must be hidden, got %+v, %v", live, err)
+	}
+	for _, table := range dreamerTables {
+		var n int
+		if err := d.QueryRow("SELECT count(*) FROM "+table+" WHERE task_id=$1", task.ID).Scan(&n); err != nil || n != 0 {
+			t.Errorf("%s retained %d rows after compaction: %v", table, n, err)
+		}
+	}
+	late := DreamerClaim{TaskID: task.ID, Token: "expired-fixture", InputTokens: 7, OutputTokens: 9}
+	if err := d.FinishDreamerAttempt(t.Context(), late, "canceled"); err != nil {
+		t.Error("usage after archive", err)
+	}
+	if err := d.FinishDreamerAttempt(t.Context(), late, "commit_unknown"); err == nil {
+		t.Error("ambiguous commit charged twice")
 	}
 	var nodes, assets, usage int
 	if err := d.QueryRow(`SELECT count(*) FROM exploration_nodes WHERE exploration_id=$1`, task.ExplorationID).Scan(&nodes); err != nil {
@@ -296,6 +345,18 @@ VALUES($1,$2,0,'quota_exhausted','balance exhausted',$3,$4,$3)`, task.ID, llmPro
 	if err != nil || claimed == nil || claimed.State != Restoring {
 		t.Fatalf("restore claim = %+v, %v", claimed, err)
 	}
+	activityRows := snapshot.Tables["task_dreamer_activity"]
+	delete(snapshot.Tables, "task_dreamer_activity")
+	for _, dropCount := range []bool{false, true} {
+		if dropCount {
+			delete(snapshot.DataCounts, "task_dreamer_activity")
+		}
+		if _, err := d.RestoreTaskArchiveWithLLMRecords(archive.ID, snapshot, 0, bytes.NewReader(llmRecords.Bytes())); !errors.Is(err, ErrTaskArchiveFormatMismatch) {
+			t.Fatalf("incomplete Dreamer archive (missing count=%v): %v", dropCount, err)
+		}
+	}
+	snapshot.DataCounts["task_dreamer_activity"] = 1
+	snapshot.Tables["task_dreamer_activity"] = activityRows
 	warnings, err := d.RestoreTaskArchiveWithLLMRecords(
 		archive.ID, snapshot, int64((10 * time.Minute).Seconds()), bytes.NewReader(llmRecords.Bytes()),
 	)
@@ -318,6 +379,14 @@ VALUES($1,$2,0,'quota_exhausted','balance exhausted',$3,$4,$3)`, task.ID, llmPro
 	if live.Name != "cold task" || !live.Paused {
 		t.Fatalf("restored task metadata mismatch: %+v", live)
 	}
+	var restored int
+	if err := d.QueryRow(`SELECT count(*) FROM task_dreamer_state s
+JOIN task_dreamer_activity a USING(task_id) JOIN task_dreamer_batches b USING(task_id)
+WHERE s.task_id=$1 AND s.enabled AND s.passes_today=3 AND s.input_tokens=25 AND s.output_tokens=32
+AND s.cursor_id=9007199254740993 AND a.activity_id=9007199254740993 AND s.lease_token='' AND s.lease_until IS NULL
+AND b.payload->'proposals'->0->>'text'='preserved note' AND b.record_ids[1]=9007199254740995`, task.ID).Scan(&restored); err != nil || restored != 1 {
+		t.Fatalf("restored Dreamer data mismatch: %d, %v", restored, err)
+	}
 	assertFactCaptureFixture(t, d, legacyFactID, repairedFactCaptureFixture, 1)
 	assertFactCaptureFixture(t, d, strayFactID, repairedStrayFactCaptureFixture, 1)
 	digest, err := store.GetNode(staleDigestID)
@@ -336,10 +405,10 @@ VALUES($1,$2,0,'quota_exhausted','balance exhausted',$3,$4,$3)`, task.ID, llmPro
 	if nodes < 2 || assets != 1 || usage != 1 {
 		t.Fatalf("restore incomplete nodes=%d assets=%d usage=%d", nodes, assets, usage)
 	}
-	restored, err := d.GetFindingRemediation(t.Context(), findingKey, 0)
-	if err != nil || restored.Item.Stage != remediationFix || restored.Item.Version != 1 ||
-		len(restored.Events) != 1 || restored.Events[0].Note != change.Note {
-		t.Fatalf("restored remediation: %+v (%v)", restored, err)
+	restoredRemediation, err := d.GetFindingRemediation(t.Context(), findingKey, 0)
+	if err != nil || restoredRemediation.Item.Stage != remediationFix || restoredRemediation.Item.Version != 1 ||
+		len(restoredRemediation.Events) != 1 || restoredRemediation.Events[0].Note != fixtureReview.Note {
+		t.Fatalf("restored remediation: %+v (%v)", restoredRemediation, err)
 	}
 	var restoredRawRequest, restoredRawResponse string
 	if err := d.QueryRow(`SELECT COALESCE(raw_request,''),COALESCE(raw_response,'') FROM llm_records WHERE task_id=$1`, fmt.Sprint(task.ID)).

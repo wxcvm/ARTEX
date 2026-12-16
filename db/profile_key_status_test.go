@@ -9,6 +9,8 @@ import (
 )
 
 func TestModelKeyDiagnosticsCounts(t *testing.T) {
+	prevBox := activeSecretBox.Swap(nil)
+	t.Cleanup(func() { activeSecretBox.Store(prevBox) })
 	const secret = "test-credential-never-returned"
 	key := strings.Repeat("11", 32)
 	t.Setenv(profileSecretEnv, key)
@@ -61,6 +63,10 @@ func TestModelKeyDiagnosticsCounts(t *testing.T) {
 
 func TestModelKeyDiagnosticsPostgres(t *testing.T) {
 	t.Setenv(profileSecretEnv, strings.Repeat("33", 32))
+	_, legacyCipher, err := encodeProfileSecret("fixture-secret-not-real")
+	if err != nil {
+		t.Fatal(err)
+	}
 	d, err := Open(testDSN(t))
 	if err != nil {
 		t.Skipf("postgres unavailable: %v", err)
@@ -80,7 +86,7 @@ func TestModelKeyDiagnosticsPostgres(t *testing.T) {
 		}
 		return
 	}
-	_, original := readStorage()
+	original, _ := readStorage()
 	check := func(storage, integrity string) {
 		t.Helper()
 		s, err := d.ModelKeyDiagnostics(t.Context())
@@ -102,16 +108,16 @@ func TestModelKeyDiagnosticsPostgres(t *testing.T) {
 		t.Fatal("fixture profile missing")
 	}
 	check("encrypted_only", "verified")
-	if plain, encrypted := readStorage(); plain != "" || encrypted != original {
+	if plain, encrypted := readStorage(); plain != original || encrypted != "" {
 		t.Fatal("diagnostics changed the encrypted row")
 	}
-	if _, err := d.Exec("UPDATE llm_profiles SET api_key=$1 WHERE id=$2", secret, id); err != nil {
+	if _, err := d.Exec("UPDATE llm_profiles SET api_key=$1, api_key_ciphertext=$2 WHERE id=$3", secret, legacyCipher, id); err != nil {
 		t.Fatal(err)
 	}
 	check("mixed", "verified")
 	t.Setenv(profileSecretEnv, "")
 	check("mixed", "unchecked")
-	if plain, encrypted := readStorage(); plain != secret || encrypted != original {
+	if plain, encrypted := readStorage(); plain != secret || encrypted != legacyCipher {
 		t.Fatal("diagnostics changed the mixed row")
 	}
 }

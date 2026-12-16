@@ -273,9 +273,12 @@ func nvdToRecord(c struct {
 		return cveRecord{}, false
 	}
 
-	// 日期：NVD 给的是 "02/01/2023 01:15:08"（美式），转成 2023-02-01
+	// 日期：NVD 旧接口给 "02/01/2023 01:15:08"（美式），API 2.0 给
+	// "2023-02-01T01:15:08.000"，两种都转成 2023-02-01。
 	published := ""
 	if t, err := time.Parse("01/02/2006 15:04:05", c.Published); err == nil {
+		published = t.Format("2006-01-02")
+	} else if t, err := parseIntelTime(c.Published); err == nil {
 		published = t.Format("2006-01-02")
 	}
 
@@ -346,11 +349,19 @@ func upsertCVE(ctx context.Context, db *sql.DB, r cveRecord) error {
 		return err
 	}
 	defer tx.Rollback()
+	if err := upsertCVETx(ctx, tx, r); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
 
+// upsertCVETx writes one CVE and keeps its external-content FTS5 row in sync.
+// The caller owns the transaction so local feed imports can be atomic.
+func upsertCVETx(ctx context.Context, tx *sql.Tx, r cveRecord) error {
 	// 查旧的 rowid + 旧值（用于删 FTS）
 	var oldRowid sql.NullInt64
 	var oldID, oldVendor, oldProducts, oldDesc sql.NullString
-	err = tx.QueryRowContext(ctx,
+	err := tx.QueryRowContext(ctx,
 		`SELECT rowid, id, vendor, products, desc FROM cve WHERE id = ?`, r.id).
 		Scan(&oldRowid, &oldID, &oldVendor, &oldProducts, &oldDesc)
 	if err != nil && err != sql.ErrNoRows {
@@ -383,7 +394,7 @@ func upsertCVE(ctx context.Context, db *sql.DB, r cveRecord) error {
 		return err
 	}
 
-	return tx.Commit()
+	return nil
 }
 
 func min(a, b int) int {

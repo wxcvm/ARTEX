@@ -138,7 +138,7 @@ func TestHealthReportsIsolation(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	s.health(w, httptest.NewRequest("GET", "/api/health", nil))
-	if got := strings.TrimSpace(w.Body.String()); got != `{"ok":true,"service":"artex"}` {
+	if got := strings.TrimSpace(w.Body.String()); got != `{"ok":true}` {
 		t.Fatalf("no token: %s, want no isolation status", got)
 	}
 

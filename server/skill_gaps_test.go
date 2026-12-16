@@ -95,9 +95,18 @@ INSERT INTO skill_usage(skill,agent_key,task_id,found) VALUES
 	if _, ok := bySkill["rsi-test-known"]; ok {
 		t.Fatal("a hit-only skill must not appear in the miss report")
 	}
+	// Other suites in this shared test database may leave usage rows behind.
+	// Assert ordering among this fixture and against any globally higher row.
+	pos := map[string]int{}
+	for i, g := range out.Gaps {
+		pos[g.Skill] = i
+	}
+	if pos["rsi-test-graphql"] >= pos["rsi-test-cloud"] {
+		t.Fatalf("ordering: graphql=%d cloud=%d, want graphql first (higher misses)", pos["rsi-test-graphql"], pos["rsi-test-cloud"])
+	}
 	first := out.Gaps[0].Skill
-	if first != "rsi-test-graphql" {
-		t.Fatalf("ordering: first=%q want rsi-test-graphql (highest misses)", first)
+	if first != "rsi-test-graphql" && out.Gaps[0].Misses <= bySkill["rsi-test-graphql"].misses {
+		t.Fatalf("ordering: first=%q misses=%d, want rsi-test-graphql or a higher-miss row", first, out.Gaps[0].Misses)
 	}
 
 	rec = get("/api/skill-gaps?limit=1")
@@ -112,8 +121,8 @@ INSERT INTO skill_usage(skill,agent_key,task_id,found) VALUES
 	if err := json.Unmarshal(rec.Body.Bytes(), &limited); err != nil {
 		t.Fatal(err)
 	}
-	if len(limited.Gaps) != 1 || limited.Gaps[0].Skill != "rsi-test-graphql" {
-		t.Fatalf("limit=1 returned %+v", limited.Gaps)
+	if len(limited.Gaps) != 1 || limited.Gaps[0].Skill != first {
+		t.Fatalf("limit=1 returned %+v, want the top row %q", limited.Gaps, first)
 	}
 	if rec := get("/api/skill-gaps?limit=abc"); rec.Code != http.StatusBadRequest {
 		t.Fatalf("bad limit status=%d want 400", rec.Code)

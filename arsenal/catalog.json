@@ -299,6 +299,23 @@
         "ref": "sqlmap"
       },
       "risk": "high",
+      "covers": [
+        "SQL injection detection",
+        "database enumeration and data extraction",
+        "OS command execution through SQL injection"
+      ],
+      "requires": [
+        "injectable HTTP request parameter",
+        "reachable database-backed endpoint"
+      ],
+      "observables": [
+        "repeated boolean or time-based response differences",
+        "SQL error messages or WAF alerts"
+      ],
+      "falsifiers": [
+        "parameterized queries eliminate injection",
+        "responses unchanged across repeated probes"
+      ],
       "usage": [
         "sqlmap -u \"{{url}}\" --batch --level 3 --risk 2 --dbs"
       ]
@@ -962,6 +979,23 @@
         "ref": "mimikatz"
       },
       "risk": "high",
+      "covers": [
+        "LSASS credential dumping",
+        "Kerberos ticket extraction",
+        "DPAPI secret recovery"
+      ],
+      "requires": [
+        "privileged or elevated context on Windows",
+        "accessible LSASS process memory"
+      ],
+      "observables": [
+        "LSASS process handle access",
+        "EDR alerts for credential dumping"
+      ],
+      "falsifiers": [
+        "LSASS access is denied",
+        "no reusable credentials found in memory"
+      ],
       "usage": [
         "mimikatz.exe \"privilege::debug\" \"sekurlsa::logonpasswords\" \"exit\""
       ]
@@ -1087,6 +1121,22 @@
         "kind": "external",
         "ref": "hashcat -m 1000"
       },
+      "covers": [
+        "offline password hash cracking",
+        "GPU-accelerated dictionary and mask attacks"
+      ],
+      "requires": [
+        "captured password hash",
+        "hash mode matching the target algorithm"
+      ],
+      "observables": [
+        "GPU compute utilization",
+        "potfile updates for recovered hashes"
+      ],
+      "falsifiers": [
+        "hash mode mismatch prevents parsing",
+        "wordlist and mask budget exhausted without recovery"
+      ],
       "usage": [
         "hashcat -m {{mode}} {{hashfile}} {{wordlist}} -r rules/best64.rule"
       ]
@@ -1708,6 +1758,22 @@
         "ref": "chisel"
       },
       "risk": "medium",
+      "covers": [
+        "TCP tunneling over HTTP or WebSocket",
+        "SOCKS5 proxy establishment"
+      ],
+      "requires": [
+        "reachable operator listener",
+        "execution on the tunnel endpoint"
+      ],
+      "observables": [
+        "long-lived HTTP or WebSocket sessions",
+        "periodic tunnel traffic"
+      ],
+      "falsifiers": [
+        "listener unreachable from the target",
+        "egress filtering blocks the tunnel protocol"
+      ],
       "usage": [
         "chisel client https://{{lhost}}:{{lport}} R:socks"
       ]
@@ -1988,6 +2054,23 @@
         "ref": "httpx"
       },
       "risk": "medium",
+      "covers": [
+        "HTTP service liveness probing",
+        "web technology fingerprinting",
+        "HTTP status and title discovery"
+      ],
+      "requires": [
+        "candidate hosts or URLs",
+        "HTTP egress to the target"
+      ],
+      "observables": [
+        "HTTP requests to probed paths",
+        "probe cadence in web server logs"
+      ],
+      "falsifiers": [
+        "connections time out across all candidates",
+        "edge filtering blocks all probe responses"
+      ],
       "usage": [
         "httpx -l {{hosts}} -title -tech-detect -status-code -o {{out}}/http.txt"
       ]

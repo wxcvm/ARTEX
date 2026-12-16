@@ -103,12 +103,26 @@ func severityKey(value string) string {
 	return "unknown"
 }
 
-// Markdown renders the report.
+// Markdown renders the report in English (the historical default).
 func Markdown(in Input) string {
+	return markdown(in, "en")
+}
+
+// MarkdownLocalized renders the task report with localized fixed headings.
+// Evidence bodies, finding titles and custom report text are never translated.
+func MarkdownLocalized(in Input, locale string) string {
+	if locale != "zh-CN" && locale != "zh-TW" {
+		return Markdown(in)
+	}
+	return markdown(in, locale)
+}
+
+func markdown(in Input, locale string) string {
+	tr := func(zh, en string) string { return reportText(locale, zh, en) }
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Penetration Test Report — %s\n\n", nz(in.Title, "Unnamed task"))
-	fmt.Fprintf(&b, "- **Task goal**: %s\n", nz(in.Goal, "(unspecified)"))
-	fmt.Fprintf(&b, "- **Generated at**: %s\n\n", in.GeneratedAt.Format("2006-01-02 15:04:05"))
+	fmt.Fprintf(&b, tr("# 安全测试报告 — %s\n\n", "# Penetration Test Report — %s\n\n"), nz(in.Title, tr("未命名任务", "Unnamed task")))
+	fmt.Fprintf(&b, tr("- **任务目标**: %s\n", "- **Task goal**: %s\n"), nz(in.Goal, tr("（未指定）", "(unspecified)")))
+	fmt.Fprintf(&b, tr("- **生成时间**: %s\n\n", "- **Generated at**: %s\n\n"), in.GeneratedAt.Format("2006-01-02 15:04:05"))
 
 	// A finding triaged as false positive, duplicate or ignored is not a
 	// vulnerability of this task (the same rule as findings_total and goal
@@ -121,7 +135,9 @@ func Markdown(in Input) string {
 		v.NodeID = n.ID
 		v.Q = qualityFromRows(n.ID, in.Quality)
 		status := v.Status
-		if row, ok := in.Quality[n.ID]; ok && strings.TrimSpace(status) == "" {
+		// getReport reads the standalone rows after the nodes. A triage edit
+		// between those reads leaves the node snapshot's status out of date.
+		if row, ok := in.Quality[n.ID]; ok && strings.TrimSpace(row.Status) != "" {
 			status = row.Status
 		}
 		if db.FindingStatusInvalidatesGoal(status) {
@@ -133,12 +149,12 @@ func Markdown(in Input) string {
 	}
 
 	// summary
-	fmt.Fprintf(&b, "## Summary\n\n")
-	fmt.Fprintf(&b, "- Confirmed findings: **%d**\n", len(fs))
+	fmt.Fprintf(&b, "%s\n\n", tr("## 摘要", "## Summary"))
+	fmt.Fprintf(&b, tr("- 已确认发现: **%d**\n", "- Confirmed findings: **%d**\n"), len(fs))
 	if excluded > 0 {
-		fmt.Fprintf(&b, "- Left out after triage (false positive, duplicate or ignored): %d\n", excluded)
+		fmt.Fprintf(&b, tr("- 经分诊排除（误报、重复或忽略）: %d\n", "- Left out after triage (false positive, duplicate or ignored): %d\n"), excluded)
 	}
-	fmt.Fprintf(&b, "- Assets: ")
+	fmt.Fprintf(&b, "%s", tr("- 资产: ", "- Assets: "))
 	var types []string
 	for t := range in.AssetCounts {
 		types = append(types, t)
@@ -155,13 +171,13 @@ func Markdown(in Input) string {
 	writeReportToolUsage(&b, in.ToolUsage, in.ToolUsageUnavailable, "en")
 
 	// findings
-	fmt.Fprintf(&b, "## Findings\n\n")
+	fmt.Fprintf(&b, "%s\n\n", tr("## 漏洞发现", "## Findings"))
 	if len(fs) == 0 {
-		b.WriteString("_No vulnerabilities confirmed this time._\n\n")
+		b.WriteString(tr("_本次未确认漏洞。_\n\n", "_No vulnerabilities confirmed this time._\n\n"))
 	} else {
 		sort.SliceStable(fs, func(i, j int) bool { return severityRank(fs[i].Severity) < severityRank(fs[j].Severity) })
 		for i, f := range fs {
-			fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, strings.ToUpper(nz(f.Severity, "info")), nz(f.Name, nz(f.VulnClass, "Uncategorized")))
+			fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, strings.ToUpper(nz(f.Severity, "info")), nz(f.Name, nz(f.VulnClass, tr("未分类", "Uncategorized"))))
 			fmt.Fprintf(&b, "%s\n\n", nz(f.Summary, ""))
 			b.WriteString(qualityBullets(f.Q, true)) // honest proof strength, including its gaps
 			if f.PoC != "" {
@@ -180,7 +196,7 @@ func Markdown(in Input) string {
 	}
 
 	if len(in.Traffic) > 0 {
-		b.WriteString("## Related Traffic Evidence\n\n")
+		b.WriteString(tr("## 关联流量证据\n\n", "## Related Traffic Evidence\n\n"))
 		for _, n := range in.Findings {
 			if !included[n.ID] {
 				continue
@@ -189,14 +205,14 @@ func Markdown(in Input) string {
 			if ft == nil || len(ft.Bindings) == 0 {
 				continue
 			}
-			fmt.Fprintf(&b, "### Finding #%d\n\n", n.ID)
+			fmt.Fprintf(&b, tr("### 发现 #%d\n\n", "### Finding #%d\n\n"), n.ID)
 			for _, binding := range ft.Bindings {
-				line := fmt.Sprintf("- binding #%d", binding.ID)
+				line := fmt.Sprintf(tr("- 绑定 #%d", "- binding #%d"), binding.ID)
 				if binding.Role != "" {
 					line += " (" + binding.Role + ")"
 				}
 				if binding.Snapshot.SourceTrafficID != "" {
-					line += " traffic " + binding.Snapshot.SourceTrafficID
+					line += tr(" 流量 ", " traffic ") + binding.Snapshot.SourceTrafficID
 				}
 				if binding.Note != "" {
 					line += ": " + binding.Note
@@ -208,14 +224,14 @@ func Markdown(in Input) string {
 	}
 
 	if c := in.Coverage; c != nil {
-		fmt.Fprintf(&b, "## Coverage gaps\n\n")
+		fmt.Fprintf(&b, "%s\n\n", tr("## 覆盖缺口", "## Coverage gaps"))
 		if c.Completeness != nil {
-			fmt.Fprintf(&b, "- **Completeness**: %s. %s\n", c.Completeness.State, c.Completeness.Caveat)
+			fmt.Fprintf(&b, tr("- **完整性**: %s. %s\n", "- **Completeness**: %s. %s\n"), c.Completeness.State, c.Completeness.Caveat)
 		}
-		fmt.Fprintf(&b, "- Ledger entries: %d, open gaps: %d\n", len(c.Entries), len(c.Gaps))
+		fmt.Fprintf(&b, tr("- 台账条目: %d，未关闭缺口: %d\n", "- Ledger entries: %d, open gaps: %d\n"), len(c.Entries), len(c.Gaps))
 		for i, g := range c.Gaps {
 			if i == reportMaxGaps {
-				fmt.Fprintf(&b, "- and %d more (see the coverage API)\n", len(c.Gaps)-reportMaxGaps)
+				fmt.Fprintf(&b, tr("- 另有 %d 项（见覆盖 API）\n", "- and %d more (see the coverage API)\n"), len(c.Gaps)-reportMaxGaps)
 				break
 			}
 			fmt.Fprintf(&b, "- %s\n", g)

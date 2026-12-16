@@ -10,7 +10,7 @@ import (
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/mcphttp"
-	"github.com/Autumn-27/artex/mcpx"
+	"github.com/Autumn-27/norma/mcp"
 	actool "github.com/Autumn-27/norma/tool"
 )
 
@@ -29,17 +29,7 @@ func connectMCP(ctx context.Context, m *db.MCPServer, priv ExecPrivilege) (mcpCl
 	}
 	switch m.Transport {
 	case "stdio":
-		if m.Command == "" {
-			return nil, fmt.Errorf("stdio transport is missing a command")
-		}
-		// The stdio command runs as the executor identity (see execpriv.go).
-		command, args, err := execDropCommand(priv, m.Command, jsonStrSlice(m.Args))
-		if err != nil {
-			return nil, err
-		}
-		// The drop shim rebuilds the environment from the allowlist; the configured
-		// variables of the server are named so it keeps them.
-		return mcpx.NewStdio(ctx, m.Name, command, withExecKeep(priv, jsonStrMap(m.Env)), args...)
+		return connectLocalStdioMCP(ctx, m, priv)
 	case "http":
 		if m.URL == "" {
 			return nil, fmt.Errorf("http transport is missing a URL")
@@ -122,6 +112,33 @@ func connectMCPWithRetry(ctx context.Context, m *db.MCPServer, privs ...ExecPriv
 	return nil, lastErr
 }
 
+// connectPreparedSharedBrowserMCP is the sole exception to the required-mode
+// panel stdio ban. It accepts only the seeded Playwright MCP after its arguments
+// have been rewritten to an authenticated loopback CDP endpoint by
+// prepareSharedBrowserMCP. Browser calls are still wrapped by sharedBrowserTool,
+// which applies task-scope checks and the shared-browser operator gate.
+func connectPreparedSharedBrowserMCP(ctx context.Context, m *db.MCPServer, priv ExecPrivilege) (mcpClient, error) {
+	if !isPreparedSharedBrowserMCP(m) {
+		return nil, fmt.Errorf("refusing to start a panel shared-browser MCP without its authenticated loopback CDP endpoint")
+	}
+	return connectLocalStdioMCP(ctx, m, priv)
+}
+
+// connectLocalStdioMCP starts an explicitly selected stdio MCP under the
+// configured executor identity. Ordinary calls reach this only outside
+// required sandbox mode; the prepared shared-browser path is separately
+// allowlisted above.
+func connectLocalStdioMCP(ctx context.Context, m *db.MCPServer, priv ExecPrivilege) (mcpClient, error) {
+	if m == nil || m.Command == "" {
+		return nil, fmt.Errorf("stdio transport is missing a command")
+	}
+	command, args, err := execDropCommand(priv, m.Command, jsonStrSlice(m.Args))
+	if err != nil {
+		return nil, err
+	}
+	return mcp.NewStdioClient(ctx, m.Name, command, withExecKeep(priv, jsonStrMap(m.Env)), args...)
+}
+
 // discoverAndCacheMCP connects to one MCP, lists its tools, and persists the tool
 // names to mcp_tools_cache so the UI shows them without a live connection.
 func (s *Server) discoverAndCacheMCP(ctx context.Context, m *db.MCPServer) error {
@@ -166,7 +183,7 @@ func (s *Server) discoverEmptyMCPsOnStartup() {
 		return
 	}
 	for _, m := range servers {
-		if !m.Enabled || len(m.Tools) > 0 {
+		if !m.Enabled || len(m.Tools) > 0 || sandboxBlocksStdioMCP(m) {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(s.ctx, 90*time.Second)

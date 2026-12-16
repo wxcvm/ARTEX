@@ -87,26 +87,24 @@ func TestCoverageReadFailureKeepsToolsAndWritesAutoScope(t *testing.T) {
 		t.Fatal("list_untested_assets dropped from the planner when the coverage read failed")
 	}
 
-	keptOff := fmt.Sprintf("off-%d.invalid", time.Now().UnixNano())
-	if _, err := live.AddAgentScope(task.ID, "root_domain", keptOff, "test", "agent"); err != nil {
+	base := fmt.Sprintf("coverage-%d.invalid", time.Now().UnixNano())
+	if _, err := live.AddAgentScope(task.ID, "root_domain", base, "test", "agent"); err != nil {
 		t.Fatal(err)
 	}
-	writeIntentAutoScope(live, task.ID, []*db.Asset{{Type: "root_domain", Domain: keptOff}}, false)
-	wrote := fmt.Sprintf("outage-%d.invalid", time.Now().UnixNano())
-	if _, err := live.AddAgentScope(task.ID, "root_domain", wrote, "test", "agent"); err != nil {
-		t.Fatal(err)
-	}
-	writeIntentAutoScope(live, task.ID, []*db.Asset{{Type: "root_domain", Domain: wrote}}, coverageOn(broken.Assets(), task.ID))
+	keptOff := "off-" + base
+	writeIntentAutoScope(live, task.ID, []*db.Asset{{Type: "subdomain", Domain: keptOff}}, false)
+	wrote := "outage." + base // a child of the approved root baseline
+	writeIntentAutoScope(live, task.ID, []*db.Asset{{Type: "subdomain", Domain: wrote}}, coverageOn(broken.Assets(), task.ID))
 	scope, err := live.ListTaskScope(task.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var sawKept, sawWrote bool
 	for _, row := range scope {
-		if row.Domain == keptOff {
+		if row.Domain == keptOff && row.Source == "auto" {
 			sawKept = true
 		}
-		if row.Domain == wrote {
+		if row.Domain == wrote && row.Source == "auto" {
 			sawWrote = true
 		}
 	}

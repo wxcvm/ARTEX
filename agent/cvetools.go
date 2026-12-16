@@ -143,6 +143,50 @@ func (t *ToolSet) cveSearch() actool.CoreTool {
 		})
 }
 
+// cveMatch checks package/ecosystem/version applicability against the local OSV
+// ranges plus CISA KEV / FIRST EPSS enrichment. It only ever returns candidate,
+// unknown or not_affected, and is strictly read-only: it does not create or
+// confirm findings, assets, proofs or any other task state.
+func (t *ToolSet) cveMatch() actool.CoreTool {
+	return readTool("cve_match",
+		"Read-only package applicability check against local OSV affected ranges, enriched with CISA KEV known-exploited status and FIRST EPSS score/percentile. "+
+			"Provide package, ecosystem and (when known) the installed version. "+
+			"Returns matches with status candidate, unknown or not_affected. A candidate only means a version falls inside an affected range (or KEV lists it while the installed version is unknown); "+
+			"it never confirms a finding and makes no changes to findings, assets, proofs or the database.",
+		obj(map[string]any{
+			"package":   str("package name, e.g. 'lodash', 'requests', 'log4j-core'"),
+			"ecosystem": str("package ecosystem, e.g. 'npm', 'PyPI', 'Maven', 'Go', 'crates.io'"),
+			"version":   str("optional installed version, e.g. '4.17.20'; omit if unknown (KEV may still return candidate)"),
+		}, "package", "ecosystem"),
+		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
+			if CVE == nil {
+				return actool.Errorf("本部署未附带 CVE 语料（redteam/cve.db 不存在），cve_match 不可用"), nil
+			}
+			var a struct {
+				Package   string `json:"package"`
+				Ecosystem string `json:"ecosystem"`
+				Version   string `json:"version"`
+			}
+			if err := json.Unmarshal(in, &a); err != nil {
+				return actool.Errorf("cve_match: " + err.Error()), nil
+			}
+			matches, err := CVE.MatchIntel(kb.IntelMatchRequest{
+				Package: a.Package, Ecosystem: a.Ecosystem, Version: a.Version,
+			})
+			if err != nil {
+				return actool.Errorf("cve_match: " + err.Error()), nil
+			}
+			return jsonResult(map[string]any{
+				"package":   strings.TrimSpace(a.Package),
+				"ecosystem": strings.TrimSpace(a.Ecosystem),
+				"version":   strings.TrimSpace(a.Version),
+				"count":     len(matches),
+				"matches":   matches,
+				"note":      "candidate/unknown/not_affected only; feed matches never confirm a finding or prove exploitability",
+			})
+		})
+}
+
 func orDash(s string) string {
 	if strings.TrimSpace(s) == "" {
 		return "—"

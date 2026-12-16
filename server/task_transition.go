@@ -26,6 +26,18 @@ func (m *Manager) lockTaskTransition(id string) func() {
 // only after a successful commit: a DB failure must not kill a healthy run.
 // commit must synchronously persist AND mirror Paused on the live Task.
 func (e *Engine) pauseTaskWithCommit(t *Task, cause error, commit func() error) error {
+	return e.pauseTaskTransition(t, cause, commit, false)
+}
+
+// pauseTaskWithCommitCancelFirst is the operator-facing pause transition: once
+// admission is won, in-flight work is cancelled before persistence so a worker
+// stops promptly even when the manager lock is busy. Settlement conflicts are
+// still rejected before anything is cancelled.
+func (e *Engine) pauseTaskWithCommitCancelFirst(t *Task, cause error, commit func() error) error {
+	return e.pauseTaskTransition(t, cause, commit, true)
+}
+
+func (e *Engine) pauseTaskTransition(t *Task, cause error, commit func() error, cancelFirst bool) error {
 	t.transitionMu.Lock()
 	defer t.transitionMu.Unlock()
 	e.deleteMu.RLock()
@@ -40,6 +52,11 @@ func (e *Engine) pauseTaskWithCommit(t *Task, cause error, commit func() error) 
 	previous := e.IsPaused(t.ID)
 	e.paused.Store(t.ID, true)
 	e.deleteMu.RUnlock()
+	if cancelFirst {
+		// Stop in-flight execution as soon as admission is won. Persistence may
+		// block on the manager lock; cancellation must not wait behind it.
+		e.cancelExec(t.ID, cause)
+	}
 	if err := commit(); err != nil {
 		// A concurrent delete owns its own barrier; compensation must not clear it.
 		e.deleteMu.RLock()
@@ -50,6 +67,8 @@ func (e *Engine) pauseTaskWithCommit(t *Task, cause error, commit func() error) 
 		e.deleteMu.RUnlock()
 		return err
 	}
-	e.cancelExec(t.ID, cause)
+	if !cancelFirst {
+		e.cancelExec(t.ID, cause)
+	}
 	return nil
 }

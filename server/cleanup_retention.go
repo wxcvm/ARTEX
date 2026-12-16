@@ -30,14 +30,14 @@ import (
 // 不会让已完成任务报的漏洞失去凭证 —— 这一点和 deleteAllTraffic 的口径一致。
 
 const (
-	settingTrafficRetentionDays = "traffic.retention_days"
+	settingTaskTrafficRetentionDays = "traffic.task_dir_retention_days"
 
 	// 默认 0 = 不自动清。部署者要自己去「垃圾清理」或在这里设天数才会启用。
 	defaultTrafficRetentionDays = 0
 
 	// 每 6 小时看一次。这个频率对「几天前的东西该清了」足够了，也不至于
 	// 每次扫目录给磁盘添负担。
-	trafficRetentionInterval = 6 * time.Hour
+	taskTrafficRetentionInterval = 6 * time.Hour
 )
 
 // trafficRetentionDays 读保留天数。读不到 / 非法 / 负数一律回落默认（关闭）。
@@ -45,7 +45,7 @@ func (m *Manager) trafficRetentionDays() int {
 	if m == nil || m.pg == nil {
 		return defaultTrafficRetentionDays
 	}
-	v, ok, err := m.pg.GetSetting(settingTrafficRetentionDays)
+	v, ok, err := m.pg.GetSetting(settingTaskTrafficRetentionDays)
 	if err != nil || !ok {
 		return defaultTrafficRetentionDays
 	}
@@ -61,7 +61,7 @@ func (m *Manager) SetTrafficRetentionDays(days int) error {
 	if days < 0 {
 		days = 0
 	}
-	return m.pg.SetSetting(settingTrafficRetentionDays, strconv.Itoa(days))
+	return m.pg.SetSetting(settingTaskTrafficRetentionDays, strconv.Itoa(days))
 }
 
 // startTrafficRetention 启动即清一次（历史遗留可能早就过期），之后每 6 小时。
@@ -84,7 +84,7 @@ func (m *Manager) startTrafficRetention() {
 	}
 	clean()
 	go func() {
-		t := time.NewTicker(trafficRetentionInterval)
+		t := time.NewTicker(taskTrafficRetentionInterval)
 		defer t.Stop()
 		for range t.C {
 			clean()

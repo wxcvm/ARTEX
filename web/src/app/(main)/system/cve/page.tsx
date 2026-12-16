@@ -42,6 +42,28 @@ type CveStatus = {
   hint?: string;
   /** 语料在，但连接暂时关闭（同步进行中）—— 前端据此自动重试 */
   syncing?: boolean;
+  /** 本地威胁情报源（NVD/KEV/EPSS/OSV）导入状态；空数组表示尚未导入 */
+  feeds?: CveIntelFeed[];
+  intel?: {
+    total: number;
+    ok: number;
+    error: number;
+    stale: number;
+    latest_updated_at?: string;
+    stale_after_hours: number;
+  };
+};
+
+type CveIntelFeed = {
+  source: string;
+  feed: string;
+  status: string;
+  updated_at: string;
+  imported_at: string;
+  count: number;
+  checksum?: string;
+  error?: string;
+  cursor?: string;
 };
 
 export default function CvePage() {
@@ -270,6 +292,51 @@ export default function CvePage() {
         <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
           公开 CVE（CVEProject/cvelistV5，CC0）· 本地离线检索，不联网 · 只有描述和参考链接，不含利用代码
         </p>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs" aria-label="本地威胁情报源与新鲜度">
+          <span className="text-muted-foreground">本地情报源：</span>
+          {status?.intel && status.intel.total > 0 ? (
+            <>
+              <Badge variant="secondary" className="font-normal">
+                {status.intel.ok}/{status.intel.total} 可用
+                {status.intel.stale > 0 ? ` · ${status.intel.stale} 过期` : ""}
+                {status.intel.error > 0 ? ` · ${status.intel.error} 异常` : ""}
+              </Badge>
+              {(status.feeds ?? []).map((f) => {
+                const updated = Date.parse(f.updated_at);
+                const staleByAge =
+                  Number.isFinite(updated) &&
+                  Date.now() - updated > (status.intel?.stale_after_hours ?? 168) * 3600 * 1000;
+                const bad = f.status !== "ok" && f.status !== "";
+                const cls = bad
+                  ? "border-red-500/40 text-red-600 dark:text-red-400"
+                  : staleByAge
+                    ? "border-amber-500/40 text-amber-700 dark:text-amber-400"
+                    : "border-emerald-500/40 text-emerald-700 dark:text-emerald-400";
+                const when = Number.isFinite(updated) ? new Date(updated).toISOString().slice(0, 10) : "未知日期";
+                return (
+                  <span
+                    key={`${f.feed}:${f.source}`}
+                    className={`rounded-md border px-1.5 py-0.5 font-mono text-[11px] ${cls}`}
+                    title={[
+                      `来源: ${f.source}`,
+                      `状态: ${f.status || "unknown"}`,
+                      `条目: ${f.count}`,
+                      `更新: ${f.updated_at || "未知"}`,
+                      f.checksum ? `SHA-256: ${f.checksum}` : "",
+                      f.error ? `错误: ${f.error}` : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  >
+                    {f.source} · {bad ? "异常" : staleByAge ? "过期" : "正常"} · {f.count} · {when}
+                  </span>
+                );
+              })}
+            </>
+          ) : (
+            <span className="text-muted-foreground">未导入（支持离线导入 NVD / CISA KEV / FIRST EPSS / OSV）</span>
+          )}
+        </div>
       </div>
 
       {status && !status.enabled ? (

@@ -217,7 +217,7 @@ func TestReportTemplateCustomSections(t *testing.T) {
 		}
 	}
 	prev := -1
-	for _, want := range []string{"Fixture methodology &lt;&amp;&gt;", "Method paragraph 1", "Method paragraph 2", "Fixture scope", "Scope paragraph", "任务目标", "Fixture conclusion", "Conclusion paragraph"} {
+	for _, want := range []string{"Fixture methodology &lt;&amp;&gt;", "Method paragraph 1", "Method paragraph 2", "Fixture scope", "Scope paragraph", "Task goal", "Fixture conclusion", "Conclusion paragraph"} {
 		pos := strings.Index(document, want)
 		if pos <= prev {
 			t.Fatalf("missing or out of order %q", want)

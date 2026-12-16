@@ -105,6 +105,11 @@ func (s *Server) restoreProxyPool() {
 		// 开着但没节点（异常状态），关掉避免 global_proxy 指向死地址
 		p.Enabled = false
 		_ = pg.SaveProxyPool(p)
+		if s.m.GlobalProxy() == db.ProxyPoolURL() {
+			if _, _, err := s.m.DisableForkProxyPool(); err != nil {
+				log.Printf("[proxy-pool] 无节点停用恢复全局代理失败: %v", err)
+			}
+		}
 		s.installBanHandler()
 		return
 	}
@@ -114,18 +119,22 @@ func (s *Server) restoreProxyPool() {
 		p.LastError = "启动恢复失败: " + err.Error()
 		_ = pg.SaveProxyPool(p)
 		// global_proxy 还指着本地端口，但进程没起来 → 全部请求会失败。
-		// 清掉，退回直连，至少还能用。
+		// 恢复启用前的代理（或退回直连），避免 global_proxy 指向死端口。
 		if s.m.GlobalProxy() == db.ProxyPoolURL() {
-			_ = s.m.SetGlobalProxy("")
+			if _, _, err := s.m.DisableForkProxyPool(); err != nil {
+				log.Printf("[proxy-pool] 启动恢复失败后还原全局代理出错: %v", err)
+			}
 		}
-		log.Printf("[proxy-pool] 启动恢复失败，已退回直连: %v", err)
+		log.Printf("[proxy-pool] 启动恢复失败，已还原全局代理: %v", err)
 		s.installBanHandler()
 		return
 	}
 
 	// 恢复成功：确保 global_proxy 仍指向本地端口
 	if s.m.GlobalProxy() != db.ProxyPoolURL() {
-		_ = s.m.SetGlobalProxy(db.ProxyPoolURL())
+		if _, err := s.m.EnableForkProxyPool(p); err != nil {
+			log.Printf("[proxy-pool] 启动恢复未能切回代理池: %v", err)
+		}
 	}
 	log.Printf("[proxy-pool] 已恢复，%d 个节点，当前 %s", len(p.Nodes), poolCurrentNode())
 	s.installBanHandler()

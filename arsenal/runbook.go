@@ -27,6 +27,10 @@ type Step struct {
 	Name        string      `json:"name"`
 	Tier        Tier        `json:"tier"`
 	Noise       int         `json:"noise"`
+	Covers      []string    `json:"covers,omitempty"`
+	Requires    []string    `json:"requires,omitempty"`
+	Observables []string    `json:"observables,omitempty"`
+	Falsifiers  []string    `json:"falsifiers,omitempty"`
 	Commands    []string    `json:"commands,omitempty"`
 	Missing     []string    `json:"missing,omitempty"`
 	Integration Integration `json:"integration"`
@@ -88,7 +92,10 @@ func (c *Catalog) Render(planID string, vars map[string]string) (*Runbook, error
 			}
 			step := Step{
 				Phase: ph.Key, Gate: ph.Gate, ID: it.ID, Name: it.Name,
-				Tier: it.Tier, Noise: it.Noise, Integration: it.Integration,
+				Tier: it.Tier, Noise: it.Noise,
+				Covers: it.Covers, Requires: it.Requires,
+				Observables: it.Observables, Falsifiers: it.Falsifiers,
+				Integration: it.Integration,
 			}
 			if len(it.Usage) == 0 {
 				step.Note = noCommandNote(it)
@@ -205,6 +212,18 @@ func (rb *Runbook) Markdown() string {
 		}
 		for _, st := range ph.Steps {
 			fmt.Fprintf(&b, "- [ ] **%s**（noise %d，%s，%s）\n", st.Name, st.Noise, st.Integration.Kind, st.Tier)
+			if len(st.Covers) > 0 {
+				fmt.Fprintf(&b, "  覆盖：%s\n", strings.Join(st.Covers, "；"))
+			}
+			if len(st.Requires) > 0 {
+				fmt.Fprintf(&b, "  前提：%s\n", strings.Join(st.Requires, "；"))
+			}
+			if len(st.Observables) > 0 {
+				fmt.Fprintf(&b, "  可观测信号：%s\n", strings.Join(st.Observables, "；"))
+			}
+			if len(st.Falsifiers) > 0 {
+				fmt.Fprintf(&b, "  证伪条件：%s\n", strings.Join(st.Falsifiers, "；"))
+			}
 			if len(st.Commands) > 0 {
 				b.WriteString("\n  ```bash\n")
 				for _, cmd := range st.Commands {

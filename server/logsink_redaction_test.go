@@ -12,7 +12,7 @@ import (
 func TestLogSinkRedactsBeforeFanout(t *testing.T) {
 	var terminal bytes.Buffer
 	sink := &logSinkT{cap: 10, subs: map[chan LogLine]struct{}{}, out: &terminal,
-		dbCh: make(chan dbWriteReq, 1)}
+		dbCh: make(chan LogLine, 1)}
 	ch, unsubscribe := sink.subscribe()
 	defer unsubscribe()
 	input := []byte("[llm] request failed: Authorization: Bearer synthetic-secret-123\n")
@@ -37,7 +37,7 @@ func TestLogSinkRedactsBeforeFanout(t *testing.T) {
 	}
 	select {
 	case got := <-sink.dbCh:
-		if got.ll.Text != want {
+		if got.Text != want {
 			t.Fatal("database queue received unredacted data")
 		}
 	default:

@@ -76,27 +76,27 @@ func (s *Server) registerForkRoutes(mux *apiMux) {
 	s.handleAuth(mux, "POST /api/armor/presets/{id}/apply", s.armorPresetApply)
 
 	// 出口代理与 IP 代理池控制面（候选 CRUD 已在 apiRoutes 中注册）。
-	// Upstream #545 owns GET/POST /api/proxy-pool for its candidate entries;
-	// the fork IP proxy pool's rich state lives at /api/proxy-pool/state so the
-	// two shapes never collide on the same URL.
-	s.handleAuth(mux, "GET /api/proxy-pool/state", s.proxyPoolState)
+	// Upstream owns /api/proxy-pool* for candidate entries. The fork dynamic
+	// egress pool (subscription/gateway/static, mihomo lifecycle) lives under
+	// its own /api/ip-proxy-pool/* namespace.
+	s.handleAuth(mux, "GET /api/ip-proxy-pool/state", s.proxyPoolState)
 	s.handleAuth(mux, "GET /api/egress/proxies", s.egressList)
 	s.handleAuth(mux, "POST /api/egress/proxies", s.egressCreate)
 	s.handleAuth(mux, "PUT /api/egress/proxies/{id}", s.egressUpdate)
 	s.handleAuth(mux, "DELETE /api/egress/proxies/{id}", s.egressDelete)
 	s.handleAuth(mux, "POST /api/egress/proxies/{id}/activate", s.egressActivate)
 	s.handleAuth(mux, "POST /api/settings/proxy/test", s.testEgressProxy)
-	s.handleAuth(mux, "POST /api/proxy-pool/fetch", s.proxyPoolFetch)
-	s.handleAuth(mux, "POST /api/proxy-pool/enable", s.proxyPoolEnable)
-	s.handleAuth(mux, "POST /api/proxy-pool/disable", s.proxyPoolDisable)
-	s.handleAuth(mux, "POST /api/proxy-pool/switch", s.proxyPoolSwitch)
-	s.handleAuth(mux, "POST /api/proxy-pool/test", s.proxyPoolTest)
-	s.handleAuth(mux, "POST /api/proxy-pool/autoswitch", s.proxyPoolSetAutoSwitch)
-	s.handleAuth(mux, "POST /api/proxy-pool/rotate", s.proxyPoolRotateNow)
-	s.handleAuth(mux, "POST /api/proxy-pool/gateway", s.proxyPoolSetGateway)
-	s.handleAuth(mux, "POST /api/proxy-pool/gateway/refresh", s.proxyPoolRefreshGateway)
-	s.handleAuth(mux, "POST /api/proxy-pool/gateway/rotate-sid", s.proxyPoolRotateSID)
-	s.handleAuth(mux, "POST /api/proxy-pool/static", s.proxyPoolSetStatic)
+	s.handleAuth(mux, "POST /api/ip-proxy-pool/fetch", s.proxyPoolFetch)
+	s.handleAuth(mux, "POST /api/ip-proxy-pool/enable", s.proxyPoolEnable)
+	s.handleAuth(mux, "POST /api/ip-proxy-pool/disable", s.proxyPoolDisable)
+	s.handleAuth(mux, "POST /api/ip-proxy-pool/switch", s.proxyPoolSwitch)
+	s.handleAuth(mux, "POST /api/ip-proxy-pool/test", s.proxyPoolTest)
+	s.handleAuth(mux, "POST /api/ip-proxy-pool/autoswitch", s.proxyPoolSetAutoSwitch)
+	s.handleAuth(mux, "POST /api/ip-proxy-pool/rotate", s.proxyPoolRotateNow)
+	s.handleAuth(mux, "POST /api/ip-proxy-pool/gateway", s.proxyPoolSetGateway)
+	s.handleAuth(mux, "POST /api/ip-proxy-pool/gateway/refresh", s.proxyPoolRefreshGateway)
+	s.handleAuth(mux, "POST /api/ip-proxy-pool/gateway/rotate-sid", s.proxyPoolRotateSID)
+	s.handleAuth(mux, "POST /api/ip-proxy-pool/static", s.proxyPoolSetStatic)
 
 	// VPS 台账与 SSH 探活。
 	s.handleAuth(mux, "GET /api/vps", s.pgListVPS)
@@ -117,6 +117,7 @@ func (s *Server) registerForkRoutes(mux *apiMux) {
 	// CVE 语料同步与自动同步开关。
 	s.handleAuth(mux, "GET /api/cve/status", s.cveStatus)
 	s.handleAuth(mux, "GET /api/cve/search", s.cveSearchUI)
+	s.handleAuth(mux, "POST /api/cve/match", s.cveMatch)
 	s.handleAuth(mux, "POST /api/cve/sync", s.cveSync)
 	s.handleAuth(mux, "POST /api/cve/sync/stop", s.cveSyncStop)
 	s.handleAuth(mux, "GET /api/cve/sync", s.cveSyncStatus)
@@ -136,6 +137,7 @@ func (s *Server) registerForkRoutes(mux *apiMux) {
 	s.handleAuth(mux, "GET /api/sidebar-status", s.sidebarStatusHandler)
 	s.handleAuth(mux, "GET /api/mcp/presets", s.mcpPresetsHandler)
 	s.handleAuth(mux, "GET /api/system/resources", s.systemResourcesHandler)
+	s.handleAuth(mux, "GET /api/system/readiness", s.systemReadiness)
 	s.handleAuth(mux, "GET /api/tools/nuclei-templates", s.nucleiTemplateStatsHandler)
 	s.handleAuth(mux, "DELETE /api/logs", s.clearLogs)
 	s.handleAuth(mux, "DELETE /api/intercept/history", s.interceptClearHistory)

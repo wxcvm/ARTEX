@@ -42,14 +42,17 @@ func TestForkRoutesRegistered(t *testing.T) {
 		"DELETE /api/vps/{id}", "POST /api/vps/{id}/check",
 		"GET /api/kb/status", "GET /api/kb/search", "GET /api/kb/entry",
 		"POST /api/kb/entry", "GET /api/kb/export", "POST /api/kb/import",
-		"GET /api/cve/status", "GET /api/cve/search", "POST /api/cve/sync",
+		"GET /api/cve/status", "GET /api/cve/search", "POST /api/cve/match", "POST /api/cve/sync",
 		"POST /api/cve/sync/stop", "GET /api/cve/sync", "GET /api/cve/autosync",
 		"POST /api/cve/autosync", "GET /api/maintenance/cleanup",
 		"POST /api/maintenance/cleanup", "GET /api/sidebar-status",
-		"GET /api/system/resources", "DELETE /api/logs", "DELETE /api/intercept/history",
-		"GET /api/proxy-pool/state", "POST /api/proxy-pool/fetch", "POST /api/proxy-pool/gateway",
-		"POST /api/proxy-pool/gateway/refresh", "POST /api/proxy-pool/rotate",
-		"POST /api/proxy-pool/static", "POST /api/proxy-pool/test",
+		"GET /api/system/resources", "GET /api/system/readiness", "DELETE /api/logs", "DELETE /api/intercept/history",
+		"GET /api/ip-proxy-pool/state", "POST /api/ip-proxy-pool/fetch", "POST /api/ip-proxy-pool/gateway",
+		"POST /api/ip-proxy-pool/gateway/refresh", "POST /api/ip-proxy-pool/rotate",
+		"POST /api/ip-proxy-pool/static", "POST /api/ip-proxy-pool/test",
+		"POST /api/ip-proxy-pool/enable", "POST /api/ip-proxy-pool/disable",
+		"POST /api/ip-proxy-pool/switch", "POST /api/ip-proxy-pool/autoswitch",
+		"POST /api/ip-proxy-pool/gateway/rotate-sid",
 	}
 	for _, pattern := range want {
 		p, ok := mux.perms[pattern]

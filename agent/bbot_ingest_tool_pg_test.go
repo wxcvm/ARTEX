@@ -34,9 +34,9 @@ func TestIngestBbotScopeSplit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The goal decomposer registers the goal target as a baseline scope; the auto
-	// row for it is only written while such a baseline exists.
-	if _, err := d.Assets().AddAgentScope(task.ID, "subdomain", "bbot-ingest.example.com", "goal target", "agent"); err != nil {
+	// The goal decomposer registers the root target as a baseline scope; the auto
+	// row for the discovered subdomain is only written while such a baseline exists.
+	if _, err := d.Assets().AddAgentScope(task.ID, "root_domain", "example.com", "goal target", "agent"); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {

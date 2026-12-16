@@ -2,6 +2,8 @@ package config
 
 import (
 	"regexp"
+	"strconv"
+	"strings"
 )
 
 // These patterns are intended for diagnostic text, not raw request/response
@@ -9,6 +11,7 @@ import (
 // recognizable credential representations.
 var (
 	logURLUserinfo = regexp.MustCompile("(?i)([a-z][a-z0-9+.-]*://)[^\\s/?#\"'<>]+@")
+	logURLUserPass = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://[^/\s:@?#]*):[^/\s?#]*@`)
 	logAuthValue   = regexp.MustCompile("(?i)(\\b(?:proxy-)?authorization\\b[\"']?[ \\t]*[:=][ \\t]*[\"']?(?:bearer|basic)[ \\t]+)[A-Za-z0-9._~+/-]+=*")
 	logBearer      = regexp.MustCompile("(?i)(\\bbearer[ \\t]+)[A-Za-z0-9._~+/-]+=*")
 	logQuerySecret = regexp.MustCompile("(?i)([?&](?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|password|passwd|client[_-]?secret|secret|key|sig|signature)=)[^\\s&#\"'<>]+")
@@ -34,4 +37,24 @@ func RedactLogText(text string) string {
 		}
 		return prefix + "***"
 	})
+}
+
+// RedactLogTextKeepUser is RedactLogText with the log sink's user:xxxxx@
+// presentation for URL credentials. It is used where historical log rows are
+// read back for the UI, so the reader gets the same masked form as live lines.
+func RedactLogTextKeepUser(text string) string {
+	var masked []string
+	protected := logURLUserPass.ReplaceAllStringFunc(text, func(match string) string {
+		idx := logURLUserPass.FindStringSubmatchIndex(match)
+		if len(idx) < 4 {
+			return "***"
+		}
+		masked = append(masked, match[:idx[3]]+":xxxxx@")
+		return "\x00artex-log-url-" + strconv.Itoa(len(masked)-1) + "\x00"
+	})
+	protected = RedactLogText(protected)
+	for i, value := range masked {
+		protected = strings.ReplaceAll(protected, "\x00artex-log-url-"+strconv.Itoa(i)+"\x00", value)
+	}
+	return protected
 }

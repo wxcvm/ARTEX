@@ -78,6 +78,13 @@ UPDATE tasks SET category_id=$1, company_id=$2,
 WHERE id=$5`, categoryID, compID, done, archived, id); err != nil {
 			t.Fatal(err)
 		}
+		// Lesson visibility uses the operator-approved task_scope row; the
+		// legacy tasks.company_id column alone is not a company scope.
+		if _, err := m.pg.Exec(`
+INSERT INTO task_scope(task_id,kind,company_id,source,approved_by_operator)
+VALUES($1,'company',$2,'manual',true)`, id, compID); err != nil {
+			t.Fatal(err)
+		}
 		return id, expID
 	}
 

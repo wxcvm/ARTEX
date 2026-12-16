@@ -54,6 +54,18 @@
 
 状态：已核查；容器级控制已采用；逐任务身份降权保留为独立设计缺口。
 
+## CVE 情报开放数据格式（2026-12-16）
+
+来源为 [NVD API 2.0](https://nvd.nist.gov/developers/vulnerabilities)、[CISA Known Exploited Vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)、[FIRST EPSS](https://www.first.org/epss/) 与 [OSV](https://osv.dev/docs/)。本次仅实现这些公开数据格式的本地文件导入与适用性匹配，不复制其源码，不捆绑任何真实快照或数据文件；各数据集的许可、署名与再分发条件以其发布方为准，导入文件由部署方自行取得并负责合规。格式解析采用独立实现，新增依赖仅为仓库已有 SQLite 驱动。
+
+- **采用方式**：`kbclient` SQLite 新增 KEV/EPSS/OSV 规范化表与 `cve_intel_sources` 来源元数据（checksum、游标、更新时间、计数）；KEV/EPSS 用单事务整表替换，OSV 按 ecosystem 源替换，NVD 本地导入复用 upsert/FTS。解析失败回滚旧数据。
+- **输出契约**：`cve_match`/`POST /api/cve/match` 只给 `candidate`、`not_affected`、`unknown` 三类情报结论；无安装版本为 `unknown`（仅 KEV 或 OSV 命中可给 `candidate`），仅在所有受影响范围可比较且排除安装版本时给 `not_affected`；不写 finding、不改变验证/证据状态，不把情报命中当作漏洞确认。
+- **验证与成本**：合成 NVD/KEV/EPSS/OSV 临时 SQLite 测试覆盖导入、幂等替换、失败回滚、版本边界、未知生态保守结果、工具只读与路由鉴权；CVE 页面只读渲染 `/api/cve/status` 的 `feeds/intel`（数量、异常、过期、日期与 checksum）；无新外部服务/在线拉取，维护成本主要是各数据格式演进时的解析与版本比较测试。
+
+## MITRE CAPEC 内嵌分类表（2026-12-16）
+
+来源：[MITRE CAPEC STIX 2.1](https://raw.githubusercontent.com/mitre/cti/master/capec/2.1/stix-capec.json)，检索日期 2026-12-16，原始文件 SHA-256 `ee6244f48259c1963d0507535e1843d67ba08fe58b4dfe351c1b74f9e376fa69`。仅采用 STIX 中 `attack-pattern` 且带 `source_name=capec`、非 revoked/废弃的攻击模式，共 558 条；描述截断至 400 字符，保留编号、名称、域、状态与官方 URL。许可依据 [MITRE CAPEC Terms of Use](https://capec.mitre.org/about/termsofuse.html)，条款副本在 `knowledge/licenses/CAPEC-TERMS.html`，署名在 `knowledge/NOTICE`，来源清单 `knowledge/data/sources.json` 记录摘要/日期/条数。该表随二进制内嵌供 `knowledge_lookup(source=capec)` 只读引用，不参与目标访问或自动确认 finding；重建脚本为 `scripts/knowledge/build.py`。
+
 
 ## BaaRai/ARTEX 模型连接测试安全对照（2026-11-27）
 

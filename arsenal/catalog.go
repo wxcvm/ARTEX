@@ -25,6 +25,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/Autumn-27/artex/tools"
 )
@@ -79,6 +80,13 @@ type Integration struct {
 	Ref string `json:"ref"`
 }
 
+// 可选覆盖元数据的校验上限：每个字段最多 16 条；每条去除首尾空白后最多 160 个
+// Unicode 字符（rune）。字段整体缺省或为空切片都合法，用于兼容未标注的旧条目。
+const (
+	MaxCapabilityMetadataEntries    = 16
+	MaxCapabilityMetadataEntryRunes = 160
+)
+
 // Resource 是目录里的一条能力资源。
 type Resource struct {
 	ID          string      `json:"id"`
@@ -96,6 +104,13 @@ type Resource struct {
 	Integration Integration `json:"integration"`
 	Prereqs     []string    `json:"prereqs,omitempty"`
 	ATT         []string    `json:"attck,omitempty"`
+	// Covers/Requires/Observables/Falsifiers 是可选的覆盖元数据：分别描述资源
+	// 覆盖的能力、使用前提、可观测信号与可否定假设的证据。校验时会就地去除
+	// 各条目的首尾空白；上限见 MaxCapabilityMetadataEntries/EntryRunes。
+	Covers      []string `json:"covers,omitempty"`
+	Requires    []string `json:"requires,omitempty"`
+	Observables []string `json:"observables,omitempty"`
+	Falsifiers  []string `json:"falsifiers,omitempty"`
 	// Usage 是带 {{占位符}} 的命令模板（一条资源可以给多条）。runbook 层用它把能力链
 	// 展开成可执行手册；没有模板的资源在 runbook 里按 integration 给执行说明。
 	Usage []string `json:"usage,omitempty"`
@@ -223,6 +238,27 @@ func (c *Catalog) Validate() error {
 	err := func(ref, format string, args ...any) {
 		probs = append(probs, Problem{Severity: "error", Scope: "catalog", Ref: ref, Message: fmt.Sprintf(format, args...)})
 	}
+	normalizeList := func(ref, field string, values []string) []string {
+		if len(values) == 0 {
+			return nil
+		}
+		if len(values) > MaxCapabilityMetadataEntries {
+			err(ref, "%s 条目数 %d 超过上限 %d", field, len(values), MaxCapabilityMetadataEntries)
+		}
+		out := make([]string, len(values))
+		for i, raw := range values {
+			v := strings.TrimSpace(raw)
+			out[i] = v
+			if v == "" {
+				err(ref, "%s[%d] 不能为空", field, i)
+				continue
+			}
+			if n := utf8.RuneCountInString(v); n > MaxCapabilityMetadataEntryRunes {
+				err(ref, "%s[%d] 长度 %d 超过上限 %d 字符", field, i, n, MaxCapabilityMetadataEntryRunes)
+			}
+		}
+		return out
+	}
 	if strings.TrimSpace(c.Version) == "" {
 		err("version", "version 不能为空")
 	}
@@ -247,7 +283,8 @@ func (c *Catalog) Validate() error {
 	}
 
 	ids := map[string]bool{}
-	for _, r := range c.Resources {
+	for i := range c.Resources {
+		r := &c.Resources[i]
 		switch {
 		case !slugRE.MatchString(r.ID):
 			err("resource:"+r.ID, "id 必须是 kebab-case 小写标识")
@@ -288,6 +325,11 @@ func (c *Catalog) Validate() error {
 		if strings.TrimSpace(r.License) == "" {
 			err("resource:"+r.ID, "license 不能为空（不确定请写 unknown）")
 		}
+		ref := "resource:" + r.ID
+		r.Covers = normalizeList(ref, "covers", r.Covers)
+		r.Requires = normalizeList(ref, "requires", r.Requires)
+		r.Observables = normalizeList(ref, "observables", r.Observables)
+		r.Falsifiers = normalizeList(ref, "falsifiers", r.Falsifiers)
 		for i, u := range r.Usage {
 			if strings.TrimSpace(u) == "" {
 				err("resource:"+r.ID, "usage[%d] 不能为空", i)

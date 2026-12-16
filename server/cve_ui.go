@@ -52,6 +52,7 @@ const (
 // cveStatus 返回语料是否可用、多少条、覆盖哪些年。
 func (s *Server) cveStatus(w http.ResponseWriter, r *http.Request) {
 	if agent.CVE == nil {
+		feeds, summary := cveIntelSnapshot(nil)
 		// 正常路径下这里不该命中：同步用独立连接写，只读连接全程不动。
 		// 留这条兜底是为了「同步过程中进程被杀了、连接没重开」这类异常情况 ——
 		// 此时文件还在，报"同步中"比报"未附带语料"更接近事实。
@@ -64,19 +65,26 @@ func (s *Server) cveStatus(w http.ResponseWriter, r *http.Request) {
 				"syncing": running,
 				"total":   0,
 				"hint":    "语料文件在，但连接暂时关闭（同步进行中）。稍等几秒刷新。",
+				"feeds":   feeds,
+				"intel":   summary,
 			})
 			return
 		}
 		writeJSON(w, 200, map[string]any{
 			"enabled": false,
 			"hint":    "本部署未附带 CVE 语料（redteam/cve.db 不存在）。从发布包拷一份 cve.db 到 redteam/ 下，重启即可。",
+			"feeds":   feeds,
+			"intel":   summary,
 		})
 		return
 	}
+	feeds, summary := cveIntelSnapshot(agent.CVE)
 	writeJSON(w, 200, map[string]any{
 		"enabled": true,
 		"total":   agent.CVE.Count(),
 		"years":   agent.CVE.Years(),
+		"feeds":   feeds,
+		"intel":   summary,
 	})
 }
 

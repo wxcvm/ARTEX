@@ -308,6 +308,7 @@ func (r *Recorder) Stream(ctx context.Context, req llm.CompletionRequest) iter.S
 				for _, event := range pending {
 					if !yield(event, nil) {
 						stopped = true
+						abandoned = true
 						break
 					}
 				}

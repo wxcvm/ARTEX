@@ -18,22 +18,12 @@ func TestAccountAuditRealLoginAndReadAccess(t *testing.T) {
 	}
 	defer m.Close()
 	s := &Server{m: m, jwtKey: []byte(strings.Repeat("K", 32))}
-	old, exists, err := m.pg.GetSetting(authPassKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if exists {
-			_ = m.pg.SetSetting(authPassKey, old)
-		} else {
-			_, _ = m.pg.Exec("DELETE FROM settings WHERE key=$1", authPassKey)
-		}
-	}()
+	t.Cleanup(clearArtexPassword(t, m))
 	hash, err := bcrypt.GenerateFromPassword([]byte("synthetic-valid-password"), bcrypt.MinCost)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = m.pg.SetSetting(authPassKey, string(hash)); err != nil {
+	if _, err = m.pg.Exec(`UPDATE users SET password_hash=$1 WHERE lower(username)=lower($2)`, string(hash), artexUsername); err != nil {
 		t.Fatal(err)
 	}
 	var baseline int64

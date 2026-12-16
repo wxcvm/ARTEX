@@ -18,7 +18,7 @@ func TestJWTKeyPersistsAcrossStartup(t *testing.T) {
 	if len(key1) < 32 {
 		t.Fatalf("new key length=%d", len(key1))
 	}
-	token, err := signSessionJWT(key1, 1, "persist-jti", time.Now().Add(time.Hour))
+	token, err := signSessionJWT(key1, 1, "persist-jti", "ARTEX", time.Now().Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -114,6 +114,10 @@ type ProxyPool struct {
 	// 停用时恢复它 —— 用户原本可能配着别的出口代理（自建 SS/机场客户端），
 	// 启用代理池把 global_proxy 覆盖掉之后，停用不该让他变成直连。
 	PrevProxy string `json:"prev_proxy"`
+	// PrevProxyEntryID records an upstream candidate entry that was active
+	// before the dynamic pool took over global_proxy. Disable restores that
+	// candidate as active in the same transaction as the global proxy write.
+	PrevProxyEntryID int64 `json:"prev_proxy_entry_id,omitempty"`
 	// Skipped 记录「启动时被 mihomo 拒绝、已自动剔除」的节点说明。
 	// 与 LastError 分开：剔除是正常降级（订阅里有个坏节点），不是失败，
 	// 不该让用户以为整个代理池坏了。

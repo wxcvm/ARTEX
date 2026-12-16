@@ -57,8 +57,12 @@ func TestTrafficBindingStepIndexE2E(t *testing.T) {
 	if err := tx.Commit(); err != nil {
 		t.Fatalf("commit: %v", err)
 	}
-	defer db.Exec(`DELETE FROM findings WHERE id=$1`, out.FindingID)
-	defer db.Exec(`DELETE FROM traffic_evidence_snapshots WHERE id=$1`, snap.ID)
+	// The binding still references the snapshot, so remove the finding first.
+	// Both deletes share one deferred function to preserve that order.
+	defer func() {
+		_, _ = db.Exec(`DELETE FROM findings WHERE id=$1`, out.FindingID)
+		_, _ = db.Exec(`DELETE FROM traffic_evidence_snapshots WHERE id=$1`, snap.ID)
+	}()
 
 	// 读回绑定，确认 step_index 落库
 	traffic, err := db.GetFindingTraffic(context.Background(), out.FindingID)

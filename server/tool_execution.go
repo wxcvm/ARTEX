@@ -20,6 +20,12 @@ type journaledTool struct {
 	agentKey string
 }
 
+// AcceptsRawInput forwards the wrapped tool's harness schema opt-out.
+func (t *journaledTool) AcceptsRawInput() bool {
+	r, ok := t.CoreTool.(interface{ AcceptsRawInput() bool })
+	return ok && r.AcceptsRawInput()
+}
+
 func journalTaskTools(tools []actool.CoreTool, pg *db.DB, fallback agent.RunInfo, agentKey string) []actool.CoreTool {
 	if len(tools) == 0 || pg == nil {
 		return tools

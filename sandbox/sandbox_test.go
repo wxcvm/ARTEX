@@ -485,7 +485,7 @@ func TestDockerBackendRejectsUnsafeExistingNetwork(t *testing.T) {
 					_ = json.NewEncoder(w).Encode(map[string]any{
 						"Name":     "artex-task-t1",
 						"Internal": tc.internal,
-						"Labels":   tc.labels,
+						"Driver":   "bridge", "Options": fakeIsolatedBridgeOptions(), "Labels": tc.labels,
 					})
 					return
 				}
@@ -522,7 +522,7 @@ func TestDockerBackendRecreatesDeadWorker(t *testing.T) {
 		case r.Method == http.MethodGet && strings.HasPrefix(p, "/networks/artex-task-"):
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"Internal": true,
-				"Labels":   map[string]string{LabelManagedBy: ManagedByRunner, LabelTask: "tdead"},
+				"Driver":   "bridge", "Options": fakeIsolatedBridgeOptions(), "Labels": map[string]string{LabelManagedBy: ManagedByRunner, LabelTask: "tdead"},
 			})
 		case r.Method == http.MethodGet && strings.HasPrefix(p, "/networks/"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"Internal": false, "Labels": map[string]string{}})
@@ -565,10 +565,10 @@ func TestDockerBackendRecreatesDeadWorker(t *testing.T) {
 		workerID:  "dead-worker",
 		proxyID:   "live-proxy",
 		netName:   "artex-task-tdead",
-		scopeHash: scopeFingerprint(nil, nil),
+		scopeHash: scopeFingerprint(nil, nil, nil),
 	}
 
-	tc, err := b.ensureTask(context.Background(), "tdead", nil, nil)
+	tc, err := b.ensureTask(context.Background(), "tdead", nil, nil, nil)
 	if err != nil {
 		t.Fatalf("ensureTask failed: %v", err)
 	}
@@ -599,7 +599,7 @@ func TestDockerBackendWorkerPythonBytecodeEnv(t *testing.T) {
 		case r.Method == http.MethodGet && strings.HasPrefix(p, "/networks/artex-task-"):
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"Internal": true,
-				"Labels":   map[string]string{LabelManagedBy: ManagedByRunner, LabelTask: "tpy"},
+				"Driver":   "bridge", "Options": fakeIsolatedBridgeOptions(), "Labels": map[string]string{LabelManagedBy: ManagedByRunner, LabelTask: "tpy"},
 			})
 		case r.Method == http.MethodGet && strings.HasPrefix(p, "/networks/"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"Internal": false, "Labels": map[string]string{}})
@@ -641,7 +641,7 @@ func TestDockerBackendWorkerPythonBytecodeEnv(t *testing.T) {
 		AuditRoot:         au,
 		HostAuditRoot:     au,
 	})
-	if _, err := b.ensureTask(context.Background(), "tpy", nil, nil); err != nil {
+	if _, err := b.ensureTask(context.Background(), "tpy", nil, nil, nil); err != nil {
 		t.Fatalf("ensureTask failed: %v", err)
 	}
 

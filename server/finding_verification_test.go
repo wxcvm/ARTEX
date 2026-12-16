@@ -13,6 +13,7 @@ import (
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/llmrec"
 	actool "github.com/Autumn-27/norma/tool"
 )
 
@@ -80,7 +81,15 @@ func findingTaskContext(t *testing.T, s *Server, nodeID int64) context.Context {
 	if err != nil || f == nil || f.TaskID == nil {
 		t.Fatalf("load finding %d: %v %+v", id, err, f)
 	}
-	return agent.WithRunInfo(ctx, agent.RunInfo{TaskID: *f.TaskID})
+	ctx = agent.WithRunInfo(ctx, agent.RunInfo{TaskID: *f.TaskID})
+	if s.engine != nil && s.m != nil {
+		if task := s.m.ResolveTask(strconv.FormatInt(*f.TaskID, 10)); task != nil {
+			if owner, err := s.engine.ensureTaskOwner(task); err == nil && owner != nil {
+				ctx = llmrec.WithTaskOwner(ctx, llmrec.TaskOwner{TaskID: owner.taskID, RunID: owner.runID, Epoch: owner.epoch})
+			}
+		}
+	}
+	return ctx
 }
 
 func storedVerification(t *testing.T, s *Server, findingID int64) (status string, poe int, note, report string) {

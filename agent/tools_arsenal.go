@@ -20,26 +20,35 @@ func (t *ToolSet) arsenalSearch() actool.CoreTool {
 		"Query the ARTEX arsenal catalog: the capability index of tools/skills this platform knows how to drive. "+
 			"Each entry carries tier (open=read-only, lab=isolated lab only, roe=target-side action under scope+RoE), "+
 			"noise 0-5 (how loudly it hits the target), side (operator/target/both) and integration (binary/skill/builtin/external/manual). "+
+			"Optional coverage metadata exposes covers (capabilities), requires (prerequisites), observables (detectable signals) and falsifiers (evidence against). "+
 			"Use it before picking a tool for an intent, when choosing between a loud and a quiet path, or to check what a step requires. "+
 			"Pass plan=<id> to expand a capability chain (phases, gates, exit criteria) instead of listing resources. Read-only.",
 		obj(map[string]any{
-			"query":     str("optional keyword over id/name/subcategory/summary/upstream"),
-			"category":  str("optional category key: exploit|evasion|implant|credential|persistence|c2|automate|covert|exposure|resilience"),
-			"tier":      str("optional tier filter: open|lab|roe"),
-			"kind":      str("optional integration filter: binary|skill|builtin|external|manual"),
-			"max_noise": intp("optional noise ceiling 0-5 (prefer low-noise paths when the target is watched)"),
-			"limit":     intp("max results, default 15, capped at 60"),
-			"plan":      str("optional capability chain id to expand instead of searching (e.g. web-to-rce)"),
+			"query":      str("optional keyword over id/name/subcategory/summary/coverage metadata/upstream"),
+			"capability": str("optional case-insensitive filter over covers (capability coverage)"),
+			"requires":   str("optional case-insensitive filter over requires (prerequisites)"),
+			"observable": str("optional case-insensitive filter over observables (detectable signals)"),
+			"falsifier":  str("optional case-insensitive filter over falsifiers (evidence against)"),
+			"category":   str("optional category key: exploit|evasion|implant|credential|persistence|c2|automate|covert|exposure|resilience"),
+			"tier":       str("optional tier filter: open|lab|roe"),
+			"kind":       str("optional integration filter: binary|skill|builtin|external|manual"),
+			"max_noise":  intp("optional noise ceiling 0-5 (prefer low-noise paths when the target is watched)"),
+			"limit":      intp("max results, default 15, capped at 60"),
+			"plan":       str("optional capability chain id to expand instead of searching (e.g. web-to-rce)"),
 		}),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
-				Query    string `json:"query"`
-				Category string `json:"category"`
-				Tier     string `json:"tier"`
-				Kind     string `json:"kind"`
-				MaxNoise int    `json:"max_noise"`
-				Limit    int    `json:"limit"`
-				Plan     string `json:"plan"`
+				Query      string `json:"query"`
+				Capability string `json:"capability"`
+				Requires   string `json:"requires"`
+				Observable string `json:"observable"`
+				Falsifier  string `json:"falsifier"`
+				Category   string `json:"category"`
+				Tier       string `json:"tier"`
+				Kind       string `json:"kind"`
+				MaxNoise   int    `json:"max_noise"`
+				Limit      int    `json:"limit"`
+				Plan       string `json:"plan"`
 			}
 			if len(in) > 0 {
 				if err := json.Unmarshal(in, &a); err != nil {
@@ -65,7 +74,9 @@ func (t *ToolSet) arsenalSearch() actool.CoreTool {
 				limit = 60
 			}
 			res := cat.Search(arsenal.Query{
-				Text: a.Query, Category: a.Category, Tier: a.Tier, Kind: a.Kind,
+				Text: a.Query, Capability: a.Capability, Requires: a.Requires,
+				Observable: a.Observable, Falsifier: a.Falsifier,
+				Category: a.Category, Tier: a.Tier, Kind: a.Kind,
 				MaxNoise: a.MaxNoise, Limit: limit,
 			})
 			out := make([]arsenalRow, 0, len(res))
@@ -74,6 +85,8 @@ func (t *ToolSet) arsenalSearch() actool.CoreTool {
 					ID: r.ID, Name: r.Name, Category: r.Category, Tier: string(r.Tier),
 					Noise: r.Noise, Side: r.Side, Kind: r.Integration.Kind,
 					Ref: r.Integration.Ref, Summary: r.Summary, HasUsage: len(r.Usage) > 0,
+					Covers: r.Covers, Requires: r.Requires,
+					Observables: r.Observables, Falsifiers: r.Falsifiers,
 				})
 			}
 			combinedTier := arsenal.TierOpen
@@ -149,15 +162,19 @@ func (t *ToolSet) arsenalRunbook() actool.CoreTool {
 
 // arsenalRow 是给模型看的精简视图：只保留选型需要的字段，摘要压到一行。
 type arsenalRow struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Category string `json:"category"`
-	Tier     string `json:"tier"`
-	Noise    int    `json:"noise"`
-	Side     string `json:"side"`
-	Kind     string `json:"kind"`
-	Ref      string `json:"ref"`
-	Summary  string `json:"summary"`
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Category    string   `json:"category"`
+	Tier        string   `json:"tier"`
+	Noise       int      `json:"noise"`
+	Side        string   `json:"side"`
+	Kind        string   `json:"kind"`
+	Ref         string   `json:"ref"`
+	Summary     string   `json:"summary"`
+	Covers      []string `json:"covers,omitempty"`
+	Requires    []string `json:"requires,omitempty"`
+	Observables []string `json:"observables,omitempty"`
+	Falsifiers  []string `json:"falsifiers,omitempty"`
 	// HasUsage 表示目录里有命令模板：为真时可以再用 arsenal_runbook 取可直接执行的命令行。
 	HasUsage bool `json:"has_usage"`
 }

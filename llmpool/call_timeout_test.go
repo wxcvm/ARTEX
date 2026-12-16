@@ -9,17 +9,16 @@ import (
 	"github.com/Autumn-27/norma/llm"
 )
 
-// 归类纯函数:墙钟超时(调用方 ctx 存活 + DeadlineExceeded)归「可转移的瞬时
-// 失败」;主动取消 / 上层截止(调用方 ctx 已结束)仍永不转移。
+// Upstream policy: any context cancellation or deadline means "stop", not
+// "try another profile". A live caller context does not turn DeadlineExceeded
+// into a transferable failure; the time budget belongs to the caller.
 func TestShouldFailoverCallTimeout(t *testing.T) {
-	// 下层派生 ctx 的墙钟到点:agent 包 ARTEX_LLM_CALL_TIMEOUT 归一化出的
-	// call_timeout(Unwrap DeadlineExceeded),或 SDK 内部 attempt 超时。
 	wrapped := fmt.Errorf("llm call_timeout: anthropic/m 整体墙钟超时: %w", context.DeadlineExceeded)
-	if !shouldFailover(context.Background(), context.DeadlineExceeded) {
-		t.Error("调用方存活 + DeadlineExceeded 应判定为可转移瞬时失败(call_timeout)")
+	if shouldFailover(context.Background(), context.DeadlineExceeded) {
+		t.Error("DeadlineExceeded must not fail over to another profile")
 	}
-	if !shouldFailover(context.Background(), wrapped) {
-		t.Error("归一化后的 call_timeout 错误应可转移")
+	if shouldFailover(context.Background(), wrapped) {
+		t.Error("wrapped DeadlineExceeded must not fail over to another profile")
 	}
 	// 调用方 ctx 存活但错误是 Canceled:不转移。
 	if shouldFailover(context.Background(), context.Canceled) {
@@ -49,8 +48,7 @@ func TestShouldFailoverCallTimeout(t *testing.T) {
 	}
 }
 
-// 墙钟挂死的 member 在安全窗口内(未交付任何事件)失败 → 转移到下一个,
-// 且按瞬时失败计软熔断(不立即开路)。
+// A deadline stops the call on the current member; no backup profile is burned.
 func TestFailoverOnCallTimeout(t *testing.T) {
 	a := &fakeProv{name: "a", errs: []error{context.DeadlineExceeded}}
 	b := okProv("b", "hello")
@@ -58,21 +56,17 @@ func TestFailoverOnCallTimeout(t *testing.T) {
 	p := New([]*Member{member(1, "a", 10, a), member(2, "b", 5, b)}, reg)
 
 	got, err := drain(p.Stream(context.Background(), llm.CompletionRequest{}))
-	if err != nil {
-		t.Fatalf("call_timeout 应触发故障转移并成功, got %v", err)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err=%v, want DeadlineExceeded", err)
 	}
-	if got != "hello" {
-		t.Fatalf("text=%q, want hello", got)
+	if got != "" {
+		t.Fatalf("text=%q, want empty", got)
 	}
-	if a.calls != 1 || b.calls != 1 {
-		t.Fatalf("calls: a=%d b=%d, want 1/1", a.calls, b.calls)
+	if a.calls != 1 || b.calls != 0 {
+		t.Fatalf("calls: a=%d b=%d, want 1/0", a.calls, b.calls)
 	}
-	st := reg.Get(1)
-	if st.Fails != 1 {
-		t.Fatalf("call_timeout 应计入瞬时失败计数, Fails=%d, want 1", st.Fails)
-	}
-	if st.Open() {
-		t.Fatal("单次 call_timeout 是瞬时失败,不应立即熔断(软熔断需连续多次)")
+	if st := reg.Get(1); st.Fails != 0 || st.Trips != 0 {
+		t.Fatalf("deadline changed health: %+v", st)
 	}
 }
 
@@ -99,20 +93,20 @@ func TestNoFailoverOnCallTimeoutAfterEmit(t *testing.T) {
 	}
 }
 
-// Complete 路径:墙钟失败同样转移(非流式调用原子,无重复输出风险)。
+// Complete follows the same cancellation policy.
 func TestCompleteFailoverOnCallTimeout(t *testing.T) {
 	a := &fakeProv{name: "a", errs: []error{context.DeadlineExceeded}}
 	b := okProv("b", "done")
 	p := New([]*Member{member(1, "a", 10, a), member(2, "b", 5, b)}, NewRegistry(nil, nil))
 
 	msg, _, _, err := p.Complete(context.Background(), llm.CompletionRequest{})
-	if err != nil {
-		t.Fatalf("Complete 应在 call_timeout 后转移成功, got %v", err)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err=%v, want DeadlineExceeded", err)
 	}
-	if msg.Text() != "done" {
-		t.Fatalf("text=%q, want done", msg.Text())
+	if msg.Text() != "" {
+		t.Fatalf("message=%q, want empty", msg.Text())
 	}
-	if a.calls != 1 || b.calls != 1 {
-		t.Fatalf("calls: a=%d b=%d, want 1/1", a.calls, b.calls)
+	if a.calls != 1 || b.calls != 0 {
+		t.Fatalf("calls: a=%d b=%d, want 1/0", a.calls, b.calls)
 	}
 }

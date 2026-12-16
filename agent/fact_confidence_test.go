@@ -118,23 +118,25 @@ func TestRecordFactNegativeDowngrade(t *testing.T) {
 		t.Fatalf("negative fact confidence=%v want inferred", got)
 	}
 
-	// 2) 正向结论 + observed → 保持 observed,无降级提示
+	// 2) 未与已记录工具输出绑定的正向 observed 也会按上游来源校验降为 inferred；
+	// 这是来源校验，不是阴性结论降级，因此不带阴性结论的专用提示。
 	text = callFactTool(t, ts.recordFact(), `{"summary":"识别到 nginx 1.25,响应 200","confidence":"observed"}`)
-	if strings.Contains(text, "⚠️") {
-		t.Fatalf("positive fact must not be downgraded: %q", text)
-	}
 	var id2 int64
 	_, _ = fmt.Sscanf(text, "fact recorded: %d", &id2)
-	if got := factPayload(t, ts, id2)["confidence"]; got != FactConfidenceObserved {
-		t.Fatalf("positive fact confidence=%v want observed", got)
+	p2 := factPayload(t, ts, id2)
+	if p2["confidence"] != FactConfidenceInferred || p2["provenance"] != factProvenanceUnverified {
+		t.Fatalf("uncorroborated positive fact payload=%v, want inferred/unverified", p2)
+	}
+	if strings.Contains(text, "negative conclusion was under-evidenced") {
+		t.Fatalf("positive fact received the negative-conclusion notice: %q", text)
 	}
 
-	// 3) 缺省 confidence → 落库 observed(永远有值)
+	// 3) 缺省 confidence 且无已记录证据：不得自动升级为 observed
 	text = callFactTool(t, ts.recordFact(), `{"summary":"目标支持 TLS1.3"}`)
 	var id3 int64
 	_, _ = fmt.Sscanf(text, "fact recorded: %d", &id3)
-	if got := factPayload(t, ts, id3)["confidence"]; got != FactConfidenceObserved {
-		t.Fatalf("default confidence=%v want observed", got)
+	if got := factPayload(t, ts, id3)["confidence"]; got == FactConfidenceObserved {
+		t.Fatalf("uncorroborated fact defaulted to observed: %v", got)
 	}
 
 	// 4) 显式 inferred 阴性结论 → 保持 inferred(不重复提示也没关系,但不得升档)
