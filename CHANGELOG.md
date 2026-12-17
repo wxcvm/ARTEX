@@ -7,6 +7,13 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.10.8] - 2026-12-17
+
+### 调整（能力优先）
+
+- 默认恢复完整工具集：ARTEX_COMPACT_TOOLSET=1 才启用精简工具模式，避免隐藏 ingest/trace/company/lease 等能力。
+- Planner 只读追溯硬上限改为显式开启：ARTEX_PLANNER_QUERY_LIMITS=1；默认全部工具可调用，保留提示词查询纪律与工具结果截断/文件卸载（完整输出可分段 Read/Grep，能力不丢失）。
+
 ## [0.10.7] - 2026-12-17
 
 ### 优化
@@ -1843,6 +1850,7 @@ First release of this fork. The engine underneath is still upstream's, but this 
 [0.3.4]: https://github.com/Autumn-27/ARTEX/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/Autumn-27/ARTEX/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/Autumn-27/ARTEX/compare/v0.3.1...v0.3.2
+
 
 
 

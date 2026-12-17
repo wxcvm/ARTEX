@@ -113,7 +113,10 @@ func (t *limitedTool) Call(ctx context.Context, in json.RawMessage, tc *actool.T
 }
 
 func limitPlannerReadTools(tools []actool.CoreTool) []actool.CoreTool {
-	if os.Getenv("ARTEX_PLANNER_QUERY_LIMITS") == "0" {
+	// Hard per-round caps can block a legitimate deep investigation, so they
+	// are opt-in. By default planner discipline is prompt-guided and every
+	// tool remains callable; oversized outputs are still offloaded to files.
+	if os.Getenv("ARTEX_PLANNER_QUERY_LIMITS") != "1" {
 		return tools
 	}
 	limits := map[string]int{"get_worker_trace": 1, "node_detail": 4, "list_assets": 2, "list_facts": 1, "get_worker_output": 2}

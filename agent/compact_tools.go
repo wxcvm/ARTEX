@@ -22,7 +22,10 @@ var plannerCompactDrop = map[string]bool{
 }
 
 func compactToolList(tools []actool.CoreTool, drop map[string]bool) []actool.CoreTool {
-	if os.Getenv("ARTEX_COMPACT_TOOLSET") == "0" {
+	// Capability-preserving default: every tool stays available. The compact
+	// list is opt-in only (ARTEX_COMPACT_TOOLSET=1) for operators who prefer
+	// smaller schemas over immediate access to niche tools.
+	if os.Getenv("ARTEX_COMPACT_TOOLSET") != "1" {
 		return tools
 	}
 	out := make([]actool.CoreTool, 0, len(tools))
