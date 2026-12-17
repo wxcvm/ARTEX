@@ -7,6 +7,13 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.10.6] - 2026-12-17
+
+### 优化
+
+- **工具 schema 精简**：任务 #6 遥测显示 64 个工具占 worker 输入 30.5%。默认裁剪低频/本机不可用工具（worker: ingest_bbot/ingest_scan_output/ingest_android_surface/wait_for_lease/arsenal_runbook/confirm_fact；planner: lease_status/wait_for_lease/arsenal_runbook/list_companies/add_company_scope/upsert_hypothesis/record_capability/report_planning_wait/list_planning_continuations/search_all_worker_traces/expand_digest），ARTEX_COMPACT_TOOLSET=0 可恢复完整列表。
+- **规划器查询纪律**：提示词明确 list_assets 用 q 搜索、每轮最多一次 trace/node_detail 追溯、两轮无新增即结束本轮，减少空转。
+
 ## [0.10.5] - 2026-12-17
 
 ### 修复
@@ -1828,4 +1835,5 @@ First release of this fork. The engine underneath is still upstream's, but this 
 [0.3.4]: https://github.com/Autumn-27/ARTEX/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/Autumn-27/ARTEX/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/Autumn-27/ARTEX/compare/v0.3.1...v0.3.2
+
 
