@@ -7,6 +7,13 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.10.14] - 2026-12-18
+
+### 修复
+
+- **NOA 预算压缩扩展**：仅压缩 tool_result 仍不足以让 planner 长会话落回 128K 预算（旧 thinking 块与旧 user/assistant 文本占主要体积，estimate 130K–147K）。现在 
+oaBudgetProvider.fit 先丢弃除最新 assistant 轮之外的历史 thinking 块，再按体积最大优先对历史文本与 tool_result 做头尾保留压缩（按 rune 边界切分，保留落盘路径指针；不改动调用方原始消息、不触碰 system/tools/最新消息直至必要），只有不可压缩部分超限时才拒绝请求。新增 TestNoaBudgetCompactsOldThinkingAndText。
+
 ## [0.10.13] - 2026-12-17
 
 ### 修复
@@ -1883,6 +1890,7 @@ First release of this fork. The engine underneath is still upstream's, but this 
 [0.3.4]: https://github.com/Autumn-27/ARTEX/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/Autumn-27/ARTEX/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/Autumn-27/ARTEX/compare/v0.3.1...v0.3.2
+
 
 
 
