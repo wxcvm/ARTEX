@@ -7,6 +7,14 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.10.7] - 2026-12-17
+
+### 优化
+
+- **工具结果截断与文件卸载**：worker/planner 工具输出超过默认 12 KB 时，仅将前 2/3 + 后 1/3 回传模型，完整输出落盘到工作目录 .artex_tool_results/ 并附读取路径；ARTEX_TOOL_RESULT_LIMIT 调整阈值，ARTEX_TOOL_RESULT_BUDGET=0 可关闭。对应任务 #6 tool_result 占输入字节 36.8%（70.5 MB）的主要浪费。
+- **Planner 只读追溯硬上限**：每轮 get_worker_trace 1 次、
+ode_detail 4 次、list_assets 2 次、list_facts 1 次、get_worker_output 2 次，超限返回提示并强制结束本轮；ARTEX_PLANNER_QUERY_LIMITS=0 可关闭。
+
 ## [0.10.6] - 2026-12-17
 
 ### 优化
@@ -1835,5 +1843,6 @@ First release of this fork. The engine underneath is still upstream's, but this 
 [0.3.4]: https://github.com/Autumn-27/ARTEX/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/Autumn-27/ARTEX/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/Autumn-27/ARTEX/compare/v0.3.1...v0.3.2
+
 
 
