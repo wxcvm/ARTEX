@@ -117,6 +117,7 @@ type Engine struct {
 	goalFP       sync.Map // taskID -> string (sorted open-goal ids joined)
 	paused       sync.Map // taskID -> bool, user-paused (planner + workers idle but loops alive)
 	deleting     sync.Map // taskID -> bool, delete barrier (no new task-owned writes)
+	ownerWait    sync.Map // taskID -> struct{}, a retry after the previous process's owner lease expires
 	killDataDir  string
 	killExecPriv ExecPrivilege
 	localCleanup func(string, ExecPrivilege) error
@@ -1065,6 +1066,14 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 	if err != nil {
 		e.started.Delete(t.ID)
 		e.deleteMu.RUnlock()
+		if errors.Is(err, db.ErrBudgetOwnerActive) {
+			// A previous process was killed without releasing its two-minute
+			// lease. Giving up here left an admitted, non-paused task showing
+			// "running" with no planner or worker loops until someone toggled
+			// it. Wait for the old lease to expire and start it automatically.
+			e.retryTaskOwner(ctx, t)
+			return
+		}
 		log.Printf("[engine] task %s not started; durable execution owner unavailable: %v", t.ID, err)
 		return
 	}

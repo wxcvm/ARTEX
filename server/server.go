@@ -388,7 +388,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		if err := s.seedDNSLog(); err != nil {
 			log.Printf("[tools] seed DNSLog failed: %v", err)
 		}
-		s.seedOrchestrationTools()   // seed P2 cross-task orchestration tools into the tools table (bindable per agent)
+		s.seedOrchestrationTools() // seed P2 cross-task orchestration tools into the tools table (bindable per agent)
 		// Private-fork subsystems: gate/steering/credentials/tunnels/C2. Each init is
 		// nil-safe on a DB-less run and seeds its own tool rows once (first-insert only,
 		// user edits preserved).
@@ -506,7 +506,11 @@ func (s *Server) restoreTaskRuntimes() {
 	// FIFO. Paused loops remain idle; queued tasks are admitted below as slots allow.
 	for _, t := range m.List() {
 		lifecycle := t.lifecycleSnapshot()
-		if !lifecycle.Queued && !isTerminalStatus(lifecycle.Status) {
+		// Paused tasks stay idle after restart; resuming them goes through
+		// admission, which calls Engine.Run itself. Starting their loops here
+		// only acquired a durable lease and then failed noisily when the
+		// previous process's lease had not expired yet.
+		if !lifecycle.Paused && !lifecycle.Queued && !isTerminalStatus(lifecycle.Status) {
 			s.engine.Run(s.ctx, t)
 		}
 	}

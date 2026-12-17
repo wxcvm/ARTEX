@@ -7,6 +7,13 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.10.3] - 2026-12-17
+
+### 修复
+
+- **重启后任务“假 running”**：进程被强杀后 budget owner 租约最长 2 分钟未释放；此前 `Engine.Run` 在启动时遇到 `ErrBudgetOwnerActive` 直接永久放弃，任务状态仍是 running 却没有 planner/worker 循环。现在对未暂停任务每 5 秒重试，旧租约到期即自动取得所有者并启动；暂停任务启动时不再尝试占用租约（恢复操作会走准入并调用 `Engine.Run`）。
+- **规划器证据指引**：明确信息/测量类目标可用 worker 记录为 observed `tool_output` 的测量事实证明；若完整事实被标成 `target_response`，只派发一次“把测量值记录为 tool_output”的 intent，不得反复列资产/事实或重复抓同一页面空转。
+
 ## [0.10.2] - 2026-12-17
 
 ### 修复

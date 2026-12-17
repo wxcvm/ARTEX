@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
@@ -138,6 +139,49 @@ func (e *Engine) ensureTaskOwner(t *Task) (*durableTaskOwner, error) {
 		e.taskOwners.Store(t.ID, owner)
 	}
 	return owner, nil
+}
+
+// retryTaskOwner waits for a lease left behind by a killed process to expire,
+// then acquires it and starts the task. Only one retry loop runs per task.
+func (e *Engine) retryTaskOwner(ctx context.Context, t *Task) {
+	if t == nil {
+		return
+	}
+	if _, loaded := e.ownerWait.LoadOrStore(t.ID, struct{}{}); loaded {
+		return
+	}
+	go func() {
+		defer e.ownerWait.Delete(t.ID)
+		ticker := time.NewTicker(5 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+			}
+			if e.IsDeleting(t.ID) || e.IsPaused(t.ID) || e.Started(t.ID) || e.m == nil {
+				return
+			}
+			if _, ok := e.m.Task(t.ID); !ok {
+				return
+			}
+			lc := t.lifecycleSnapshot()
+			if lc.Paused || lc.Queued || isTerminalStatus(lc.Status) {
+				return
+			}
+			if _, err := e.ensureTaskOwner(t); err != nil {
+				if errors.Is(err, db.ErrBudgetOwnerActive) {
+					continue
+				}
+				log.Printf("[engine] task %s owner retry stopped: %v", t.ID, err)
+				return
+			}
+			log.Printf("[engine] task %s previous owner lease expired; starting runtime", t.ID)
+			e.Run(ctx, t)
+			return
+		}
+	}()
 }
 
 // startOwnerLeaseKeeper renews the lease until the returned stop function runs.
