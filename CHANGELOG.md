@@ -7,6 +7,14 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.10.13] - 2026-12-17
+
+### 修复
+
+- **NOA 预算检查导致长上下文确定性失败**：任务 #7 继承历史后 planner 请求因 tool_result 体积超过 128K 预算被 
+oaBudgetProvider 直接拒绝（estimate 128460 / 133159 exceeds 128000），反复 
+oa request budget exceeded 无法推进。现在超限时把最大的 tool_result 正文按头尾保留压缩到预算内（保留落盘路径指针，原始完整输出仍在磁盘可 Read/Grep 取回），请求不再被确定性拒绝；只有系统提示等不可压缩部分本身超限时才报错。
+
 ## [0.10.12] - 2026-12-17
 
 ### 修复
@@ -1875,6 +1883,7 @@ First release of this fork. The engine underneath is still upstream's, but this 
 [0.3.4]: https://github.com/Autumn-27/ARTEX/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/Autumn-27/ARTEX/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/Autumn-27/ARTEX/compare/v0.3.1...v0.3.2
+
 
 
 
