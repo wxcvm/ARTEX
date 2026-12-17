@@ -7,6 +7,12 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.10.2] - 2026-12-17
+
+### 修复
+
+- **订阅拉取出口回退**：`POST /api/ip-proxy-pool/fetch` 按「当前全局代理（含运行中的代理池）→ 直连 → 环境变量代理」依次尝试，任一返回 HTTP 200 即采用。实测订阅站经本地上游出口返回 Cloudflare 403、直连返回 200，旧逻辑会把订阅误判为不可用并丢失节点；现在自动回退并在日志记录成功路径。
+
 ## [0.10.1] - 2026-12-17
 
 ### 修复

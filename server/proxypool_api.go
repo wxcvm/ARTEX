@@ -16,7 +16,9 @@ package server
 //   这样「设置 → 出口」页面里能看到"IP 代理池"这一项，也能和别的出口互相切换。
 
 import (
+	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -152,37 +154,12 @@ func (s *Server) proxyPoolFetch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	if s.m != nil {
-		if gp := strings.TrimSpace(s.m.GlobalProxy()); gp != "" && gp != db.ProxyPoolURL() {
-			if pu, perr := url.Parse(gp); perr == nil && pu.Host != "" {
-				transport.Proxy = http.ProxyURL(pu)
-			}
-		}
-	}
-	cli := &http.Client{Timeout: 30 * time.Second, Transport: transport}
-	req, err := http.NewRequest("GET", body.URL, nil)
-	if err != nil {
-		writeErr(w, 400, err.Error())
-		return
-	}
-	// 订阅站常按 UA 区分返回格式；用 Shadowrocket 拿通用 base64 列表
-	req.Header.Set("User-Agent", "Shadowrocket/2.2.17")
-	resp, err := cli.Do(req)
+	raw, via, err := s.fetchSubscriptionBytes(body.URL)
 	if err != nil {
 		writeErr(w, 400, "拉取订阅失败: "+err.Error())
 		return
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		writeErr(w, 400, "订阅返回 HTTP "+resp.Status)
-		return
-	}
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
-	if err != nil {
-		writeErr(w, 400, "读取订阅失败: "+err.Error())
-		return
-	}
+	log.Printf("[proxy-pool] subscription fetched via %s (%d bytes)", via, len(raw))
 
 	nodes, err := parseSubscription(raw)
 	if err != nil {
@@ -223,6 +200,90 @@ func (s *Server) proxyPoolFetch(w http.ResponseWriter, r *http.Request) {
 		"count": len(nodes),
 		"nodes": nodes,
 	})
+}
+
+// fetchSubscriptionBytes tries the routes a subscription may need: the
+// configured global proxy (including a running pool), a direct connection,
+// then the process environment proxy. A subscription provider behind
+// Cloudflare can reject one egress with 403 while another works; the old
+// single-client path made that look like a dead subscription.
+func (s *Server) fetchSubscriptionBytes(rawURL string) ([]byte, string, error) {
+	type candidate struct {
+		name  string
+		proxy *url.URL
+	}
+	var cands []candidate
+	if s.m != nil {
+		if gp := strings.TrimSpace(s.m.GlobalProxy()); gp != "" {
+			if pu, err := url.Parse(gp); err == nil && pu.Host != "" {
+				poolMgr.mu.Lock()
+				running := poolMgr.running
+				poolMgr.mu.Unlock()
+				if gp != db.ProxyPoolURL() || running {
+					cands = append(cands, candidate{"global_proxy", pu})
+				}
+			}
+		}
+	}
+	cands = append(cands, candidate{"direct", nil})
+	if envReq, _ := http.NewRequest("GET", "https://example.invalid/", nil); envReq != nil {
+		if pu, err := http.ProxyFromEnvironment(envReq); err == nil && pu != nil {
+			cands = append(cands, candidate{"env_proxy", pu})
+		}
+	}
+	seen := map[string]bool{}
+	var lastErr error
+	for _, c := range cands {
+		key := "direct"
+		if c.proxy != nil {
+			key = c.proxy.String()
+		}
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		tr := &http.Transport{
+			Proxy:               nil,
+			TLSHandshakeTimeout: 10 * time.Second,
+			DialContext: (&net.Dialer{
+				Timeout:   10 * time.Second,
+				KeepAlive: 15 * time.Second,
+			}).DialContext,
+		}
+		if c.proxy != nil {
+			tr.Proxy = http.ProxyURL(c.proxy)
+		}
+		cli := &http.Client{Timeout: 30 * time.Second, Transport: tr}
+		req, err := http.NewRequest("GET", rawURL, nil)
+		if err != nil {
+			tr.CloseIdleConnections()
+			return nil, "", err
+		}
+		// 订阅站常按 UA 区分返回格式；用 Shadowrocket 拿通用 base64 列表
+		req.Header.Set("User-Agent", "Shadowrocket/2.2.17")
+		resp, err := cli.Do(req)
+		if err != nil {
+			lastErr = fmt.Errorf("%s: %w", c.name, err)
+			tr.CloseIdleConnections()
+			continue
+		}
+		body, rerr := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+		resp.Body.Close()
+		tr.CloseIdleConnections()
+		if rerr != nil {
+			lastErr = fmt.Errorf("%s: %w", c.name, rerr)
+			continue
+		}
+		if resp.StatusCode != http.StatusOK {
+			lastErr = fmt.Errorf("%s 返回 HTTP %s", c.name, resp.Status)
+			continue
+		}
+		return body, c.name, nil
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("没有可用的拉取路径")
+	}
+	return nil, "", lastErr
 }
 
 // proxyPoolEnable 启用代理池：拉起 mihomo、把 localhost 地址写进 global_proxy。
