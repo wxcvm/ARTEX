@@ -158,12 +158,12 @@ export default function ProxyPoolPage() {
             setGwDur(String(s.gateway.duration || 15));
             setGwScheme(s.gateway.scheme || "http");
             setGwUpstream(s.gateway.upstream || "");
-            if (s.static) {
-              setStLines(s.static.lines || "");
-              setUpScheme(s.static.scheme || "http");
-              // 静态池的前置代理也回填到同一组 4 字段（复用 buildUpstreamProxy 的解析）
-              if (s.static.upstream) setGwUpstream(s.static.upstream);
-            }
+          }
+          if (s.static) {
+            setStLines(s.static.lines || "");
+            setUpScheme(s.static.scheme || "http");
+            // 静态池的前置代理也回填到同一组 4 字段（复用 buildUpstreamProxy 的解析）
+            if (s.static.upstream) setGwUpstream(s.static.upstream);
           }
           setInitialized(true);
         }

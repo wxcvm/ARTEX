@@ -257,7 +257,15 @@ func refreshGatewayNodes(p *db.ProxyPool) error {
 	if err := normalizeGateway(p.Gateway); err != nil {
 		return err
 	}
-	p.Nodes = buildGatewayNodes(p.Gateway)
+	// Rotating the gateway's sids must not discard purchased static exits:
+	// they are the primary, gateway is the fallback.
+	kept := make([]db.ProxyPoolNode, 0, len(p.Nodes))
+	for _, n := range p.Nodes {
+		if strings.HasPrefix(n.Name, staticNodePrefix) {
+			kept = append(kept, n)
+		}
+	}
+	p.Nodes = append(kept, buildGatewayNodes(p.Gateway)...)
 	p.ActiveName = "" // 节点全换了，手动固定作废
 	return nil
 }

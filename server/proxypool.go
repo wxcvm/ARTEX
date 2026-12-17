@@ -53,6 +53,7 @@ type proxyPoolMgr struct {
 	mu      sync.Mutex
 	cmd     *exec.Cmd
 	cancel  context.CancelFunc
+	done    chan struct{} // closed when the current mihomo process has been reaped
 	running bool
 	exited  bool // stdout 已 EOF = 进程退出了（用于启动失败时立刻发现，不用干等超时）
 	// gen 是实例代号。每次启动 +1，日志 goroutine 捕获自己的代号，
@@ -71,9 +72,11 @@ var poolMgr = &proxyPoolMgr{}
 
 // mihomoBin 返回当前平台的 mihomo 可执行文件路径。
 func (s *Server) mihomoBin() string {
-	name := "mihomo-" + runtime.GOOS + "-" + runtime.GOARCH
-	if runtime.GOOS == "windows" {
-		name += ".exe"
+	name := mihomoBinaryName()
+	if p := strings.TrimSpace(os.Getenv("ARTEX_MIHOMO_PATH")); p != "" {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p
+		}
 	}
 	// 查找顺序：
 	//   1. <dataDir>/tools/mihomo/   —— 标准布局
@@ -93,11 +96,17 @@ func (s *Server) mihomoBin() string {
 			filepath.Join(filepath.Dir(exeDir), "data", "tools", "mihomo", name),
 		)
 	}
+	if local := os.Getenv("LOCALAPPDATA"); local != "" {
+		cands = append(cands, filepath.Join(local, "ARTEX", "tools", "mihomo", name))
+	}
 	cands = append(cands, name, filepath.Join("data", "tools", "mihomo", name))
 	for _, c := range cands {
 		if st, err := os.Stat(c); err == nil && !st.IsDir() {
 			return c
 		}
+	}
+	if p, err := exec.LookPath("mihomo"); err == nil {
+		return p
 	}
 	return ""
 }
@@ -128,6 +137,7 @@ func parseSubscription(body []byte) ([]db.ProxyPoolNode, error) {
 
 	var nodes []db.ProxyPoolNode
 	seen := map[string]bool{}
+	seenNames := map[string]bool{}
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -149,6 +159,29 @@ func parseSubscription(body []byte) ([]db.ProxyPoolNode, error) {
 			continue
 		}
 		seen[key] = true
+		// mihomo refuses duplicate proxy names. Airports frequently reuse a
+		// remark for different servers, which made the whole config fail to
+		// load. Give the collision a deterministic suffix and keep Raw in sync
+		// so switch/pin requests address the same name the UI shows.
+		name := n.Name
+		if name == "" {
+			name = fmt.Sprintf("%s:%d", n.Server, n.Port)
+		}
+		if seenNames[name] {
+			base := name
+			for k := 2; ; k++ {
+				cand := fmt.Sprintf("%s #%d", base, k)
+				if !seenNames[cand] {
+					name = cand
+					break
+				}
+			}
+		}
+		seenNames[name] = true
+		n.Name = name
+		if n.Raw != nil {
+			n.Raw["name"] = name
+		}
 		nodes = append(nodes, n)
 	}
 	if len(nodes) == 0 {
@@ -346,12 +379,7 @@ func buildMihomoConfig(p *db.ProxyPool) map[string]any {
 	names := make([]string, 0, len(p.Nodes))
 	proxies := make([]any, 0, len(p.Nodes)+1)
 
-	// 前置代理：网关型池可以要求「先经某个本地代理出去，再连网关」。
-	// 典型场景是 CLIProxy 拒绝大陆 IP 直连，而本机有个能出国的 7892。
-	// 前置节点单独放进 proxies 但**不进策略组**，否则它会变成一个候选出口。
 	upName := ""
-	// 网关型和静态型都需要前置：两者都跑在有大陆 IP 封锁的服务商上。
-	// 订阅型不需要 —— 机场节点本身就是出国通道。
 	var upstreamRaw string
 	switch poolKind(p) {
 	case db.PoolKindGateway:
@@ -374,21 +402,26 @@ func buildMihomoConfig(p *db.ProxyPool) map[string]any {
 		if n.Raw == nil {
 			continue
 		}
-		names = append(names, n.Name)
-		if upName != "" {
-			// mihomo 的 dialer-proxy：这个节点自己对外连接时先走 upName
-			n.Raw["dialer-proxy"] = upName
+		// Copy before touching: Raw is shared with the persisted/in-memory
+		// ProxyPool. Writing dialer-proxy into it directly used to leak a
+		// stale upstream reference into later configs after the upstream was
+		// removed, making mihomo fail with "dialer-proxy not found".
+		raw := make(map[string]any, len(n.Raw)+1)
+		for k, v := range n.Raw {
+			raw[k] = v
 		}
-		proxies = append(proxies, n.Raw)
+		if upName != "" {
+			raw["dialer-proxy"] = upName
+		} else {
+			delete(raw, "dialer-proxy")
+		}
+		if strings.TrimSpace(n.Name) != "" {
+			raw["name"] = n.Name
+		}
+		names = append(names, n.Name)
+		proxies = append(proxies, raw)
 	}
 
-	// 按来源把节点分成两组：静态（ST-xx）和网关（GW-xx）。
-	//
-	// 为什么分：静态 IP 是买来的固定出口，稳定但数量少；网关是动态 sid，
-	// 一条挂了还能再换 sid，数量多但每条都可能被目标站封。
-	// 两者叠成「静态优先、全挂了自动切网关」的 fallback 链，
-	// 比把 51 个节点混在一个 url-test 里按延迟挑更符合使用意图 ——
-	// 混着挑会因为网关节点延迟低而把静态挤掉。
 	var staticNames, gatewayNames []string
 	for _, n := range names {
 		if strings.HasPrefix(n, staticNodePrefix) {
@@ -401,65 +434,71 @@ func buildMihomoConfig(p *db.ProxyPool) map[string]any {
 	const (
 		groupStatic = "ARTEX-STATIC"
 		groupGW     = "ARTEX-GATEWAY"
+		groupAuto   = "ARTEX-AUTO"
 	)
+	const probeURL = "https://www.gstatic.com/generate_204"
 	probe := func(groupName string, list []string) map[string]any {
 		return map[string]any{
 			"name":      groupName,
 			"type":      "url-test",
 			"proxies":   list,
-			"url":       "https://www.gstatic.com/generate_204",
+			"url":       probeURL,
 			"interval":  60,
 			"tolerance": 50,
 		}
 	}
 
 	var groups []any
-	var topChain []string
 	if len(staticNames) > 0 {
 		groups = append(groups, probe(groupStatic, staticNames))
-		topChain = append(topChain, groupStatic)
 	}
 	if len(gatewayNames) > 0 {
 		groups = append(groups, probe(groupGW, gatewayNames))
-		topChain = append(topChain, groupGW)
 	}
 
-	// 顶层组：两种都有时用 fallback（按顺序试，前一组全挂才用下一组），
-	// 只有一种时直接就是那一个组的内容。
-	var top map[string]any
+	// ARTEX-POOL must always be a selector: the rotate/switch paths call
+	// PUT /proxies/ARTEX-POOL, which mihomo rejects for url-test/fallback
+	// groups. Auto selection lives in child groups; the selector's first entry
+	// is the auto group (or the manually pinned node), and the individual node
+	// names remain valid switch targets.
+	defaultChoice := ""
 	switch {
-	case len(topChain) == 0:
-		top = map[string]any{"name": db.ProxyPoolGroupTag, "type": "select", "proxies": []string{"DIRECT"}}
-	case len(topChain) == 1:
-		// 单一来源：沿用原行为（url-test，手动选中时改 select）
-		if len(staticNames) > 0 {
-			top = probe(db.ProxyPoolGroupTag, staticNames)
-		} else {
-			top = probe(db.ProxyPoolGroupTag, gatewayNames)
-		}
-	default:
-		top = map[string]any{
-			"name":     db.ProxyPoolGroupTag,
+	case len(staticNames) > 0 && len(gatewayNames) > 0:
+		groups = append(groups, map[string]any{
+			"name":     groupAuto,
 			"type":     "fallback",
-			"proxies":  topChain,
-			"url":      "https://www.gstatic.com/generate_204",
+			"proxies":  []string{groupStatic, groupGW},
+			"url":      probeURL,
 			"interval": 60,
-		}
+		})
+		defaultChoice = groupAuto
+	case len(staticNames) > 0:
+		defaultChoice = groupStatic
+	case len(gatewayNames) > 0:
+		defaultChoice = groupGW
 	}
-	// 手动选中某个节点时，顶层改成 select 固定它（否则按 fallback/延迟自动选）
+	pinned := ""
 	if p.ActiveName != "" {
-		allNames := append(append([]string{}, staticNames...), gatewayNames...)
-		for _, n := range allNames {
+		for _, n := range names {
 			if n == p.ActiveName {
-				top = map[string]any{
-					"name":    db.ProxyPoolGroupTag,
-					"type":    "select",
-					"proxies": topChain,
-				}
+				pinned = n
 				break
 			}
 		}
 	}
+	topProxies := make([]string, 0, 2+len(names))
+	if pinned != "" {
+		topProxies = append(topProxies, pinned)
+	}
+	if defaultChoice != "" {
+		topProxies = append(topProxies, defaultChoice)
+	}
+	topProxies = append(topProxies, staticNames...)
+	topProxies = append(topProxies, gatewayNames...)
+	if len(topProxies) == 0 {
+		topProxies = []string{"DIRECT"}
+	}
+	top := map[string]any{"name": db.ProxyPoolGroupTag, "type": "select", "proxies": topProxies}
 	groups = append(groups, top)
 
 	return map[string]any{
@@ -482,6 +521,9 @@ func buildMihomoConfig(p *db.ProxyPool) map[string]any {
 // startMihomo 是容错入口：坏节点会被逐个剔除直到能起来（见 proxypool_fallback.go）。
 // 成功后把实际生效的节点写回 p，这样前端看到的列表和 mihomo 里的一致。
 func (s *Server) startMihomo(p *db.ProxyPool) error {
+	if _, err := s.ensureMihomoBinary(); err != nil {
+		return err
+	}
 	nodes, dropped, err := s.startMihomoWithFallback(p)
 	if err != nil {
 		if len(dropped) > 0 {
@@ -574,6 +616,8 @@ func (s *Server) startMihomoOnce(p *db.ProxyPool) error {
 
 	poolMgr.cmd = cmd
 	poolMgr.cancel = cancel
+	done := make(chan struct{})
+	poolMgr.done = done
 	poolMgr.running = true
 	poolMgr.exited = false
 	poolMgr.gen++
@@ -585,7 +629,7 @@ func (s *Server) startMihomoOnce(p *db.ProxyPool) error {
 	poolMgr.mu.Unlock()
 
 	// 收日志（只留最后 200 行，给前端排错）
-	go func(gen int) {
+	go func(gen int, done chan struct{}) {
 		sc := bufio.NewScanner(stdout)
 		for sc.Scan() {
 			line := sc.Text()
@@ -599,6 +643,11 @@ func (s *Server) startMihomoOnce(p *db.ProxyPool) error {
 			}
 			poolMgr.mu.Unlock()
 		}
+		// Reap the process here, the only goroutine that drains stdout. Calling
+		// Process.Wait from stopMihomo while this scanner still reads the pipe
+		// races with pipe teardown and can lose the exited flag.
+		_ = cmd.Wait()
+		close(done)
 		// stdout EOF = 这个实例退出了。**必须校验代号**：
 		// 旧实例的 goroutine 可能在新实例启动之后才读到 EOF，
 		// 不校验就会把新实例误标成"已退出"。
@@ -607,7 +656,7 @@ func (s *Server) startMihomoOnce(p *db.ProxyPool) error {
 			poolMgr.exited = true
 		}
 		poolMgr.mu.Unlock()
-	}(myGen)
+	}(myGen, done)
 
 	// 等它就绪（最多 10 秒）：能连上 API 端口就算起来了
 	deadline := time.Now().Add(10 * time.Second)
@@ -644,11 +693,18 @@ func (s *Server) stopMihomoLocked() {
 	}
 	if poolMgr.cmd != nil && poolMgr.cmd.Process != nil {
 		_ = poolMgr.cmd.Process.Kill()
-		_, _ = poolMgr.cmd.Process.Wait()
 	}
+	done := poolMgr.done
 	poolMgr.cmd = nil
 	poolMgr.cancel = nil
+	poolMgr.done = nil
 	poolMgr.running = false
+	if done != nil {
+		select {
+		case <-done:
+		case <-time.After(3 * time.Second):
+		}
+	}
 	// 等端口释放
 	for i := 0; i < 20; i++ {
 		if portFree(db.ProxyPoolPort) {
@@ -729,7 +785,7 @@ func poolAPI(method, path string, body any) ([]byte, int, error) {
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	cli := &http.Client{Timeout: 15 * time.Second}
+	cli := poolAPIClient
 	resp, err := cli.Do(req)
 	if err != nil {
 		return nil, 0, err
@@ -739,17 +795,49 @@ func poolAPI(method, path string, body any) ([]byte, int, error) {
 	return b, resp.StatusCode, nil
 }
 
+// poolAPIClient talks to mihomo's localhost controller. Proxy must be nil:
+// inheriting HTTP_PROXY from the environment sends 127.0.0.1:17891 through the
+// user's upstream proxy, which breaks every status/switch/reload call.
+var poolAPIClient = &http.Client{
+	Timeout: 15 * time.Second,
+	Transport: &http.Transport{
+		Proxy:               nil,
+		DisableKeepAlives:   true,
+		TLSHandshakeTimeout: 5 * time.Second,
+		DialContext: (&net.Dialer{
+			Timeout:   3 * time.Second,
+			KeepAlive: 15 * time.Second,
+		}).DialContext,
+	},
+}
+
 // poolCurrentNode 查策略组当前用哪个节点。
 func poolCurrentNode() string {
-	b, code, err := poolAPI("GET", "/proxies/"+db.ProxyPoolGroupTag, nil)
-	if err != nil || code != 200 {
-		return ""
+	// ARTEX-POOL is a selector whose first entries are the auto groups.
+	// "now" may therefore point at ARTEX-AUTO / ARTEX-STATIC / ARTEX-GATEWAY;
+	// follow those until a real leaf node is reached.
+	name := db.ProxyPoolGroupTag
+	for i := 0; i < 4; i++ {
+		b, code, err := poolAPI("GET", "/proxies/"+url.PathEscape(name), nil)
+		if err != nil || code != 200 {
+			return ""
+		}
+		var j struct {
+			Name string `json:"name"`
+			Now  string `json:"now"`
+		}
+		if json.Unmarshal(b, &j) != nil {
+			return ""
+		}
+		if j.Now == "" || j.Now == name {
+			return ""
+		}
+		if !strings.HasPrefix(j.Now, "ARTEX-") {
+			return j.Now
+		}
+		name = j.Now
 	}
-	var j struct {
-		Now string `json:"now"`
-	}
-	_ = json.Unmarshal(b, &j)
-	return j.Now
+	return ""
 }
 
 // poolSwitchTo 切到指定节点。

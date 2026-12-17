@@ -231,6 +231,16 @@
       "path": "tools/frps.exe",
       "env": "",
       "category": "tunnel"
+    },
+    {
+      "name": "mihomo",
+      "purpose": "IP 代理池内核（订阅/网关/静态代理统一走本地 17890 混合端口）",
+      "version": "v1.19.35",
+      "platform": "windows/amd64",
+      "sha256": "ae3ac5ffb692123e0ab06a0a2620a73381d945a5222ed9c3a843038e0c203db0",
+      "path": "tools/mihomo/mihomo-windows-amd64.exe",
+      "env": "ARTEX_MIHOMO_PATH",
+      "category": "proxy"
     }
   ]
 }

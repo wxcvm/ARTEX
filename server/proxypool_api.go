@@ -18,6 +18,7 @@ package server
 import (
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -71,8 +72,17 @@ func (s *Server) proxyPoolState(w http.ResponseWriter, r *http.Request) {
 		poolMgr.running = false
 		poolMgr.mu.Unlock()
 		running = false
-		p.LastError = "mihomo 已退出（端口不再监听），代理池停止工作，请重新「启用」"
+		p.Enabled = false
+		p.LastError = "mihomo 已退出（端口不再监听），代理池已停用并还原全局代理，请重新「启用」"
 		_ = pg.SaveProxyPool(p)
+		// Leaving global_proxy pointed at a dead local port breaks every agent
+		// request. Release ownership so the previous proxy/direct is restored.
+		if s.m != nil && s.m.GlobalProxy() == db.ProxyPoolURL() {
+			_, _, _ = s.m.DisableForkProxyPool()
+		}
+		resetBanRotate()
+		s.refreshBanHandler()
+		invalidatePoolExit()
 	}
 
 	k := p.Kind
@@ -142,7 +152,15 @@ func (s *Server) proxyPoolFetch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cli := &http.Client{Timeout: 30 * time.Second}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	if s.m != nil {
+		if gp := strings.TrimSpace(s.m.GlobalProxy()); gp != "" && gp != db.ProxyPoolURL() {
+			if pu, perr := url.Parse(gp); perr == nil && pu.Host != "" {
+				transport.Proxy = http.ProxyURL(pu)
+			}
+		}
+	}
+	cli := &http.Client{Timeout: 30 * time.Second, Transport: transport}
 	req, err := http.NewRequest("GET", body.URL, nil)
 	if err != nil {
 		writeErr(w, 400, err.Error())
@@ -326,10 +344,6 @@ func (s *Server) proxyPoolSwitch(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 404, "节点不存在")
 			return
 		}
-		if err := poolSwitchTo(body.Name); err != nil {
-			writeErr(w, 500, err.Error())
-			return
-		}
 	}
 
 	p.ActiveName = body.Name
@@ -339,11 +353,23 @@ func (s *Server) proxyPoolSwitch(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	// 手动切换后要让 mihomo 重新生成配置（select 组 vs url-test 组不同）
+	// Rebuild the config so the selector's default entry becomes the pinned
+	// node (or the auto group when name is empty). Switching before restart
+	// used to fail because the old top group was a url-test with no node names.
 	if err := s.startMihomo(p); err != nil {
+		p.LastError = err.Error()
+		_ = pg.SaveProxyPool(p)
 		writeErr(w, 500, err.Error())
 		return
 	}
+	if body.Name != "" {
+		if err := poolSwitchTo(body.Name); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	p.LastError = ""
+	_ = pg.SaveProxyPool(p)
 	invalidatePoolExit() // 换了节点，出口 IP 变了
 	writeJSON(w, 200, map[string]any{"ok": true, "current_node": poolCurrentNode()})
 }

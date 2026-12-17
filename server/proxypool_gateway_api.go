@@ -188,7 +188,18 @@ func (s *Server) proxyPoolRotateSID(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "网关配置缺失")
 		return
 	}
-	base := stripSessionParams(gw.Username)
+	// Rebuild the base exactly like buildGatewayNodes: Account + Region are
+	// authoritative. Old code used stripSessionParams(gw.Username), which
+	// dropped "-region-XX" when the username was stored as the bare account.
+	acct := gw.Account
+	if acct == "" {
+		acct = stripSessionParams(gw.Username)
+	}
+	region := gw.Region
+	if region == "" {
+		region = "Rand"
+	}
+	base := fmt.Sprintf("%s-region-%s", acct, region)
 	dur := gw.Duration
 	if dur <= 0 {
 		dur = gatewayDefaultDuration
@@ -221,6 +232,12 @@ func (s *Server) proxyPoolRotateSID(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 500, fmt.Sprintf("重载失败(%v)，重启也失败(%v)", err, err2))
 			return
 		}
+	}
+	// Reloading resets select groups to their default (auto) entry; pin the
+	// selector back to the node whose sid we just rotated.
+	if err := poolSwitchTo(cur); err != nil {
+		writeErr(w, 500, fmt.Sprintf("sid 已更换但未能保持节点 %s: %v", cur, err))
+		return
 	}
 	invalidatePoolExit()
 	writeJSON(w, 200, map[string]any{"ok": true, "node": cur, "username": newUser})

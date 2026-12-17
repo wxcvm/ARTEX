@@ -7,6 +7,18 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.10.1] - 2026-12-17
+
+### 修复
+
+- **IP 代理池可用性**：随包/首次启用自动获取并校验 mihomo `v1.19.35`（Windows/Linux/macOS 五种平台内置 SHA-256），修复安装包与源码运行缺少内核导致「启用」必然失败；新增 `packaging/fetch-mihomo.py` 补打包脚本引用。
+- **代理池切节点**：顶层 `ARTEX-POOL` 改为始终为 `select`（首项为自动选择子组，其余为全部叶子节点），修复 url-test/fallback 组拒绝 `PUT /proxies` 导致自动换 IP、手动固定、轮换全部失效；当前节点解析会跟随嵌套策略组落到真实叶子节点；重载配置后保持固定节点。
+- **代理池配置生成**：复制节点 Raw 后再写 `dialer-proxy`，移除前置代理后不再残留失效引用；订阅重名节点自动加后缀，避免 mihomo 因重名拒绝整份配置；端口校验补齐上限。
+- **代理池生命周期**：mihomo 崩溃后自动停用并还原 `global_proxy`（状态查询与守护循环两处），不再让全局代理指向死端口；进程回收改在日志 goroutine 中 `Wait`，消除管道竞态；本机控制器客户端禁止继承环境代理。
+- **网关/静态混合池**：换一批 IP 不再丢弃静态节点，换 sid 保留地区参数并保持当前节点。
+- **前端**：静态代理池刷新页面后正确回填清单与前置代理；修复内嵌 WebUI 回退路由重复写响应头。
+- **技能加载**：`kbc-*` 知识包目录名带前缀但 frontmatter 名称合法时不再误报「frontmatter did not parse」。
+
 ## [0.10.0] - 2026-12-16
 
 ### 合流上游 0.7.2

@@ -91,8 +91,15 @@ func (s *Server) watchProxyPool() {
 			_ = pg.SaveProxyPool(p)
 			if fails >= proxyMaxRestarts {
 				gaveUp = true
-				p.LastError = "mihomo 连续 " + itoa(int64(proxyMaxRestarts)) + " 次重启失败，已停止自动恢复，请手动「启用」或查看日志"
+				p.Enabled = false
+				p.LastError = "mihomo 连续 " + itoa(int64(proxyMaxRestarts)) + " 次重启失败，已停用代理池并还原全局代理，请手动「启用」或查看日志"
 				_ = pg.SaveProxyPool(p)
+				if s.m.GlobalProxy() == db.ProxyPoolURL() {
+					if _, _, derr := s.m.DisableForkProxyPool(); derr != nil {
+						log.Printf("[proxy-pool] 放弃自动恢复后还原全局代理失败: %v", derr)
+					}
+				}
+				s.refreshBanHandler()
 				log.Printf("[proxy-pool] mihomo 重启连续失败 %d 次，放弃自动恢复", fails)
 			} else {
 				nextTry = time.Now().Add(proxyBackoff(fails))

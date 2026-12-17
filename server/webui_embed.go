@@ -46,7 +46,6 @@ func (s *Server) webuiHandler() http.Handler {
 				return
 			}
 		}
-		http.ServeFileFS(w, r, root, "index.html")
 		if !serveWebAsset(w, r, root, "index.html", false) {
 			http.NotFound(w, r)
 		}

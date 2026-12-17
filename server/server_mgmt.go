@@ -1490,7 +1490,10 @@ func warnBrokenSkills(dir string) {
 		return
 	}
 	for _, s := range reg.List() {
-		if s.Dir == "" || s.Name == filepath.Base(s.Dir) {
+		base := filepath.Base(s.Dir)
+		// Knowledge packs are installed under kbc-<frontmatter name>; that
+		// prefix is intentional and is not evidence of a YAML parse fallback.
+		if s.Dir == "" || s.Name == base || "kbc-"+s.Name == base {
 			continue
 		}
 		slog.Warn("[skill] frontmatter did not parse (loaded under directory name; fix YAML in SKILL.md)", "skill", s.Name, "path", filepath.Join(s.Dir, "SKILL.md"))

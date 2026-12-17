@@ -103,7 +103,7 @@ func parseStaticLines(text string, defaultScheme string) ([]pgdb.ProxyPoolNode, 
 			errs = append(errs, fmt.Sprintf("第 %d 行协议不支持（%s）：%s", lineNo, scheme, line))
 			continue
 		}
-		if host == "" || port <= 0 {
+		if host == "" || port <= 0 || port > 65535 {
 			errs = append(errs, fmt.Sprintf("第 %d 行地址不完整：%s", lineNo, line))
 			continue
 		}
