@@ -80,6 +80,9 @@ func (s *Server) registerForkRoutes(mux *apiMux) {
 	// egress pool (subscription/gateway/static, mihomo lifecycle) lives under
 	// its own /api/ip-proxy-pool/* namespace.
 	s.handleAuth(mux, "GET /api/ip-proxy-pool/state", s.proxyPoolState)
+	// One-click auto-allow for ask approvals (deny rules stay enforced).
+	s.handleAuth(mux, "GET /api/guard/auto-allow", s.guardAutoAllow)
+	s.handleAuth(mux, "PUT /api/guard/auto-allow", s.guardAutoAllow)
 	s.handleAuth(mux, "GET /api/egress/proxies", s.egressList)
 	s.handleAuth(mux, "POST /api/egress/proxies", s.egressCreate)
 	s.handleAuth(mux, "PUT /api/egress/proxies/{id}", s.egressUpdate)

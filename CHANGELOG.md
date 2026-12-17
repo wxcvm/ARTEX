@@ -7,6 +7,12 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.10.5] - 2026-12-17
+
+### 修复
+
+- **一键放行 API 404**：前端 GET/PUT /api/guard/auto-allow 已有调用但服务端未注册路由，导致无人值守无法启用自动放行；新增处理器并挂载路由（deny 规则仍强制拦截）。
+
 ## [0.10.4] - 2026-12-17
 
 ### 修复
@@ -1822,3 +1828,4 @@ First release of this fork. The engine underneath is still upstream's, but this 
 [0.3.4]: https://github.com/Autumn-27/ARTEX/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/Autumn-27/ARTEX/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/Autumn-27/ARTEX/compare/v0.3.1...v0.3.2
+
