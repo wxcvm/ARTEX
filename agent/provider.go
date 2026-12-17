@@ -242,7 +242,7 @@ func compactionConfig(windowTokens int) *compaction.Config {
 	// so capability is preserved while per-call input stays bounded.
 	// ARTEX_CONTEXT_BUDGET_K overrides the cap in K tokens; 0 uses the full
 	// model window, values below 32K are raised to 32K.
-	budgetK := 80
+	budgetK := 128
 	if v := strings.TrimSpace(os.Getenv("ARTEX_CONTEXT_BUDGET_K")); v != "" {
 		var n int
 		if _, err := fmt.Sscanf(v, "%d", &n); err == nil && n >= 0 {

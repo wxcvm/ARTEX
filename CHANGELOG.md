@@ -7,6 +7,13 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.10.11] - 2026-12-17
+
+### 修复
+
+- **80K 上下文预算导致合法长上下文规划失败**：任务 #7 继承任务 #6 资产后 planner 受保护上下文估算 89,684 tokens，超过 80K 预算触发 
+oa request budget exceeded ... protected context cannot fit。默认有效窗口上限从 80K 提升到 **128K**（仍显著低于 200K 模型窗口，长任务照常压缩旧轮次），ARTEX_CONTEXT_BUDGET_K 可调。
+
 ## [0.10.10] - 2026-12-17
 
 ### 优化（不改能力）
@@ -1862,6 +1869,7 @@ First release of this fork. The engine underneath is still upstream's, but this 
 [0.3.4]: https://github.com/Autumn-27/ARTEX/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/Autumn-27/ARTEX/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/Autumn-27/ARTEX/compare/v0.3.1...v0.3.2
+
 
 
 
