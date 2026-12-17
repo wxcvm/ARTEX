@@ -7,6 +7,12 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.10.4] - 2026-12-17
+
+### 修复
+
+- **任务永久卡在 recovery_required**：崩溃或被强制暂停时未结算的模型调用会进入 UNKNOWN，运行状态变为 `recovery_required`，但代码没有任何恢复入口，任务再也不能启动（日志：`durable run entered recovery_required during owner takeover; recovery is required`）。新增 `ReconcileBudgetRecovery`：新所有者取得租约后，把每个 UNKNOWN 调用按预留 token 全额保守结算并计 1 turn、释放 held 计数、恢复 active；绝不按零结算。`acquireTaskOwner` 检测到该状态时自动执行对账并继续执行，同时记录 `[budget] task N reconciled unresolved reservations at reserved cost; resuming`。
+
 ## [0.10.3] - 2026-12-17
 
 ### 修复

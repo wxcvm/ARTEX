@@ -138,6 +138,94 @@ AND owner_until > clock_timestamp() AND state <> 'closed'`, taskID, runID, epoch
 	return nil
 }
 
+// ReconcileBudgetRecovery lets the current owner resolve a run stuck in
+// recovery_required after a crash or forced cancellation left reservations in
+// UNKNOWN. Each unknown call is settled at its reserved token amount (a
+// conservative upper bound, never zero) and one turn, then held amounts are
+// released and the run becomes active again. Without this the task could never
+// run again: no API or UI path existed to clear the state.
+func (d *DB) ReconcileBudgetRecovery(taskID int64, runID string, ownerEpoch int64) error {
+	if err := validateBudgetIdentity(taskID, runID); err != nil {
+		return err
+	}
+	tx, err := d.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	var actual int64
+	var leaseActive bool
+	var state string
+	if err := tx.QueryRow(`SELECT owner_epoch,COALESCE(owner_until > clock_timestamp(),false),state
+FROM task_budget_runs WHERE task_id=$1 AND run_id=$2 FOR UPDATE`, taskID, runID).
+		Scan(&actual, &leaseActive, &state); err != nil {
+		return err
+	}
+	if err := budgetOwnerValid(ownerEpoch, actual, leaseActive); err != nil {
+		return err
+	}
+	if state == "closed" {
+		return errors.New("cannot reconcile a closed budget run")
+	}
+	if state == "active" {
+		return nil
+	}
+	var spentTokens, spentTurns, heldTokens, heldTurns int64
+	if err := tx.QueryRow(`SELECT spent_tokens,spent_turns,held_tokens,held_turns
+FROM task_budget_runs WHERE task_id=$1 AND run_id=$2`, taskID, runID).
+		Scan(&spentTokens, &spentTurns, &heldTokens, &heldTurns); err != nil {
+		return err
+	}
+	rows, err := tx.Query(`SELECT call_id,reserved_tokens FROM task_budget_calls
+WHERE task_id=$1 AND run_id=$2 AND state='unknown' FOR UPDATE`, taskID, runID)
+	if err != nil {
+		return err
+	}
+	type unknownCall struct {
+		id       string
+		reserved int64
+	}
+	var calls []unknownCall
+	for rows.Next() {
+		var c unknownCall
+		if err := rows.Scan(&c.id, &c.reserved); err != nil {
+			rows.Close()
+			return err
+		}
+		calls = append(calls, c)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	for _, c := range calls {
+		if heldTokens < c.reserved || heldTurns < 1 {
+			return errors.New("budget journal held-count inconsistency during recovery")
+		}
+		spentTokens, err = budgetJournalAdd(spentTokens, c.reserved)
+		if err != nil {
+			return err
+		}
+		spentTurns, err = budgetJournalAdd(spentTurns, 1)
+		if err != nil {
+			return err
+		}
+		heldTokens -= c.reserved
+		heldTurns--
+		if _, err := tx.Exec(`UPDATE task_budget_calls SET state='settled',actual_tokens=$4,settled_at=now()
+WHERE task_id=$1 AND run_id=$2 AND call_id=$3`, taskID, runID, c.id, c.reserved); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(`UPDATE task_budget_runs SET spent_tokens=$3,spent_turns=$4,
+held_tokens=$5,held_turns=$6,state='active',updated_at=now()
+WHERE task_id=$1 AND run_id=$2`, taskID, runID, spentTokens, spentTurns, heldTokens, heldTurns); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // ReleaseBudgetOwner revokes this epoch's write authority during graceful
 // shutdown. Any still-reserved calls are quarantined rather than forgotten.
 // It never resets or deletes counters, and old writers cannot settle afterward.

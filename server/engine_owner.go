@@ -97,7 +97,7 @@ func (e *Engine) acquireTaskOwner(t *Task) (*durableTaskOwner, error) {
 		return nil, fmt.Errorf("task %s durable budget limits differ from current configuration (stored tokens/turns=%d/%d, configured=%d/%d)",
 			t.ID, run.TokenLimit, run.TurnLimit, tokenLimit, turnLimit)
 	}
-	if run.State != "active" {
+	if run.State != "active" && run.State != "recovery_required" {
 		return nil, fmt.Errorf("task %s has an unresolved durable run (%s); recovery is required before execution", t.ID, run.State)
 	}
 
@@ -111,6 +111,21 @@ func (e *Engine) acquireTaskOwner(t *Task) (*durableTaskOwner, error) {
 	if err != nil {
 		_ = e.m.pg.ReleaseBudgetOwner(taskID, run.RunID, epoch)
 		return nil, fmt.Errorf("verify durable task run after ownership claim: %w", err)
+	}
+	if after.State == "recovery_required" {
+		// A killed process or forced pause left budget reservations UNKNOWN.
+		// Settle each at its reserved amount (never zero), release held
+		// counts and let the task continue instead of failing forever.
+		if rerr := e.m.pg.ReconcileBudgetRecovery(taskID, run.RunID, epoch); rerr != nil {
+			_ = e.m.pg.ReleaseBudgetOwner(taskID, run.RunID, epoch)
+			return nil, fmt.Errorf("reconcile durable task run recovery: %w", rerr)
+		}
+		log.Printf("[budget] task %s reconciled unresolved reservations at reserved cost; resuming", t.ID)
+		after, err = e.m.pg.ReadBudgetRun(taskID, run.RunID)
+		if err != nil {
+			_ = e.m.pg.ReleaseBudgetOwner(taskID, run.RunID, epoch)
+			return nil, fmt.Errorf("verify durable task run after recovery: %w", err)
+		}
 	}
 	if after.State != "active" {
 		_ = e.m.pg.ReleaseBudgetOwner(taskID, run.RunID, epoch)
