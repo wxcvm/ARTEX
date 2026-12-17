@@ -236,7 +236,29 @@ func compactionConfig(windowTokens int) *compaction.Config {
 	if windowTokens <= 0 {
 		windowTokens = defaultWindowK * 1000
 	}
-	return &compaction.Config{ContextWindow: windowTokens}
+	// Cap the effective compaction window so long worker/planner runs summarize
+	// older turns instead of replaying 80K-100K token histories. The summary is
+	// produced by the same provider and recent turns stay intact (KeepRecent),
+	// so capability is preserved while per-call input stays bounded.
+	// ARTEX_CONTEXT_BUDGET_K overrides the cap in K tokens; 0 uses the full
+	// model window, values below 32K are raised to 32K.
+	budgetK := 80
+	if v := strings.TrimSpace(os.Getenv("ARTEX_CONTEXT_BUDGET_K")); v != "" {
+		var n int
+		if _, err := fmt.Sscanf(v, "%d", &n); err == nil && n >= 0 {
+			budgetK = n
+		}
+	}
+	if budgetK > 0 {
+		budget := budgetK * 1000
+		if budget < minWindowK*1000 {
+			budget = minWindowK * 1000
+		}
+		if budget < windowTokens {
+			windowTokens = budget
+		}
+	}
+	return &compaction.Config{ContextWindow: windowTokens, KeepRecent: 10}
 }
 
 // defaultOpenAIResponsesModel is the model used by the openai-responses format

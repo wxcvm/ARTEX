@@ -7,6 +7,12 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.10.9] - 2026-12-17
+
+### 优化（不改能力）
+
+- **有界上下文预算**：compaction 有效窗口默认封顶 80K tokens（ARTEX_CONTEXT_BUDGET_K 可调，0 使用模型完整窗口，最小 32K），超限时由同一 provider 自动摘要旧轮次并保留最近 10 条消息；长工具链不再把 80K–100K 历史反复送入每次调用，关键证据与最近上下文仍在，能力不降级。
+
 ## [0.10.8] - 2026-12-17
 
 ### 调整（能力优先）
@@ -1850,6 +1856,7 @@ First release of this fork. The engine underneath is still upstream's, but this 
 [0.3.4]: https://github.com/Autumn-27/ARTEX/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/Autumn-27/ARTEX/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/Autumn-27/ARTEX/compare/v0.3.1...v0.3.2
+
 
 
 
