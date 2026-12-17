@@ -41,6 +41,8 @@ var (
 		"The planner judged the task goals met and set the task to done, then cancelled the Workers still running; these intents are marked stopped, not failed")
 	AbortSettleDrainTimeout = cause("settle_drain_timeout", "Task timeout wrap-up wait expired",
 		"After the task hit timeout it waited for running Workers to wrap up gracefully, but the 90-second drain grace was still not enough, so a hard cancel was performed; intents are marked exhausted, and facts and assets already written during wrap-up are kept")
+	AbortTaskTerminal = cause("task_terminal", "The task reached a terminal state",
+		"The task reached done/failed/timeout and its runtime is being torn down: planner, workers, claim sweep and owner renewal all stop so the durable owner can close the finished accounting epoch")
 
 	// Per-work context.
 	AbortKilledByPlanner = cause("killed_by_planner", "The planner terminated this intent",

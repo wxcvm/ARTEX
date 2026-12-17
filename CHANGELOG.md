@@ -7,6 +7,12 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.10.12] - 2026-12-17
+
+### 修复
+
+- **终态任务不释放运行资源**：任务 done/failed/timeout 后 planner/worker/claim-sweep/owner-renew 协程永不退出，owner 租约每 30 秒永久续期，导致持有预算永不释放、任务一直显示活跃、复活/恢复无法执行。新增 Engine.onTaskTerminal 终止钩子：终态时以 AbortTaskTerminal 取消任务级 context、等待运行时 goroutine 排空、清理 started/coord/runtimes 并用 FinalizeBudgetRun 保守结算未决调用（按预留额度计费、计 1 turn、绝不按零结算）、将工具执行标为 unknown、把预算轮次置为 closed 并清空租约。inalizeTerminalTaskBudget 在启动恢复时对遗留活跃预算的终态任务等租约到期后补做关闭。durableTaskOwner 绑定所属 runtime，防止旧运行时的延迟清理误删复活后的新 owner。SetTerminalHook 同时触发 sandbox 释放与运行时终结。
+
 ## [0.10.11] - 2026-12-17
 
 ### 修复
@@ -1869,6 +1875,7 @@ First release of this fork. The engine underneath is still upstream's, but this 
 [0.3.4]: https://github.com/Autumn-27/ARTEX/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/Autumn-27/ARTEX/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/Autumn-27/ARTEX/compare/v0.3.1...v0.3.2
+
 
 
 

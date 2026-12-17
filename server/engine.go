@@ -118,6 +118,7 @@ type Engine struct {
 	paused       sync.Map // taskID -> bool, user-paused (planner + workers idle but loops alive)
 	deleting     sync.Map // taskID -> bool, delete barrier (no new task-owned writes)
 	ownerWait    sync.Map // taskID -> struct{}, a retry after the previous process's owner lease expires
+	tearing      sync.Map // taskID -> chan struct{}, a terminal runtime teardown is draining; new Run waits for it
 	killDataDir  string
 	killExecPriv ExecPrivilege
 	localCleanup func(string, ExecPrivilege) error
@@ -466,8 +467,13 @@ func (e *Engine) StopTask(taskID string) {
 	e.inflight.Delete(taskID)
 	e.coordStarted.Delete(taskID)
 	e.budgets.Delete(taskID)
-	e.taskOwners.Delete(taskID)
+	if v, ok := e.taskOwners.Load(taskID); ok {
+		if o, _ := v.(*durableTaskOwner); o == nil || o.rt == rt {
+			e.taskOwners.Delete(taskID)
+		}
+	}
 	e.honeypots.Delete(taskID)
+	e.tearing.Delete(taskID)
 	e.deleteMu.Lock()
 	e.deleting.Delete(taskID)
 	e.deleteMu.Unlock()
@@ -1057,6 +1063,12 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 		e.deleteMu.RUnlock()
 		return
 	}
+	if done, ok := e.tearing.Load(t.ID); ok {
+		e.deleteMu.RUnlock()
+		<-done.(chan struct{})
+		e.Run(ctx, t)
+		return
+	}
 	if _, loaded := e.started.LoadOrStore(t.ID, true); loaded {
 		e.deleteMu.RUnlock()
 		t.Notify() // already running — just nudge a planning round
@@ -1118,6 +1130,11 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 	if rt == nil {
 		e.started.Delete(t.ID)
 		return
+	}
+	if owner != nil {
+		// Bind the durable owner to the runtime that owns it, so a late
+		// teardown of an old runtime can never evict a revived runtime's owner.
+		owner.rt = rt
 	}
 	// Loud, not silent (#830): a chat-spawned task can carry scope rows that
 	// grant no egress (agent-stamped company links stay unapproved), leaving

@@ -466,7 +466,12 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	// Fill the tool cache for any enabled MCP that has none yet (notably the
 	// seeded browser MCP on first run). Async so it never blocks startup.
 	go s.discoverEmptyMCPsOnStartup()
-	m.SetTerminalHook(s.releaseFinishedTaskSandbox)
+	m.SetTerminalHook(func(taskID string) {
+		s.releaseFinishedTaskSandbox(taskID)
+		if s.engine != nil {
+			s.engine.onTaskTerminal(taskID)
+		}
+	})
 	s.restoreTaskRuntimes()
 	s.startStaleSandboxReap()
 	go s.reconcileConcurrency()
@@ -510,7 +515,13 @@ func (s *Server) restoreTaskRuntimes() {
 		// admission, which calls Engine.Run itself. Starting their loops here
 		// only acquired a durable lease and then failed noisily when the
 		// previous process's lease had not expired yet.
-		if !lifecycle.Paused && !lifecycle.Queued && !isTerminalStatus(lifecycle.Status) {
+		if isTerminalStatus(lifecycle.Status) {
+			// A task that finished before the last shutdown may still own an
+			// active budget epoch; finalize it once the old lease expires.
+			go s.engine.finalizeTerminalTaskBudget(t.ID)
+			continue
+		}
+		if !lifecycle.Paused && !lifecycle.Queued {
 			s.engine.Run(s.ctx, t)
 		}
 	}

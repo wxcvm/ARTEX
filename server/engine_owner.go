@@ -27,6 +27,7 @@ type durableTaskOwner struct {
 	runID  string
 	epoch  int64
 	ttl    time.Duration
+	rt     *taskRuntime // runtime this owner belongs to; guards against a stale teardown deleting a revived owner
 
 	mu       sync.Mutex
 	released bool
@@ -131,10 +132,14 @@ func (e *Engine) acquireTaskOwner(t *Task) (*durableTaskOwner, error) {
 		_ = e.m.pg.ReleaseBudgetOwner(taskID, run.RunID, epoch)
 		return nil, fmt.Errorf("task %s durable run entered %s during owner takeover; recovery is required", t.ID, after.State)
 	}
-	return &durableTaskOwner{
+	owner := &durableTaskOwner{
 		store: e.m.pg, taskID: taskID, runID: run.RunID,
 		epoch: epoch, ttl: taskOwnerLeaseTTL,
-	}, nil
+	}
+	e.runtimeMu.Lock()
+	owner.rt = e.runtimes[t.ID]
+	e.runtimeMu.Unlock()
+	return owner, nil
 }
 
 // ensureTaskOwner returns the process's existing durable owner for the task or
@@ -253,6 +258,129 @@ func (o *durableTaskOwner) release() error {
 	return err
 }
 
+// finalize closes the finished accounting epoch. Used when the task itself is
+// terminal: unresolved reservations are settled at their reserved amount and
+// the run becomes "closed" so a revival opens a fresh epoch. Falls back to
+// release() when the lease was already lost.
+func (o *durableTaskOwner) finalize() error {
+	if o == nil {
+		return nil
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.released {
+		return nil
+	}
+	err := o.store.FinalizeBudgetRun(o.taskID, o.runID, o.epoch)
+	if err == nil {
+		o.released = true
+		return nil
+	}
+	if errors.Is(err, db.ErrBudgetLeaseLost) || errors.Is(err, sql.ErrNoRows) {
+		o.released = true
+	}
+	return err
+}
+
+// onTaskTerminal is called by the manager's terminal hook (non-blocking): once
+// a task reaches done/failed/timeout its planner, workers, claim sweep and
+// owner renewer must stop. Otherwise finished tasks kept renewing the owner
+// lease forever, held reservations never released, and a revived task could
+// not start.
+func (e *Engine) onTaskTerminal(taskID string) {
+	if e == nil {
+		return
+	}
+	e.runtimeMu.Lock()
+	rt := e.runtimes[taskID]
+	e.runtimeMu.Unlock()
+	if rt == nil {
+		return
+	}
+	go e.teardownTerminalRuntime(taskID, rt)
+}
+
+func (e *Engine) teardownTerminalRuntime(taskID string, rt *taskRuntime) {
+	done := make(chan struct{})
+	e.deleteMu.Lock()
+	if e.runtimes[taskID] != rt || !isTerminalStatus(e.m.TaskStatus(taskID)) {
+		e.deleteMu.Unlock()
+		return
+	}
+	if _, busy := e.tearing.LoadOrStore(taskID, done); busy {
+		e.deleteMu.Unlock()
+		return
+	}
+	e.deleteMu.Unlock()
+	defer func() {
+		e.tearing.Delete(taskID)
+		close(done)
+	}()
+	rt.cancel(agent.AbortTaskTerminal)
+	e.cancelExec(taskID, agent.AbortTaskTerminal)
+	rt.wg.Wait()
+
+	e.deleteMu.Lock()
+	defer e.deleteMu.Unlock()
+	if e.runtimes[taskID] != rt {
+		return
+	}
+	delete(e.runtimes, taskID)
+	e.started.Delete(taskID)
+	e.coordStarted.Delete(taskID)
+	if v, ok := e.taskOwners.Load(taskID); ok {
+		if o, _ := v.(*durableTaskOwner); o == nil || o.rt == rt {
+			e.taskOwners.Delete(taskID)
+		}
+	}
+	log.Printf("[engine] task %s runtime torn down; terminal budget run finalized", taskID)
+}
+
+// finalizeTerminalTaskBudget closes a budget epoch left active by a task that
+// is already terminal (for example after a process restart). It waits for the
+// previous owner's lease to expire, never touches a task that was revived.
+func (e *Engine) finalizeTerminalTaskBudget(taskID string) {
+	if e == nil || e.m == nil || e.m.pg == nil {
+		return
+	}
+	id, err := strconv.ParseInt(taskID, 10, 64)
+	if err != nil {
+		return
+	}
+	for attempt := 0; attempt < 60; attempt++ {
+		if _, alive := e.started.Load(taskID); alive || !isTerminalStatus(e.m.TaskStatus(taskID)) {
+			return
+		}
+		run, err := e.m.pg.ReadUnclosedBudgetRun(id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return
+		}
+		if err != nil {
+			time.Sleep(5 * time.Second)
+			continue
+		}
+		epoch, err := e.m.pg.AcquireBudgetOwner(id, run.RunID, taskOwnerLeaseTTL)
+		if err != nil {
+			if errors.Is(err, db.ErrBudgetOwnerActive) {
+				time.Sleep(5 * time.Second)
+				continue
+			}
+			log.Printf("[budget] task %s terminal finalize cannot acquire owner: %v", taskID, err)
+			return
+		}
+		if _, alive := e.started.Load(taskID); alive || !isTerminalStatus(e.m.TaskStatus(taskID)) {
+			_ = e.m.pg.ReleaseBudgetOwner(id, run.RunID, epoch)
+			return
+		}
+		if err := e.m.pg.FinalizeBudgetRun(id, run.RunID, epoch); err != nil {
+			log.Printf("[budget] task %s terminal finalize failed: %v", taskID, err)
+			return
+		}
+		log.Printf("[budget] task %s terminal budget run %s finalized and closed", taskID, run.RunID)
+		return
+	}
+}
+
 // maintainTaskOwner renews the database lease for the entire task runtime. On
 // shutdown it waits for planner/worker/deadline routines to drain before release,
 // so in-flight work is not quarantined merely because graceful shutdown began.
@@ -286,11 +414,19 @@ drain:
 		select {
 		case <-drained:
 			if !lost {
-				if err := owner.release(); err != nil {
-					log.Printf("[engine] task %s durable owner release failed: %v", t.ID, err)
+				var releaseErr error
+				if e.m != nil && isTerminalStatus(e.m.TaskStatus(t.ID)) {
+					releaseErr = owner.finalize()
+				} else {
+					releaseErr = owner.release()
+				}
+				if releaseErr != nil {
+					log.Printf("[engine] task %s durable owner release failed: %v", t.ID, releaseErr)
 				}
 			}
-			e.taskOwners.Delete(t.ID)
+			if v, ok := e.taskOwners.Load(t.ID); ok && v == owner {
+				e.taskOwners.CompareAndDelete(t.ID, owner)
+			}
 			return
 		case <-ticker.C:
 			if !lost {
