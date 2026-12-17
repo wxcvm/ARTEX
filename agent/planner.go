@@ -661,7 +661,7 @@ func (p *Planner) planOnce(ctx context.Context, taskID int64, as *db.AssetStore,
 	// Domain tools + the basic default tool set (Read/Write/Edit/MultiEdit/LS/Glob/Grep/Bash).
 	// When the asset-coverage feature is off, drop add_task_scope/list_untested_assets (not in the prompt).
 	base := append(compactToolList(tsx.DropCoverageTools(tsx.PlannerTools()), plannerCompactDrop), defaultTools(p.workDir)...)
-	base = limitPlannerReadTools(withToolResultBudget(base, p.workDir))
+	base = withToolResultBudget(limitPlannerReadToolsIn(base, p.workDir), p.workDir)
 	ctx = WithRunInfo(ctx, RunInfo{TaskID: taskID, ExplorationID: explorationID(ts)})
 	tools, def, cleanup := AugmentTools(WithToolQuery(ctx, plannerToolQuery(goal, triggers)), "planner", base)
 	defer cleanup()

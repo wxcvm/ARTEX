@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
 	"os"
 	"path/filepath"
 	"strings"
@@ -113,6 +114,11 @@ func (t *limitedTool) Call(ctx context.Context, in json.RawMessage, tc *actool.T
 }
 
 func limitPlannerReadTools(tools []actool.CoreTool) []actool.CoreTool {
+	return limitPlannerReadToolsIn(tools, "")
+}
+
+func limitPlannerReadToolsIn(tools []actool.CoreTool, dir string) []actool.CoreTool {
+	tools = withPlannerReadCache(tools, dir)
 	// Hard per-round caps can block a legitimate deep investigation, so they
 	// are opt-in. By default planner discipline is prompt-guided and every
 	// tool remains callable; oversized outputs are still offloaded to files.
@@ -126,4 +132,89 @@ func limitPlannerReadTools(tools []actool.CoreTool) []actool.CoreTool {
 		}
 	}
 	return tools
+}
+
+// Planner-only identical read calls are executed once per round. A repeat
+// returns a pointer to the saved full result instead of duplicating thousands
+// of tokens; the file keeps every byte retrievable, so no capability is lost.
+var plannerCacheable = map[string]bool{
+	"get_worker_trace": true, "get_worker_output": true, "node_detail": true,
+	"list_facts": true, "list_findings": true, "list_assets": true, "graph_overview": true,
+	"list_goals": true, "list_untested_assets": true, "lease_status": true, "list_companies": true,
+}
+
+type readCache struct {
+	mu   sync.Mutex
+	dir  string
+	seen map[string]string // key -> saved full-result path ("" if save failed)
+	full map[string]string // key -> full text fallback
+}
+
+type cachedReadTool struct {
+	actool.CoreTool
+	c *readCache
+}
+
+func (t *cachedReadTool) Call(ctx context.Context, in json.RawMessage, tc *actool.ToolContext) (actool.Result, error) {
+	key := t.CoreTool.Name() + "\x00" + string(in)
+	t.c.mu.Lock()
+	if path, ok := t.c.seen[key]; ok {
+		full := t.c.full[key]
+		t.c.mu.Unlock()
+		if path != "" {
+			return actool.Text(fmt.Sprintf("[cached] 本轮已用相同参数调用过 %s，结果未变，未重复输出。完整结果保存在 %s —— 需要时用 Read offset/limit 或 Grep 读取。", t.CoreTool.Name(), path)), nil
+		}
+		return actool.Text(full), nil
+	}
+	t.c.mu.Unlock()
+	res, err := t.CoreTool.Call(ctx, in, tc)
+	if err != nil || res.IsError {
+		return res, err
+	}
+	full := res.Flatten()
+	if full == "" {
+		return res, nil
+	}
+	path := ""
+	if t.c.dir != "" {
+		if err := os.MkdirAll(t.c.dir, 0o755); err == nil {
+			h := fnv.New32a()
+			_, _ = h.Write([]byte(key))
+			safe := strings.Map(func(r rune) rune {
+				if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+					return r
+				}
+				return '_'
+			}, t.CoreTool.Name())
+			p := filepath.Join(t.c.dir, fmt.Sprintf("%s-%08x.txt", safe, h.Sum32()))
+			if os.WriteFile(p, []byte(full), 0o644) == nil {
+				path = p
+			}
+		}
+	}
+	t.c.mu.Lock()
+	t.c.seen[key] = path
+	t.c.full[key] = full
+	t.c.mu.Unlock()
+	return res, nil
+}
+
+func withPlannerReadCache(tools []actool.CoreTool, dir string) []actool.CoreTool {
+	if os.Getenv("ARTEX_PLANNER_READ_CACHE") == "0" {
+		return tools
+	}
+	cacheDir := ""
+	if dir != "" {
+		cacheDir = filepath.Join(dir, ".artex_read_cache")
+	}
+	shared := &readCache{dir: cacheDir, seen: map[string]string{}, full: map[string]string{}}
+	out := make([]actool.CoreTool, len(tools))
+	for i, tool := range tools {
+		if tool != nil && plannerCacheable[tool.Name()] {
+			out[i] = &cachedReadTool{CoreTool: tool, c: shared}
+		} else {
+			out[i] = tool
+		}
+	}
+	return out
 }

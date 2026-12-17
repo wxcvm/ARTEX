@@ -7,6 +7,12 @@ All notable changes to this project are documented in this file. The format is b
 This fork tracks [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) and carries the intranet / red-team subsystems.
 Fork version numbers are independent of upstream's; the matching upstream entries follow further down.
 
+## [0.10.10] - 2026-12-17
+
+### 优化（不改能力）
+
+- **Planner 重复只读调用缓存**：同轮内相同参数的 get_worker_trace/get_worker_output/node_detail/list_facts/list_findings/list_assets/graph_overview/list_goals/list_untested_assets/lease_status/list_companies 只执行一次；重复调用返回短提示并指向完整结果落盘文件 .artex_read_cache/，需要时仍可 Read/Grep 全量内容，不丢能力、不重复烧上下文。ARTEX_PLANNER_READ_CACHE=0 可关闭。
+
 ## [0.10.9] - 2026-12-17
 
 ### 优化（不改能力）
@@ -1856,6 +1862,7 @@ First release of this fork. The engine underneath is still upstream's, but this 
 [0.3.4]: https://github.com/Autumn-27/ARTEX/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/Autumn-27/ARTEX/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/Autumn-27/ARTEX/compare/v0.3.1...v0.3.2
+
 
 
 
